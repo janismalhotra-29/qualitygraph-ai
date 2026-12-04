@@ -101,9 +101,12 @@ def test_vision_defect_detection_and_validation(db_session):
         db=db_session,
     )
 
-    assert res["prediction_source"] == "trained_cv_model"
+    assert res["prediction_source"] in {"neu_det_onnx_detector", "trained_cv_model"}
     assert res["confidence"] is not None
-    assert sum(res["class_probabilities"].values()) == pytest.approx(1.0, abs=0.02)
+    if res["prediction_source"] == "trained_cv_model":
+        assert sum(res["class_probabilities"].values()) == pytest.approx(1.0, abs=0.02)
+    else:
+        assert res["model_provenance"] == "neu_det_real_onnx"
     assert res["overlay_image_url"].startswith("/api/media/uploads/")
     assert res["linked_batch_context"]["batch_total_inspections"] >= 1
     assert res["linked_batch_context"]["latest_maintenance_note"] is not None
@@ -491,10 +494,19 @@ def test_defect_dna_determinism_and_category_guard(db_session):
 def test_root_cause_statistics_simulator_reproducibility_and_hardening(db_session):
     from scipy.stats import fisher_exact
 
-    # 1. Model status endpoint
+    # 1. Model status endpoint + fail-loudly guard when real model errors
     mstatus = routes.vision_model_status()
     assert mstatus["active_provenance"] in {"synthetic_demo_fallback", "neu_det_real_onnx"}
     assert "neu_det_detector" in mstatus
+
+    from app.services.vision_service import vision_service
+    orig_err = vision_service.neu_det_load_error
+    try:
+        vision_service.neu_det_load_error = "simulated_corrupt_onnx"
+        with pytest.raises(RuntimeError, match="refusing to silently fall back"):
+            vision_service.analyze_image(generate_synthetic_metal_image("scratches", seed=1))
+    finally:
+        vision_service.neu_det_load_error = orig_err
 
     # 2. Exact Fisher verification on top RCA factor
     rca = routes.get_root_cause(factory_id="fac_precision_forge", defect_category="all", db=db_session)

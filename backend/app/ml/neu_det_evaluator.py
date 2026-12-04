@@ -176,14 +176,30 @@ def evaluate_detections(
 
     overall_precision = total_tp / max(total_tp + total_fp, 1)
     overall_recall = total_tp / max(total_tp + total_fn, 1)
+    overall_f1 = (
+        (2 * overall_precision * overall_recall / (overall_precision + overall_recall))
+        if (overall_precision + overall_recall) > 0
+        else 0.0
+    )
     map50 = float(np.mean(ap_values)) if ap_values else 0.0
+
+    # Calculate mAP@0.5:0.95 across IoU thresholds 0.50..0.95 step 0.05 when evaluating at primary iou_threshold==0.5
+    map_50_95 = None
+    if abs(iou_threshold - 0.5) < 1e-6:
+        iou_aps = [map50]
+        for thr in np.arange(0.55, 0.96, 0.05):
+            sub = evaluate_detections(ground_truths, predictions, classes=classes, iou_threshold=round(float(thr), 2))
+            iou_aps.append(sub["map_50"])
+        map_50_95 = round(float(np.mean(iou_aps)), 4)
 
     return {
         "iou_threshold": iou_threshold,
         "images_evaluated": len(all_img_ids),
         "overall_precision": round(overall_precision, 4),
         "overall_recall": round(overall_recall, 4),
+        "overall_f1": round(overall_f1, 4),
         "map_50": round(map50, 4),
+        "map_50_95": map_50_95,
         "per_class": per_class_metrics,
         "confusion_matrix_labels": list(classes) + ["background_or_missed"],
         "confusion_matrix": cm.tolist(),

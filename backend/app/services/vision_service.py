@@ -248,6 +248,7 @@ class SurfaceVisionService:
         self.model_version = "SurfaceRF-v1.0-synthetic"
         self.onnx_session = None
         self.neu_det_meta: dict[str, Any] | None = None
+        self.neu_det_load_error: str | None = None
         self._load_or_train()
         self._try_load_neu_det_onnx()
 
@@ -263,9 +264,11 @@ class SurfaceVisionService:
                 providers=["CPUExecutionProvider"],
             )
             self.neu_det_meta = json.loads(settings.NEU_DET_META_PATH.read_text(encoding="utf-8"))
-        except Exception:
+            self.neu_det_load_error = None
+        except Exception as exc:
             self.onnx_session = None
             self.neu_det_meta = None
+            self.neu_det_load_error = str(exc)
 
     def get_model_status(self) -> dict[str, Any]:
         """Expose transparent active model provenance and NEU-DET readiness."""
@@ -539,6 +542,11 @@ class SurfaceVisionService:
         save_stem: str | None = None,
     ) -> dict[str, Any]:
         """Run active CV pipeline (NEU-DET ONNX if available, otherwise synthetic RF demo fallback)."""
+        if self.neu_det_load_error is not None:
+            raise RuntimeError(
+                f"Real NEU-DET ONNX detector failed to load ({self.neu_det_load_error}); "
+                "refusing to silently fall back to synthetic predictions."
+            )
         if self.onnx_session is not None:
             return self._analyze_with_neu_det_onnx(image, save_stem=save_stem)
 

@@ -41,9 +41,12 @@ flowchart LR
 
 ## Real Industrial Dataset & CV Model Architecture (NEU-DET + Demo Fallback)
 
-### Dataset Source & Directory Layout (Externalized from Git)
+### Dataset Source, Licensing & Directory Layout (Externalized from Git)
 - **Benchmark Dataset:** NEU Surface Defect Database (Northeastern University; Song & Yan, *Applied Surface Science*, 2013) covering **6 hot-rolled steel surface classes**: `crazing`, `inclusion`, `patches`, `pitted_surface`, `rolled-in_scale`, `scratches`.
-- **Licence & Repository Size Discipline:** Obtain the dataset externally for research/academic evaluation with attribution to Song & Yan (2013). **Do not commit** raw datasets (`backend/data/neu_det/`) or model binaries (`*.onnx`, `*.pt`, `*.joblib`) to git (excluded via `.gitignore`).
+- **Dataset & Pretrained Model Licensing:**
+  - *NEU-DET Dataset:* Academic/research benchmark requiring attribution to Song & Yan (2013); obtain externally from the university source and do not redistribute raw images/XMLs in this repo.
+  - *Pretrained Backbone (`yolov8n.pt` / Ultralytics):* Uses Ultralytics YOLOv8 (`AGPL-3.0` open-source license; commercial enterprise license required for closed-source proprietary distribution). Runtime inference uses `onnxruntime` (`MIT` license) on the exported ONNX graph.
+  - *Repository Size Discipline:* Raw datasets (`backend/data/neu_det/`), training artifacts (`backend/data/neu_det_artifacts/`), `.venv_train/`, and model binaries (`*.onnx`, `*.pt`, `*.joblib`) are excluded via `.gitignore`.
 - **Expected External Directory Structure:**
   ```text
   backend/data/neu_det/
@@ -53,9 +56,9 @@ flowchart LR
 
 ### Training, Leakage Prevention & Evaluation Methodology
 - **Pipeline (`backend/app/ml/`):**
-  1. [neu_det_dataset.py](file:///C:/Users/hp/.gemini/antigravity/scratch/qualitygraph-ai/backend/app/ml/neu_det_dataset.py): Parses Pascal VOC XML bounding boxes, validates images (`Image.verify()`), detects exact (`SHA-256`) and near-duplicate (`8x8 aHash`) images, and builds reproducible (`seed=42`) stratified `70/15/15` train/val/test YOLO splits with zero perceptual-hash leakage across splits.
-  2. [neu_det_trainer.py](file:///C:/Users/hp/.gemini/antigravity/scratch/qualitygraph-ai/backend/app/ml/neu_det_trainer.py): Trains/fine-tunes a lightweight `YOLOv8n` detector (requires `torch` + `ultralytics`), exports `backend/data/neu_det_yolov8n.onnx` for CPU inference via `onnxruntime`, and writes provenance to `backend/data/neu_det_model_meta.json`.
-  3. [neu_det_evaluator.py](file:///C:/Users/hp/.gemini/antigravity/scratch/qualitygraph-ai/backend/app/ml/neu_det_evaluator.py): Evaluates held-out test detections using greedy IoU (`>= 0.5`) matching to compute **Precision**, **Recall**, **F1**, **mAP@0.5** (all-point VOC interpolation), and a `(nc+1) x (nc+1)` **Confusion Matrix**.
+  1. [neu_det_dataset.py](backend/app/ml/neu_det_dataset.py): Parses Pascal VOC XML bounding boxes, validates images (`Image.verify()`), detects exact (`SHA-256`) and near-duplicate (`8x8 aHash`) images, and builds reproducible (`seed=42`) stratified `70/15/15` train/val/test YOLO splits with zero perceptual-hash leakage across splits.
+  2. [neu_det_trainer.py](backend/app/ml/neu_det_trainer.py): Trains/fine-tunes a lightweight `YOLOv8n` detector (requires `torch` + `ultralytics` in an isolated training venv), exports `backend/data/neu_det_yolov8n.onnx` for CPU inference via `onnxruntime`, and writes provenance to `backend/data/neu_det_model_meta.json`.
+  3. [neu_det_evaluator.py](backend/app/ml/neu_det_evaluator.py): Evaluates held-out test detections using greedy IoU (`>= 0.5`) matching to compute **Precision**, **Recall**, **F1**, **mAP@0.5** (all-point VOC interpolation), **mAP@0.5:0.95**, and a `(nc+1) x (nc+1)` **Confusion Matrix**.
 - **Training Command:**
   ```bash
   cd backend
