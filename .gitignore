@@ -1,0 +1,21 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/data/*.db
+backend/data/*.joblib
+backend/data/*.onnx
+backend/data/*.pt
+backend/data/neu_det/
+backend/data/neu_det_artifacts/
+backend/data/uploads/
+backend/.env
+
+# Frontend / Node
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+
+# OS
+.DS_Store
+Thumbs.db
