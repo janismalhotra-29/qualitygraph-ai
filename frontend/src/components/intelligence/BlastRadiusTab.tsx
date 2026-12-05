@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Background,
   Controls,
-  Edge,
   Handle,
   Node,
   NodeProps,
@@ -29,35 +28,34 @@ interface BlastNodeData extends Record<string, unknown> {
 }
 
 function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) {
-  const statusBorder =
-    data.isSource
-      ? "border-[#0e6ba8] bg-sky-50"
-      : data.status === "Confirmed Defect"
-      ? "border-red-500 bg-red-50"
-      : data.status === "Dispatched — Review Required" || data.status === "Under Investigation"
-      ? "border-amber-500 bg-amber-50"
-      : data.status === "Cleared"
-      ? "border-emerald-500 bg-emerald-50/70"
-      : "border-slate-300 bg-white";
+  const statusBorder = data.isSource
+    ? "border-[#E9A184] bg-[#FFE5D9]/55"
+    : data.status === "Confirmed Defect"
+    ? "border-[#D89B96] bg-[#FBF0EF]"
+    : data.status === "Dispatched — Review Required" || data.status === "Under Investigation"
+    ? "border-[#E9A184] bg-[#FFF4EF]"
+    : data.status === "Cleared"
+    ? "border-[#C6E3D7] bg-[#EDF6F2]"
+    : "border-[#E8E3DF] bg-white";
 
   return (
     <div
-      className={`w-56 rounded-sm border-2 px-3 py-2 shadow-xs ${statusBorder} ${
-        selected ? "ring-2 ring-[#0e6ba8]" : ""
+      className={`w-56 rounded-lg border px-3 py-2 shadow-xs ${statusBorder} ${
+        selected ? "ring-2 ring-[#B9684D]" : ""
       }`}
     >
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-slate-500" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#B9684D]" />
       <div className="flex items-center justify-between gap-1 mb-1">
-        <span className="px-1.5 py-0.5 text-[9px] font-mono-tech uppercase bg-[#161b22] text-white rounded-sm">
+        <span className="px-1.5 py-0.5 text-[9px] font-mono-tech uppercase bg-[#29343A] text-white rounded">
           {data.kind.replace("_", " ")}
         </span>
-        <span className="text-[10px] font-mono-tech font-medium text-slate-700 truncate">
+        <span className="text-[10px] font-mono-tech font-medium text-[#4B5860] truncate">
           {data.status}
         </span>
       </div>
-      <div className="text-xs font-semibold text-slate-900 truncate">{data.title}</div>
-      <div className="text-[10px] text-slate-600 truncate mt-0.5">{data.subtitle}</div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-slate-500" />
+      <div className="text-xs font-semibold text-[#29343A] truncate">{data.title}</div>
+      <div className="text-[10px] text-[#78838A] truncate mt-0.5">{data.subtitle}</div>
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#B9684D]" />
     </div>
   );
 }
@@ -112,12 +110,12 @@ interface BlastRadiusResponse {
 }
 
 const STATUS_BADGE_CLS: Record<string, string> = {
-  "Confirmed Defect": "bg-red-50 text-red-800 border-red-200",
-  "Under Investigation": "bg-sky-50 text-sky-800 border-sky-200",
-  "Dispatched — Review Required": "bg-amber-50 text-amber-800 border-amber-200",
-  "Awaiting Inspection": "bg-indigo-50 text-indigo-800 border-indigo-200",
-  "Potentially Exposed": "bg-amber-50 text-amber-800 border-amber-200",
-  Cleared: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  "Confirmed Defect": "bg-[#FBF0EF] text-[#9E3A33] border-[#ECCACA]",
+  "Under Investigation": "bg-[#FFF4EF] text-[#9A4E36] border-[#FFE5D9]",
+  "Dispatched — Review Required": "bg-[#FDF5EA] text-[#9C5E14] border-[#EDD3B0]",
+  "Awaiting Inspection": "bg-[#FDF5EA] text-[#9C5E14] border-[#EDD3B0]",
+  "Potentially Exposed": "bg-[#FFF4EF] text-[#9A4E36] border-[#FFE5D9]",
+  Cleared: "bg-[#EDF6F2] text-[#2E6F56] border-[#C6E3D7]",
 };
 
 export function BlastRadiusTab() {
@@ -221,17 +219,16 @@ export function BlastRadiusTab() {
 
   return (
     <div className="space-y-4">
-      {/* Controls */}
-      <div className="bg-white border border-[#dde2e8] rounded-sm p-4 flex flex-wrap items-center gap-3">
-        <Network className="w-4 h-4 text-[#0e6ba8]" />
-        <label className="text-xs font-semibold text-slate-800">Suspected Source Type:</label>
+      <div className="qg-panel p-4 flex flex-wrap items-center gap-3">
+        <Network className="w-4 h-4 text-[#B9684D]" />
+        <label className="text-xs font-semibold text-[#29343A]">Suspected Source Type:</label>
         <select
           value={sourceType}
           onChange={(e) => {
             setSourceType(e.target.value);
             setSourceId("");
           }}
-          className="text-xs border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white"
+          className="qg-input text-xs px-2.5 py-1.5"
         >
           <option value="material_lot">Material Lot</option>
           <option value="supplier">Supplier</option>
@@ -240,11 +237,11 @@ export function BlastRadiusTab() {
           <option value="shift">Production Shift</option>
         </select>
 
-        <label className="text-xs font-semibold text-slate-800">Entity:</label>
+        <label className="text-xs font-semibold text-[#29343A]">Entity:</label>
         <select
           value={sourceId}
           onChange={(e) => setSourceId(e.target.value)}
-          className="text-xs font-mono-tech border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white min-w-[230px]"
+          className="qg-input text-xs font-mono-tech px-2.5 py-1.5 min-w-[230px]"
         >
           {entityOptions.map((o) => (
             <option key={o.id} value={o.id}>
@@ -255,122 +252,125 @@ export function BlastRadiusTab() {
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-xs">
+        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
 
       {data && (
         <>
-          {/* Uncertainty Banner */}
-          <div className="bg-amber-50 border border-amber-200 rounded-sm px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2">
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+          <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
             <div>
-              <span className="font-semibold">Exposure & Uncertainty Audit: </span>
+              <span className="font-semibold">Exposure &amp; Uncertainty Audit: </span>
               {data.uncertainty_report.note} Uninspected units in scope:{" "}
-              <span className="font-mono-tech font-semibold">{data.uncertainty_report.uninspected_units_total}</span>
+              <span className="font-mono-tech font-semibold text-[#29343A]">
+                {data.uncertainty_report.uninspected_units_total}
+              </span>
               {data.uncertainty_report.missing_links.length > 0 && (
-                <span className="block mt-1 text-red-800">
+                <span className="block mt-1 text-[#B9684D] font-medium">
                   Missing lineage links detected: {data.uncertainty_report.missing_links.join(" | ")}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Summary KPIs */}
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-            <div className="bg-white border border-[#dde2e8] p-3 rounded-sm">
-              <div className="text-[10px] text-slate-500 uppercase">Affected Batches</div>
-              <div className="text-xl font-mono-tech font-semibold text-slate-900 mt-1">
+            <div className="qg-panel p-3">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Affected Batches</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#29343A] mt-1">
                 {data.summary.affected_batches_count}
               </div>
             </div>
-            <div className="bg-white border border-[#dde2e8] p-3 rounded-sm">
-              <div className="text-[10px] text-slate-500 uppercase">Linked Products</div>
-              <div className="text-xl font-mono-tech font-semibold text-slate-900 mt-1">
+            <div className="qg-panel p-3">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Linked Products</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#29343A] mt-1">
                 {data.summary.linked_products_count}
               </div>
             </div>
-            <div className="bg-white border border-red-200 bg-red-50/40 p-3 rounded-sm">
-              <div className="text-[10px] text-red-800 uppercase">Confirmed Defects</div>
-              <div className="text-xl font-mono-tech font-semibold text-red-700 mt-1">
+            <div className="qg-panel border-l-4 border-l-[#E9A184] p-3">
+              <div className="text-[10px] font-mono-tech text-[#B9684D] uppercase">Confirmed Defects</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#B9684D] mt-1">
                 {data.summary.confirmed_defective_count}
               </div>
             </div>
-            <div className="bg-white border border-emerald-200 bg-emerald-50/40 p-3 rounded-sm">
-              <div className="text-[10px] text-emerald-800 uppercase">Inspected Cleared</div>
-              <div className="text-xl font-mono-tech font-semibold text-emerald-800 mt-1">
+            <div className="qg-panel border-l-4 border-l-[#2E6F56] p-3">
+              <div className="text-[10px] font-mono-tech text-[#2E6F56] uppercase">Inspected Cleared</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#2E6F56] mt-1">
                 {data.summary.inspected_and_cleared_quantity}
               </div>
             </div>
-            <div className="bg-white border border-indigo-200 bg-indigo-50/40 p-3 rounded-sm">
-              <div className="text-[10px] text-indigo-800 uppercase">Uninspected Qty</div>
-              <div className="text-xl font-mono-tech font-semibold text-indigo-800 mt-1">
+            <div className="qg-panel p-3">
+              <div className="text-[10px] font-mono-tech text-[#426B82] uppercase">Uninspected Qty</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#426B82] mt-1">
                 {data.summary.uninspected_quantity}
               </div>
             </div>
-            <div className="bg-white border border-amber-200 bg-amber-50/40 p-3 rounded-sm">
-              <div className="text-[10px] text-amber-800 uppercase">Dispatched Qty</div>
-              <div className="text-xl font-mono-tech font-semibold text-amber-800 mt-1">
+            <div className="qg-panel p-3">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Dispatched Qty</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#9C5E14] mt-1">
                 {data.summary.dispatched_quantity}
               </div>
             </div>
           </div>
 
-          {/* Interactive Blast Radius Graph + Record Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 h-[460px] bg-white border border-[#dde2e8] rounded-sm overflow-hidden relative">
+            <div className="lg:col-span-8 h-[460px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative">
               {loading && (
-                <div className="absolute inset-0 z-10 bg-white/70 flex items-center justify-center text-xs text-slate-600">
-                  Tracing NetworkX Blast Radius...
+                <div className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
+                  Tracing Production Blast Radius...
                 </div>
               )}
               <ReactFlow
                 nodes={data.graph.nodes}
                 edges={data.graph.edges.map((e) => ({
                   ...e,
-                  labelStyle: { fontSize: 9, fill: "#475569" },
-                  style: { stroke: e.animated ? "#0e6ba8" : "#94a3b8", strokeWidth: e.animated ? 1.8 : 1.2 },
+                  labelStyle: { fontSize: 9, fill: "#4B5860", fontWeight: 500 },
+                  labelBgStyle: { fill: "#FFFFFF", fillOpacity: 0.92 },
+                  labelBgPadding: [4, 2] as [number, number],
+                  labelBgBorderRadius: 3,
+                  style: { stroke: e.animated ? "#B9684D" : "#78838A", strokeWidth: e.animated ? 1.8 : 1.2 },
                 }))}
                 nodeTypes={nodeTypes}
                 fitView
                 onNodeClick={(_evt, node) => setSelectedNode(node)}
               >
-                <Background gap={18} size={1} color="#e2e8f0" />
+                <Background gap={18} size={1} color="#DDD8D2" />
                 <Controls />
               </ReactFlow>
             </div>
 
-            <div className="lg:col-span-4 bg-white border border-[#dde2e8] rounded-sm p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2">
-                Node Production Record & Evidence
+            <div className="lg:col-span-4 qg-panel p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-[#29343A] border-b border-[#E8E3DF] pb-2">
+                Node Production Record &amp; Evidence
               </h3>
               {!selectedNode ? (
-                <p className="text-xs text-slate-500">
-                  Click any node in the Blast Radius graph to open its corresponding production record and relationship evidence.
+                <p className="text-xs text-[#78838A]">
+                  Click any node in the Blast Radius graph to open its corresponding production record and relationship
+                  evidence.
                 </p>
               ) : (
                 <div className="space-y-3 text-xs">
                   <div>
-                    <div className="text-[10px] font-mono-tech uppercase text-slate-500">
-                      {selectedNode.data.kind.replace("_", " ")} • {selectedNode.data.code}
+                    <div className="text-[10px] font-mono-tech uppercase text-[#B9684D]">
+                      {selectedNode.data.kind.replace("_", " ")} · {selectedNode.data.code}
                     </div>
-                    <div className="text-sm font-semibold text-slate-900 mt-0.5">
+                    <div className="text-sm font-semibold text-[#29343A] mt-0.5">
                       {selectedNode.data.title}
                     </div>
-                    <div className="text-[11px] text-slate-600">{selectedNode.data.subtitle}</div>
+                    <div className="text-[11px] text-[#78838A]">{selectedNode.data.subtitle}</div>
                   </div>
 
-                  <div className="bg-sky-50 border border-sky-200 rounded-sm p-2.5 text-[11px] text-sky-900">
+                  <div className="bg-[#FFF4EF] border border-[#FFE5D9] rounded-md p-2.5 text-[11px] text-[#29343A]">
                     <span className="font-semibold block mb-0.5">Relationship Evidence:</span>
                     {selectedNode.data.evidence}
                   </div>
 
-                  <div className="bg-[#f8fafc] border border-slate-200 rounded-sm p-2.5 space-y-1 max-h-56 overflow-y-auto">
+                  <div className="qg-surface p-2.5 space-y-1 max-h-56 overflow-y-auto">
                     {Object.entries(selectedNode.data.record || {}).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-2 text-[11px]">
-                        <span className="text-slate-500 capitalize">{k.replace(/_/g, " ")}</span>
-                        <span className="font-mono-tech text-slate-900 text-right truncate max-w-[170px]">
+                        <span className="text-[#78838A] capitalize">{k.replace(/_/g, " ")}</span>
+                        <span className="font-mono-tech text-[#29343A] text-right truncate max-w-[170px]">
                           {Array.isArray(v) ? v.join(" → ") : String(v)}
                         </span>
                       </div>
@@ -381,56 +381,57 @@ export function BlastRadiusTab() {
             </div>
           </div>
 
-          {/* Detailed Batch Blast Radius Table */}
-          <div className="bg-white border border-[#dde2e8] rounded-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#dde2e8] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-amber-600" /> Downstream Affected Batch Traceability
+          <div className="qg-panel overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-[#B9684D]" /> Downstream Affected Batch Traceability
               </h3>
-              <span className="text-xs text-slate-500">Source: {data.source.code}</span>
+              <span className="text-xs font-mono-tech text-[#78838A]">Source: {data.source.code}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#f8fafc] border-b border-[#dde2e8] text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-3 font-semibold">Batch ID</th>
-                    <th className="py-2.5 px-3 font-semibold">Suspected Source</th>
-                    <th className="py-2.5 px-3 font-semibold">Linked</th>
-                    <th className="py-2.5 px-3 font-semibold">Defects</th>
-                    <th className="py-2.5 px-3 font-semibold">Cleared</th>
-                    <th className="py-2.5 px-3 font-semibold">Uninspected</th>
-                    <th className="py-2.5 px-3 font-semibold">Dispatched</th>
-                    <th className="py-2.5 px-3 font-semibold">Explicit Status</th>
-                    <th className="py-2.5 px-3 font-semibold">Inclusion Evidence</th>
+                  <tr className="qg-table-head">
+                    <th className="py-2.5 px-3">Batch ID</th>
+                    <th className="py-2.5 px-3">Suspected Source</th>
+                    <th className="py-2.5 px-3">Linked</th>
+                    <th className="py-2.5 px-3">Defects</th>
+                    <th className="py-2.5 px-3">Cleared</th>
+                    <th className="py-2.5 px-3">Uninspected</th>
+                    <th className="py-2.5 px-3">Dispatched</th>
+                    <th className="py-2.5 px-3">Explicit Status</th>
+                    <th className="py-2.5 px-3">Inclusion Evidence</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   {data.affected_batches.map((b) => (
-                    <tr key={b.batch_id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-mono-tech font-semibold text-slate-900">
+                    <tr key={b.batch_id} className="qg-table-row">
+                      <td className="py-2.5 px-3 font-mono-tech font-semibold text-[#29343A]">
                         {b.batch_code}
-                        <div className="text-[10px] font-normal text-slate-500">{b.material_lot_code} • {b.machine_code}</div>
+                        <div className="text-[10px] font-normal text-[#78838A]">
+                          {b.material_lot_code} · {b.machine_code}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-3 text-[11px] text-slate-700">{b.connected_suspected_source}</td>
-                      <td className="py-2.5 px-3 font-mono-tech">{b.linked_products_count}</td>
-                      <td className="py-2.5 px-3 font-mono-tech text-red-700 font-semibold">
+                      <td className="py-2.5 px-3 text-[11px] text-[#4B5860]">{b.connected_suspected_source}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#29343A]">{b.linked_products_count}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#B9684D] font-semibold">
                         {b.confirmed_defective_product_count}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tech text-emerald-700">
+                      <td className="py-2.5 px-3 font-mono-tech text-[#2E6F56]">
                         {b.inspected_and_cleared_quantity}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tech text-indigo-700">{b.uninspected_quantity}</td>
-                      <td className="py-2.5 px-3 font-mono-tech text-amber-800">{b.dispatched_quantity}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#426B82]">{b.uninspected_quantity}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#9C5E14]">{b.dispatched_quantity}</td>
                       <td className="py-2.5 px-3">
                         <span
-                          className={`inline-flex px-2 py-0.5 text-[10px] font-medium border rounded-sm whitespace-nowrap ${
-                            STATUS_BADGE_CLS[b.explicit_status] || "bg-slate-100 text-slate-700 border-slate-200"
+                          className={`inline-flex px-2 py-0.5 text-[10px] font-mono-tech font-medium border rounded whitespace-nowrap ${
+                            STATUS_BADGE_CLS[b.explicit_status] || "bg-[#F3F1ED] text-[#4B5860] border-[#E8E3DF]"
                           }`}
                         >
                           {b.explicit_status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-[11px] text-slate-600 max-w-xs">
+                      <td className="py-2.5 px-3 text-[11px] text-[#78838A] max-w-xs">
                         {b.evidence_reasons[0]}
                       </td>
                     </tr>

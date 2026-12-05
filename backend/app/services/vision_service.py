@@ -253,17 +253,27 @@ class SurfaceVisionService:
         self._try_load_neu_det_onnx()
 
     def _try_load_neu_det_onnx(self) -> None:
-        """Load separately versioned NEU-DET ONNX detector if trained weights & provenance exist."""
+        """Load pre-exported NEU-DET ONNX detector via lightweight CPU ONNX Runtime (no training)."""
         if not (settings.NEU_DET_ONNX_PATH.exists() and settings.NEU_DET_META_PATH.exists()):
             return
         try:
             import onnxruntime as ort
 
+            sess_opts = ort.SessionOptions()
+            sess_opts.intra_op_num_threads = 2
+            sess_opts.inter_op_num_threads = 1
+            sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+
             self.onnx_session = ort.InferenceSession(
                 str(settings.NEU_DET_ONNX_PATH),
+                sess_options=sess_opts,
                 providers=["CPUExecutionProvider"],
             )
-            self.neu_det_meta = json.loads(settings.NEU_DET_META_PATH.read_text(encoding="utf-8"))
+            meta = json.loads(settings.NEU_DET_META_PATH.read_text(encoding="utf-8"))
+            meta_classes = meta.get("classes")
+            if meta_classes and list(meta_classes) != list(NEU_DET_CLASSES):
+                raise ValueError(f"ONNX metadata classes {meta_classes} do not match expected {list(NEU_DET_CLASSES)}.")
+            self.neu_det_meta = meta
             self.neu_det_load_error = None
         except Exception as exc:
             self.onnx_session = None
@@ -274,25 +284,32 @@ class SurfaceVisionService:
         """Expose transparent active model provenance and NEU-DET readiness."""
         from app.ml.neu_det_trainer import check_training_readiness
 
-        readiness = check_training_readiness()
+        readiness = check_training_readiness(quick=True)
         return {
+            "laptop_safe_mode": settings.LAPTOP_SAFE_MODE,
+            "training_enabled": settings.TRAINING_ENABLED,
             "active_detector": (
-                self.neu_det_meta.get("model_version", "NEU-DET-YOLOv8n-ONNX")
+                self.neu_det_meta.get("model_version", "NEU-DET-YOLOv8n-ONNX-v1.0")
                 if self.onnx_session is not None and self.neu_det_meta
                 else self.model_version
             ),
             "active_provenance": (
                 "neu_det_real_onnx" if self.onnx_session is not None else "synthetic_demo_fallback"
             ),
+            "detector_modes": ["auto", "neu_det_onnx", "synthetic_rf"]
+            if self.onnx_session is not None
+            else ["auto", "synthetic_rf"],
             "synthetic_fallback_model": {
                 "model_version": self.model_version,
                 "classes": DEFECT_CLASSES,
                 "cv_accuracy_synthetic": self.cv_accuracy,
-                "note": "Trained on generated synthetic metallic surface benchmarks; demo fallback only.",
+                "note": "Trained on generated synthetic metallic surface benchmarks; kept intact separately from NEU-DET.",
             },
             "neu_det_detector": {
                 "ready": self.onnx_session is not None,
                 "classes": list(NEU_DET_CLASSES),
+                "contains_normal_class": False,
+                "note_on_normal_class": "NEU-DET contains 6 steel defect categories only and zero normal/defect-free images.",
                 "app_mapping": NEU_DET_TO_APP_MAPPING,
                 "provenance": self.neu_det_meta,
                 "training_readiness": readiness,
@@ -300,20 +317,37 @@ class SurfaceVisionService:
         }
 
     def _load_or_train(self) -> None:
-        if settings.MODEL_PATH.exists():
-            try:
-                bundle = joblib.load(settings.MODEL_PATH)
-                self.model = bundle["model"]
-                self.cv_accuracy = float(bundle.get("cv_accuracy", 0.0))
-                return
-            except Exception:
-                pass
+        candidate_paths = [
+            settings.MODEL_PATH,
+            Path(__file__).resolve().parent.parent.parent / "data" / "surface_defect_rf.joblib",
+        ]
+        for model_path in candidate_paths:
+            if model_path.exists():
+                try:
+                    bundle = joblib.load(model_path)
+                    self.model = bundle["model"]
+                    self.cv_accuracy = float(bundle.get("cv_accuracy", 0.0))
+                    return
+                except Exception as exc:
+                    if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+                        raise RuntimeError(
+                            f"Laptop Safe Mode: failed to load pre-saved synthetic model '{model_path}' ({exc}) "
+                            "and retraining is disabled."
+                        ) from exc
+        if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+            raise RuntimeError(
+                f"Laptop Safe Mode: pre-saved model '{settings.MODEL_PATH}' not found and training is disabled."
+            )
         self._train_model()
 
     def _train_model(self) -> None:
+        if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+            raise RuntimeError(
+                "Synthetic/mock model training is disabled in Laptop Safe Mode (LAPTOP_SAFE_MODE=true, TRAINING_ENABLED=false)."
+            )
         X: list[np.ndarray] = []
         y: list[str] = []
-        samples_per_class = 55
+        samples_per_class = 35
         for cls_idx, cls_name in enumerate(DEFECT_CLASSES):
             for s in range(samples_per_class):
                 seed = 1000 * (cls_idx + 1) + s * 7
@@ -325,11 +359,12 @@ class SurfaceVisionService:
         X_arr = np.vstack(X)
         y_arr = np.array(y)
         clf = RandomForestClassifier(
-            n_estimators=180,
-            max_depth=14,
+            n_estimators=100,
+            max_depth=12,
             min_samples_leaf=2,
             random_state=42,
             class_weight="balanced",
+            n_jobs=1,
         )
         scores = cross_val_score(clf, X_arr, y_arr, cv=4)
         clf.fit(X_arr, y_arr)
@@ -482,11 +517,16 @@ class SurfaceVisionService:
                     "y": int(y1),
                     "width": max(4, int(x2 - x1)),
                     "height": max(4, int(y2 - y1)),
-                    "severity_score": round(k["confidence"], 2),
+                    "severity_score": round(k["confidence"], 4),
+                    "confidence": round(k["confidence"], 4),
                     "label": raw_label,
                 }
             )
             draw.rectangle([x1, y1, x2, y2], fill=(239, 68, 68, 36), outline=(239, 68, 68, 240), width=2)
+            label_text = f"{raw_label} {k['confidence']:.0%}"
+            text_y = max(2, int(y1) - 12)
+            draw.rectangle([int(x1), text_y, min(image.width - 1, int(x1) + len(label_text) * 6 + 6), text_y + 11], fill=(41, 52, 58, 220))
+            draw.text((int(x1) + 3, text_y + 1), label_text, fill=(255, 229, 217, 255))
         overlay_img = Image.alpha_composite(overlay, heat_layer).convert("RGB")
 
         stem = save_stem or f"insp_{uuid.uuid4().hex[:10]}"
@@ -495,6 +535,8 @@ class SurfaceVisionService:
         image.save(settings.UPLOAD_DIR / f"{stem}_orig.png", format="PNG")
         overlay_img.save(settings.UPLOAD_DIR / f"{stem}_overlay.png", format="PNG")
 
+        meta = self.neu_det_meta or {}
+        mver = meta.get("model_version", "NEU-DET-YOLOv8n-ONNX-v1.0")
         if kept:
             top = kept[0]
             dataset_label = NEU_DET_CLASSES[top["class_id"]]
@@ -502,19 +544,28 @@ class SurfaceVisionService:
             app_cat = mapping["app_category"]
             mapping_rule = mapping["rule"]
             top_conf = round(top["confidence"], 4)
+            disclaimer = (
+                f"Prediction generated by {mver} trained on NEU-DET (6 hot-rolled steel defect classes; no normal class). "
+                f"Dataset label '{dataset_label}' mapped via rule: {mapping_rule}"
+            )
         else:
             dataset_label = None
-            app_cat = "normal"
-            mapping_rule = "No NEU-DET defect detections above confidence threshold (0.25)."
+            app_cat = "no_defect_detected"
+            mapping_rule = (
+                "No NEU-DET defect detections exceeded confidence threshold (0.25). "
+                "NEU-DET contains 6 defect classes only and has no defect-free/normal training class."
+            )
             top_conf = 0.0
+            disclaimer = (
+                f"No NEU-DET defect detections >= 25% confidence ({mver}). "
+                "Because NEU-DET contains no normal/defect-free images, absence of a box is not a verified 'normal' pass."
+            )
 
         prob_map = {c: 0.0 for c in NEU_DET_CLASSES}
         for k in kept:
             cname = NEU_DET_CLASSES[k["class_id"]]
             prob_map[cname] = max(prob_map[cname], round(k["confidence"], 4))
 
-        meta = self.neu_det_meta or {}
-        mver = meta.get("model_version", "NEU-DET-YOLOv8n-ONNX-v1.0")
         return {
             "predicted_defect_category": app_cat,
             "dataset_label": dataset_label,
@@ -525,10 +576,8 @@ class SurfaceVisionService:
             "prediction_source": "neu_det_onnx_detector",
             "model_provenance": "neu_det_real_onnx",
             "model_version": mver,
-            "model_disclaimer": (
-                f"Prediction generated by {mver} trained on NEU-DET (6 hot-rolled steel classes). "
-                f"Dataset label '{dataset_label}' mapped via rule: {mapping_rule}"
-            ),
+            "contains_normal_class": False,
+            "model_disclaimer": disclaimer,
             "highlighted_regions": boxes,
             "original_image_url": orig_rel,
             "overlay_image_url": over_rel,
@@ -540,15 +589,20 @@ class SurfaceVisionService:
         self,
         image: Image.Image,
         save_stem: str | None = None,
+        detector: str = "auto",
     ) -> dict[str, Any]:
-        """Run active CV pipeline (NEU-DET ONNX if available, otherwise synthetic RF demo fallback)."""
-        if self.neu_det_load_error is not None:
-            raise RuntimeError(
-                f"Real NEU-DET ONNX detector failed to load ({self.neu_det_load_error}); "
-                "refusing to silently fall back to synthetic predictions."
-            )
-        if self.onnx_session is not None:
-            return self._analyze_with_neu_det_onnx(image, save_stem=save_stem)
+        """Run CV pipeline: NEU-DET ONNX (auto/neu_det_onnx) or preserved synthetic RF fallback."""
+        mode = (detector or "auto").strip().lower()
+        if mode != "synthetic_rf":
+            if self.neu_det_load_error is not None:
+                raise RuntimeError(
+                    f"Real NEU-DET ONNX detector failed to load ({self.neu_det_load_error}); "
+                    "refusing to silently fall back to synthetic predictions."
+                )
+            if self.onnx_session is not None:
+                return self._analyze_with_neu_det_onnx(image, save_stem=save_stem)
+            if mode == "neu_det_onnx":
+                raise RuntimeError("NEU-DET ONNX detector is not loaded in this environment.")
 
         if self.model is None:
             raise RuntimeError("Vision model is not initialized.")
@@ -572,7 +626,7 @@ class SurfaceVisionService:
         return {
             "predicted_defect_category": predicted_class,
             "dataset_label": None,
-            "mapping_rule": "Synthetic 6-class demo fallback (NEU-DET ONNX weights not loaded).",
+            "mapping_rule": "Synthetic 6-class demo inference only (Laptop Safe Mode; not a real-world industrial model).",
             "is_defective": predicted_class != "normal",
             "confidence": confidence,
             "class_probabilities": prob_map,
@@ -580,8 +634,9 @@ class SurfaceVisionService:
             "model_provenance": "synthetic_demo_fallback",
             "model_version": self.model_version,
             "model_disclaimer": (
-                f"Demo Fallback: Prediction generated by {self.model_version} (RandomForest on morphological & gradient CV features; "
-                f"4-fold synthetic validation accuracy={self.cv_accuracy:.1%}). Not calibrated for unvalidated live plant optics."
+                f"Synthetic Demo Prediction Only ({self.model_version}, Laptop Safe Mode): Generated from pre-saved synthetic "
+                f"morphological & gradient RandomForest weights (4-fold synthetic validation={self.cv_accuracy:.1%}). "
+                "This is NOT a real-world industrial model prediction."
             ),
             "highlighted_regions": boxes,
             "original_image_url": orig_rel,

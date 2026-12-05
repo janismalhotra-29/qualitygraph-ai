@@ -61,6 +61,7 @@ export default function AffectedBatchImpactPage() {
   const [data, setData] = useState<ImpactResponse | null>(null);
   const [selectedBatch, setSelectedBatch] = useState<AffectedBatch | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [batchSearch, setBatchSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const loadContextAndImpact = useCallback(async () => {
@@ -116,12 +117,15 @@ export default function AffectedBatchImpactPage() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-[#dde2e8] px-5 py-4 rounded-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="qg-page-header flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-            <Layers className="w-5 h-5 text-[#0e6ba8]" /> Affected Batch Impact Analysis
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+            Batch Containment &amp; Disposition
+          </div>
+          <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
+            <Layers className="w-5 h-5 text-[#B9684D]" /> Affected Batch Impact Analysis
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
+          <p className="text-xs text-[#78838A] mt-0.5">
             Trace potentially affected inventory across shared material lots, suppliers, and equipment windows.
           </p>
         </div>
@@ -130,7 +134,7 @@ export default function AffectedBatchImpactPage() {
           <select
             value={selectedLot}
             onChange={(e) => setSelectedLot(e.target.value)}
-            className="text-xs font-mono-tech border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white"
+            className="qg-input text-xs font-mono-tech px-2.5 py-1.5"
             aria-label="Filter by material lot"
           >
             <option value="">Auto (Active Investigation Lot)</option>
@@ -144,7 +148,7 @@ export default function AffectedBatchImpactPage() {
           <select
             value={selectedMachine}
             onChange={(e) => setSelectedMachine(e.target.value)}
-            className="text-xs font-mono-tech border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white"
+            className="qg-input text-xs font-mono-tech px-2.5 py-1.5"
             aria-label="Filter by machine"
           >
             <option value="">Auto (Linked Machine)</option>
@@ -159,138 +163,153 @@ export default function AffectedBatchImpactPage() {
 
       {data && (
         <>
-          <div className="bg-amber-50 border border-amber-200 rounded-sm px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2">
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+          <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
             <div>
               <span className="font-semibold">Traceability Policy: </span>
               {data.policy_notice}
             </div>
           </div>
 
-          {/* Exposure Strip */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-              <div className="text-[11px] text-slate-500 uppercase">Potentially Affected</div>
-              <div className="text-2xl font-semibold font-mono-tech text-slate-900 mt-1">
+            <div className="qg-panel p-3.5">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Potentially Affected</div>
+              <div className="text-2xl font-semibold font-mono-tech text-[#29343A] mt-1">
                 {data.inventory_summary.total_affected_units}
               </div>
-              <div className="text-[11px] text-slate-500">Units across flagged batches</div>
+              <div className="text-[11px] text-[#78838A]">Units across flagged batches</div>
             </div>
-            <div className="bg-white border border-amber-200 bg-amber-50/40 p-3.5 rounded-sm">
-              <div className="text-[11px] text-amber-800 uppercase">Awaiting Dispatch</div>
-              <div className="text-2xl font-semibold font-mono-tech text-amber-800 mt-1">
+            <div className="qg-panel border-l-4 border-l-[#E9A184] p-3.5">
+              <div className="text-[10px] font-mono-tech text-[#B9684D] uppercase">Awaiting Dispatch</div>
+              <div className="text-2xl font-semibold font-mono-tech text-[#B9684D] mt-1">
                 {data.inventory_summary.awaiting_dispatch_units}
               </div>
-              <div className="text-[11px] text-amber-700">Hold before shipment</div>
+              <div className="text-[11px] text-[#78838A]">Hold before shipment</div>
             </div>
-            <div className="bg-white border border-red-200 bg-red-50/40 p-3.5 rounded-sm">
-              <div className="text-[11px] text-red-800 uppercase">Already Dispatched</div>
-              <div className="text-2xl font-semibold font-mono-tech text-red-700 mt-1">
+            <div className="qg-panel p-3.5">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Already Dispatched</div>
+              <div className="text-2xl font-semibold font-mono-tech text-[#9E3A33] mt-1">
                 {data.inventory_summary.dispatched_units}
               </div>
-              <div className="text-[11px] text-red-700">Customer trace review</div>
+              <div className="text-[11px] text-[#78838A]">Customer trace review</div>
             </div>
-            <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-              <div className="text-[11px] text-slate-500 uppercase">In QC / Quarantined</div>
-              <div className="text-2xl font-semibold font-mono-tech text-[#0e6ba8] mt-1">
+            <div className="qg-panel p-3.5">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">In QC / Quarantined</div>
+              <div className="text-2xl font-semibold font-mono-tech text-[#29343A] mt-1">
                 {data.inventory_summary.in_qc_units + data.inventory_summary.quarantined_units}
               </div>
-              <div className="text-[11px] text-slate-500">Contained in plant</div>
+              <div className="text-[11px] text-[#78838A]">Contained in plant</div>
             </div>
-            <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-              <div className="text-[11px] text-slate-500 uppercase">Inventory Exposure</div>
-              <div className="text-2xl font-semibold font-mono-tech text-slate-900 mt-1">
+            <div className="qg-panel p-3.5">
+              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Inventory Exposure</div>
+              <div className="text-2xl font-semibold font-mono-tech text-[#2E6F56] mt-1">
                 ${data.inventory_summary.estimated_exposure_usd.toLocaleString()}
               </div>
-              <div className="text-[11px] text-slate-500">At-risk batch value</div>
+              <div className="text-[11px] text-[#78838A]">At-risk batch value</div>
             </div>
           </div>
         </>
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-xs">
+        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
 
       {data && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Affected Batches Table */}
-          <div className="lg:col-span-8 bg-white border border-[#dde2e8] rounded-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#dde2e8] flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Traced Production Batches ({data.affected_batches.length})
-              </h2>
-              <span className="text-[11px] font-mono-tech text-slate-500">
-                Focus: {data.trace_criteria.focus_lot_code || "All"} / {data.trace_criteria.focus_machine_code || "All"}
-              </span>
+          <div className="lg:col-span-8 qg-panel overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#29343A]">
+                  Traced Production Batches ({data.affected_batches.length})
+                </h2>
+                <span className="text-[11px] font-mono-tech text-[#78838A]">
+                  Focus: {data.trace_criteria.focus_lot_code || "All"} / {data.trace_criteria.focus_machine_code || "All"}
+                </span>
+              </div>
+              <input
+                type="text"
+                value={batchSearch}
+                onChange={(e) => setBatchSearch(e.target.value)}
+                placeholder="Search batch, lot, or machine..."
+                aria-label="Filter traced batches"
+                className="qg-input text-xs px-2.5 py-1.5 w-52"
+              />
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#f8fafc] border-b border-[#dde2e8] text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-3 font-semibold">Batch</th>
-                    <th className="py-2.5 px-3 font-semibold">Lot / Machine</th>
-                    <th className="py-2.5 px-3 font-semibold">Units</th>
-                    <th className="py-2.5 px-3 font-semibold">Dispatch</th>
-                    <th className="py-2.5 px-3 font-semibold">Inspection Rate</th>
-                    <th className="py-2.5 px-3 font-semibold">Status</th>
-                    <th className="py-2.5 px-3 font-semibold">Priority</th>
+                  <tr className="qg-table-head">
+                    <th className="py-2.5 px-3">Batch</th>
+                    <th className="py-2.5 px-3">Lot / Machine</th>
+                    <th className="py-2.5 px-3">Units</th>
+                    <th className="py-2.5 px-3">Dispatch</th>
+                    <th className="py-2.5 px-3">Inspection Rate</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Priority</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {data.affected_batches.map((b) => {
-                    const isSel = selectedBatch?.batch_id === b.batch_id;
-                    return (
-                      <tr
-                        key={b.batch_id}
-                        onClick={() => setSelectedBatch(b)}
-                        className={`cursor-pointer ${isSel ? "bg-sky-50" : "hover:bg-slate-50"}`}
-                      >
-                        <td className="py-2.5 px-3">
-                          <div className="font-mono-tech font-semibold text-slate-900">{b.batch_code}</div>
-                          <div className="text-[11px] text-slate-500">{b.product_category}</div>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono-tech text-[11px] text-slate-700">
-                          <div>{b.material_lot_code}</div>
-                          <div className="text-slate-500">{b.machine_code} • {b.shift}</div>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono-tech">{b.quantity_produced}</td>
-                        <td className="py-2.5 px-3">
-                          <StatusBadge value={b.dispatch_status} />
-                        </td>
-                        <td className="py-2.5 px-3 font-mono-tech">
-                          {b.observed_defect_rate_pct}% ({b.defective_count}/{b.inspected_count})
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
-                        </td>
-                        <td className="py-2.5 px-3 text-[11px] font-medium text-slate-800">
-                          {b.recommended_priority}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                <tbody>
+                  {data.affected_batches
+                    .filter(
+                      (b) =>
+                        !batchSearch.trim() ||
+                        b.batch_code.toLowerCase().includes(batchSearch.toLowerCase()) ||
+                        b.material_lot_code.toLowerCase().includes(batchSearch.toLowerCase()) ||
+                        b.machine_code.toLowerCase().includes(batchSearch.toLowerCase())
+                    )
+                    .map((b) => {
+                      const isSel = selectedBatch?.batch_id === b.batch_id;
+                      return (
+                        <tr
+                          key={b.batch_id}
+                          onClick={() => setSelectedBatch(b)}
+                          className={`cursor-pointer transition-colors ${isSel ? "qg-table-row-selected" : "qg-table-row"}`}
+                        >
+                          <td className="py-2.5 px-3">
+                            <div className="font-mono-tech font-semibold text-[#29343A]">{b.batch_code}</div>
+                            <div className="text-[11px] text-[#78838A]">{b.product_category}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-tech text-[11px] text-[#4B5860]">
+                            <div>{b.material_lot_code}</div>
+                            <div className="text-[#78838A]">{b.machine_code} · {b.shift}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-tech text-[#29343A]">{b.quantity_produced}</td>
+                          <td className="py-2.5 px-3">
+                            <StatusBadge value={b.dispatch_status} />
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-tech text-[#29343A]">
+                            {b.observed_defect_rate_pct}% ({b.defective_count}/{b.inspected_count})
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px] font-medium text-[#29343A]">
+                            {b.recommended_priority}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
           </div>
 
-          {/* Batch Traceability Detail & Disposition */}
-          <div className="lg:col-span-4 bg-white border border-[#dde2e8] rounded-sm p-4 space-y-4">
+          <div className="lg:col-span-4 qg-panel p-4 space-y-4">
             {!selectedBatch ? (
-              <div className="text-xs text-slate-500 py-8 text-center">
+              <div className="text-xs text-[#78838A] py-8 text-center">
                 Select a batch to view inclusion lineage and update inspection disposition.
               </div>
             ) : (
               <>
-                <div className="border-b border-slate-200 pb-3">
-                  <div className="text-[11px] font-mono-tech text-slate-500 uppercase">
+                <div className="border-b border-[#E8E3DF] pb-3">
+                  <div className="text-[11px] font-mono-tech text-[#B9684D] uppercase">
                     Batch Traceability Record
                   </div>
                   <div className="flex items-center justify-between mt-1">
-                    <h3 className="text-base font-semibold font-mono-tech text-slate-900">
+                    <h3 className="text-base font-semibold font-mono-tech text-[#29343A]">
                       {selectedBatch.batch_code}
                     </h3>
                     <StatusBadge
@@ -298,46 +317,46 @@ export default function AffectedBatchImpactPage() {
                       label={selectedBatch.investigation_status_label}
                     />
                   </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    {selectedBatch.product_name} • {selectedBatch.quantity_produced} units (${selectedBatch.exposure_value_usd.toLocaleString()})
+                  <p className="text-xs text-[#78838A] mt-1">
+                    {selectedBatch.product_name} · {selectedBatch.quantity_produced} units (${selectedBatch.exposure_value_usd.toLocaleString()})
                   </p>
                 </div>
 
                 <div>
-                  <div className="text-xs font-semibold text-slate-800 mb-1.5 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Why This Batch Was Included
+                  <div className="text-xs font-semibold text-[#29343A] mb-1.5 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#B9684D]" /> Why This Batch Was Included
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-[#4B5860]">
                     {selectedBatch.inclusion_reasons.map((r, i) => (
                       <li key={i}>{r}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="bg-[#f8fafc] border border-slate-200 rounded-sm p-3 space-y-1.5 text-[11px]">
+                <div className="qg-surface p-3 space-y-1.5 text-[11px]">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Supplier</span>
-                    <span className="font-medium text-slate-900">{selectedBatch.supplier_name}</span>
+                    <span className="text-[#78838A]">Supplier</span>
+                    <span className="font-medium text-[#29343A]">{selectedBatch.supplier_name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Material Lot</span>
-                    <span className="font-mono-tech text-slate-900">{selectedBatch.material_lot_code}</span>
+                    <span className="text-[#78838A]">Material Lot</span>
+                    <span className="font-mono-tech text-[#29343A]">{selectedBatch.material_lot_code}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Machine</span>
-                    <span className="font-mono-tech text-slate-900">{selectedBatch.machine_code}</span>
+                    <span className="text-[#78838A]">Machine</span>
+                    <span className="font-mono-tech text-[#29343A]">{selectedBatch.machine_code}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Production Date / Shift</span>
-                    <span className="font-mono-tech text-slate-900">
+                    <span className="text-[#78838A]">Production Date / Shift</span>
+                    <span className="font-mono-tech text-[#29343A]">
                       {selectedBatch.production_date} ({selectedBatch.shift})
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#0b7a75]" /> Update QC Disposition
+                <div className="space-y-2 pt-2 border-t border-[#E8E3DF]">
+                  <div className="text-xs font-semibold text-[#29343A] flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[#2E6F56]" /> Update QC Disposition
                   </div>
                   <div className="grid grid-cols-1 gap-1.5">
                     {[
@@ -351,10 +370,10 @@ export default function AffectedBatchImpactPage() {
                         type="button"
                         disabled={updating || selectedBatch.investigation_status === opt.val}
                         onClick={() => void updateBatchStatus(selectedBatch.batch_id, opt.val)}
-                        className={`text-left px-3 py-1.5 text-xs border rounded-sm transition-colors ${
+                        className={`text-left px-3 py-1.5 text-xs border rounded-md transition-colors cursor-pointer ${
                           selectedBatch.investigation_status === opt.val
-                            ? "bg-[#161b22] text-white border-[#161b22]"
-                            : "bg-white hover:bg-slate-50 text-slate-800 border-slate-300"
+                            ? "bg-[#FFE5D9] text-[#29343A] border-[#E9A184] font-semibold"
+                            : "bg-white hover:bg-[#FFF4EF] text-[#29343A] border-[#E8E3DF]"
                         }`}
                       >
                         {opt.label}
@@ -363,10 +382,10 @@ export default function AffectedBatchImpactPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-200">
+                <div className="pt-2 border-t border-[#E8E3DF]">
                   <Link
                     href="/experiments"
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#0e6ba8] text-white rounded-sm hover:bg-[#0b5687]"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md"
                   >
                     Generate Controlled Verification Test <ArrowRight className="w-3.5 h-3.5" />
                   </Link>

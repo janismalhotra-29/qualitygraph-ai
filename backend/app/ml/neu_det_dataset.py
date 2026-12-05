@@ -139,7 +139,7 @@ def _discover_image_and_xml_pairs(dataset_dir: Path) -> list[tuple[Path, Path]]:
     return pairs
 
 
-def inspect_neu_det_directory(dataset_dir: Path) -> dict[str, Any]:
+def inspect_neu_det_directory(dataset_dir: Path, quick: bool = False) -> dict[str, Any]:
     """Audit NEU-DET directory for availability, valid annotations, corrupted files, and duplicates."""
     if not dataset_dir.exists():
         return {
@@ -160,6 +160,28 @@ def inspect_neu_det_directory(dataset_dir: Path) -> dict[str, Any]:
             "dataset_dir": str(dataset_dir),
             "reason": f"No matched (image, Pascal VOC .xml) pairs found inside '{dataset_dir}'.",
             "classes": list(NEU_DET_CLASSES),
+        }
+
+    if quick:
+        sample_pairs = pairs[:12]
+        valid_sample = 0
+        for img_p, xml_p in sample_pairs:
+            try:
+                with Image.open(img_p) as im:
+                    im.verify()
+                ann = parse_voc_annotation(xml_p)
+                if ann["objects"]:
+                    valid_sample += 1
+            except Exception:
+                continue
+        return {
+            "available": valid_sample > 0,
+            "quick_check": True,
+            "dataset_dir": str(dataset_dir),
+            "total_matched_pairs": len(pairs),
+            "valid_samples": len(pairs) if valid_sample > 0 else 0,
+            "source": "NEU Surface Defect Database (Northeastern University; Song & Yan 2013)",
+            "license_note": "Academic/research benchmark; obtain externally and attribute Song & Yan (2013).",
         }
 
     valid_records: list[dict[str, Any]] = []
@@ -240,6 +262,7 @@ def prepare_yolo_splits(
     seed: int = 42,
     train_ratio: float = 0.70,
     val_ratio: float = 0.15,
+    max_per_class: int | None = None,
 ) -> dict[str, Any]:
     """Create reproducible, leakage-free stratified train/val/test YOLO splits."""
     audit = inspect_neu_det_directory(dataset_dir)
@@ -263,6 +286,17 @@ def prepare_yolo_splits(
     for cls_name in sorted(by_class.keys()):
         cls_groups = by_class[cls_name]
         rng.shuffle(cls_groups)
+        if max_per_class is not None and max_per_class > 0:
+            selected: list[list[dict[str, Any]]] = []
+            selected_count = 0
+            for grp in cls_groups:
+                if selected and selected_count + len(grp) > max_per_class and len(selected) >= 3:
+                    break
+                selected.append(grp)
+                selected_count += len(grp)
+                if selected_count >= max_per_class and len(selected) >= 3:
+                    break
+            cls_groups = selected
         n_grp = len(cls_groups)
         n_train = max(1, int(round(n_grp * train_ratio)))
         n_val = max(1, int(round(n_grp * val_ratio))) if n_grp >= 3 else 0
@@ -318,6 +352,8 @@ def prepare_yolo_splits(
 
     manifest = {
         "seed": seed,
+        "max_per_class": max_per_class,
+        "subset_mode": "low_data_subset" if (max_per_class is not None and max_per_class > 0) else "full_dataset",
         "classes": list(NEU_DET_CLASSES),
         "splits": {k: len(v) for k, v in splits.items()},
         "test_records": splits["test"],

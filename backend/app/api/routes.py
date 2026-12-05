@@ -5,13 +5,13 @@ from __future__ import annotations
 import io
 import json
 import uuid
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -27,6 +27,7 @@ from app.db.models import (
     MaterialLot,
     ProductionBatch,
     Supplier,
+    utc_now,
 )
 from app.models.schemas import (
     BatchStatusUpdateRequest,
@@ -73,6 +74,12 @@ from app.services.simulator_service import (
     run_what_if_scenario,
 )
 from app.services.vision_service import vision_service
+from app.services.bulk_vision_service import (
+    MAX_BULK_ZIP_BYTES,
+    build_bulk_results_csv,
+    extract_validated_zip_images,
+    run_bulk_onnx_inference,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -142,6 +149,7 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
     )
     maint = db.query(MaintenanceRecord).filter(MaintenanceRecord.factory_id == factory_id).all()
 
+    batches_map = {b.id: b for b in batches}
     return {
         "batches": [
             {
@@ -152,6 +160,7 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
                 "production_date": b.production_date,
                 "shift": b.shift,
                 "quantity_produced": b.quantity_produced,
+                "unit_cost_usd": b.unit_cost_usd,
                 "dispatch_status": b.dispatch_status,
                 "investigation_status": b.investigation_status,
                 "material_lot_id": b.material_lot_id,
@@ -170,6 +179,7 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
                 "id": m.id,
                 "machine_code": m.machine_code,
                 "name": m.name,
+                "machine_type": m.machine_type,
                 "line_name": m.line_name,
                 "status": m.status,
                 "last_calibrated_at": m.last_calibrated_at,
@@ -180,7 +190,10 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
             {
                 "id": l.id,
                 "lot_code": l.lot_code,
+                "material_type": l.material_type,
                 "grade": l.grade,
+                "quantity_kg": l.quantity_kg,
+                "certificate_status": l.certificate_status,
                 "supplier_id": l.supplier_id,
                 "supplier_name": suppliers[l.supplier_id].name if l.supplier_id in suppliers else "",
                 "received_date": l.received_date,
@@ -188,7 +201,14 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
             for l in lots.values()
         ],
         "suppliers": [
-            {"id": s.id, "supplier_code": s.supplier_code, "name": s.name, "quality_tier": s.quality_tier}
+            {
+                "id": s.id,
+                "supplier_code": s.supplier_code,
+                "name": s.name,
+                "material_specialty": s.material_specialty,
+                "region": s.region,
+                "quality_tier": s.quality_tier,
+            }
             for s in suppliers.values()
         ],
         "inspections": [
@@ -196,6 +216,7 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
                 "id": i.id,
                 "product_code": i.product_code,
                 "batch_id": i.batch_id,
+                "batch_code": batches_map[i.batch_id].batch_code if i.batch_id in batches_map else "",
                 "product_category": i.product_category,
                 "inspection_type": i.inspection_type,
                 "inspection_date": i.inspection_date,
@@ -204,6 +225,7 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
                 "confidence": i.confidence,
                 "prediction_source": i.prediction_source,
                 "model_version": i.model_version,
+                "inspector_name": i.inspector_name,
                 "image_path": i.image_path,
                 "overlay_path": i.overlay_path,
                 "notes": i.notes,
@@ -215,9 +237,11 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
                 "id": mr.id,
                 "machine_id": mr.machine_id,
                 "machine_code": machines[mr.machine_id].machine_code if mr.machine_id in machines else "",
+                "machine_name": machines[mr.machine_id].name if mr.machine_id in machines else "",
                 "maintenance_date": mr.maintenance_date,
                 "maintenance_type": mr.maintenance_type,
                 "technician": mr.technician,
+                "downtime_hours": mr.downtime_hours,
                 "notes": mr.notes,
             }
             for mr in maint
@@ -225,19 +249,120 @@ def factory_context(factory_id: str, db: Session = Depends(get_db)):
     }
 
 
+@router.get("/inspections")
+def list_inspections(
+    factory_id: str = Query(...),
+    search: Optional[str] = Query(None),
+    defect_category: str = Query("all"),
+    status: str = Query("all"),
+    sort_by: str = Query("inspection_date"),
+    sort_dir: str = Query("desc"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(12, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Paginated, searchable, filterable, sortable inspection records joined with human-readable batch codes."""
+    q = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id)
+    if defect_category != "all":
+        q = q.filter(InspectionRecord.defect_category == defect_category)
+    if status == "defective":
+        q = q.filter(InspectionRecord.is_defective.is_(True))
+    elif status == "normal":
+        q = q.filter(InspectionRecord.is_defective.is_(False))
+    batch_codes = {
+        b.id: b.batch_code
+        for b in db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()
+    }
+    if search and search.strip():
+        needle = search.strip()
+        term = f"%{needle}%"
+        matching_batch_ids = [
+            bid for bid, bcode in batch_codes.items() if needle.lower() in (bcode or "").lower()
+        ]
+        filters = [
+            InspectionRecord.product_code.ilike(term),
+            InspectionRecord.product_category.ilike(term),
+            InspectionRecord.defect_category.ilike(term),
+            InspectionRecord.inspector_name.ilike(term),
+        ]
+        if matching_batch_ids:
+            filters.append(InspectionRecord.batch_id.in_(matching_batch_ids))
+        q = q.filter(or_(*filters))
+
+    sort_col_map = {
+        "inspection_date": InspectionRecord.inspection_date,
+        "product_code": InspectionRecord.product_code,
+        "defect_category": InspectionRecord.defect_category,
+        "confidence": InspectionRecord.confidence,
+        "status": InspectionRecord.is_defective,
+    }
+    raw_sort_by = sort_by if isinstance(sort_by, str) else "inspection_date"
+    raw_sort_dir = sort_dir if isinstance(sort_dir, str) else "desc"
+    sort_col = sort_col_map.get(raw_sort_by, InspectionRecord.inspection_date)
+    order_clause = sort_col.asc() if raw_sort_dir.lower() == "asc" else sort_col.desc()
+
+    total = q.count()
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    safe_page = min(page, total_pages)
+    rows = (
+        q.order_by(order_clause, InspectionRecord.is_defective.desc())
+        .offset((safe_page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "product_code": r.product_code,
+                "batch_code": batch_codes.get(r.batch_id, "Unlinked"),
+                "product_category": r.product_category,
+                "inspection_type": r.inspection_type,
+                "inspection_date": r.inspection_date,
+                "is_defective": r.is_defective,
+                "defect_category": r.defect_category,
+                "confidence": r.confidence,
+                "prediction_source": r.prediction_source,
+                "model_version": r.model_version,
+                "inspector_name": r.inspector_name,
+                "image_path": r.image_path,
+                "overlay_path": r.overlay_path,
+                "notes": r.notes,
+            }
+            for r in rows
+        ],
+        "total": total,
+        "page": safe_page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+    }
+
+
 @router.get("/vision/samples")
 def list_demo_samples():
-    """Return built-in sample metal surface photographs for quick studio testing."""
-    samples = [
-        {"key": "cracks", "label": "Valve Housing — Bore Crack Sample", "filename": "sample_crack_flange.png", "suggested_category": "Valve Housing"},
-        {"key": "pitting", "label": "Valve Housing — Surface Pitting Sample", "filename": "sample_pitting_housing.png", "suggested_category": "Valve Housing"},
-        {"key": "scratches", "label": "Stamped Bracket — Linear Scratch Sample", "filename": "sample_scratch_bracket.png", "suggested_category": "Mounting Bracket"},
-        {"key": "dents", "label": "Cast Cover — Impact Dent Sample", "filename": "sample_dent_cover.png", "suggested_category": "Gearbox Cover"},
-        {"key": "surface_defect", "label": "Flange Plate — Oxidation Stain Sample", "filename": "sample_surface_plate.png", "suggested_category": "Hydraulic Flange"},
-        {"key": "normal", "label": "Control Part — Defect-Free Reference", "filename": "sample_normal_flange.png", "suggested_category": "Hydraulic Flange"},
+    """Return built-in NEU-DET validation samples (when present) and synthetic metal surface demos."""
+    samples = []
+    neu_samples = [
+        {"key": "neu_scratches", "label": "NEU-DET Steel — Scratches (Val)", "filename": "neu_det_val_scratches.jpg", "suggested_category": "Hydraulic Flange", "dataset": "neu_det"},
+        {"key": "neu_patches", "label": "NEU-DET Steel — Patches (Val)", "filename": "neu_det_val_patches.jpg", "suggested_category": "Gearbox Cover", "dataset": "neu_det"},
+        {"key": "neu_inclusion", "label": "NEU-DET Steel — Inclusion (Val)", "filename": "neu_det_val_inclusion.jpg", "suggested_category": "Valve Housing", "dataset": "neu_det"},
     ]
-    for s in samples:
+    for ns in neu_samples:
+        if (settings.DEMO_IMG_DIR / ns["filename"]).exists():
+            ns["image_url"] = f"/api/media/demo/{ns['filename']}"
+            samples.append(ns)
+
+    synthetic_samples = [
+        {"key": "cracks", "label": "Valve Housing — Bore Crack Sample", "filename": "sample_crack_flange.png", "suggested_category": "Valve Housing", "dataset": "synthetic_demo"},
+        {"key": "pitting", "label": "Valve Housing — Surface Pitting Sample", "filename": "sample_pitting_housing.png", "suggested_category": "Valve Housing", "dataset": "synthetic_demo"},
+        {"key": "scratches", "label": "Stamped Bracket — Linear Scratch Sample", "filename": "sample_scratch_bracket.png", "suggested_category": "Mounting Bracket", "dataset": "synthetic_demo"},
+        {"key": "dents", "label": "Cast Cover — Impact Dent Sample", "filename": "sample_dent_cover.png", "suggested_category": "Gearbox Cover", "dataset": "synthetic_demo"},
+        {"key": "surface_defect", "label": "Flange Plate — Oxidation Stain Sample", "filename": "sample_surface_plate.png", "suggested_category": "Hydraulic Flange", "dataset": "synthetic_demo"},
+        {"key": "normal", "label": "Control Part — Defect-Free Reference", "filename": "sample_normal_flange.png", "suggested_category": "Hydraulic Flange", "dataset": "synthetic_demo"},
+    ]
+    for s in synthetic_samples:
         s["image_url"] = f"/api/media/demo/{s['filename']}"
+        samples.append(s)
     return samples
 
 
@@ -251,6 +376,7 @@ def analyze_product_image(
     sample_filename: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
+    detector: Optional[str] = Form(None),
 ):
     """Run modular CV model on uploaded image (or selected sample image) and store inspection record."""
     if file is not None:
@@ -268,12 +394,16 @@ def analyze_product_image(
     else:
         raise HTTPException(status_code=400, detail="Provide either an uploaded image file or a sample image.")
 
+    detector_mode = detector.strip().lower() if isinstance(detector, str) and detector.strip() else "auto"
+    if detector_mode not in {"auto", "neu_det_onnx", "synthetic_rf"}:
+        raise HTTPException(status_code=400, detail="Invalid detector mode. Use auto, neu_det_onnx, or synthetic_rf.")
+
     try:
         pil_img = vision_service.validate_image_bytes(raw, fname)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    result = vision_service.analyze_image(pil_img)
+    result = vision_service.analyze_image(pil_img, detector=detector_mode)
 
     batch = db.query(ProductionBatch).filter(ProductionBatch.id == batch_id, ProductionBatch.factory_id == factory_id).first() if batch_id else None
     if not batch:
@@ -287,7 +417,7 @@ def analyze_product_image(
         batch_id=batch.id if batch else "unlinked",
         product_category=product_category,
         inspection_type=inspection_type,
-        inspection_date=datetime.utcnow().strftime("%Y-%m-%d"),
+        inspection_date=utc_now().strftime("%Y-%m-%d"),
         is_defective=result["is_defective"],
         defect_category=result["predicted_defect_category"],
         confidence=result["confidence"],
@@ -353,6 +483,80 @@ def analyze_product_image(
         "linked_batch_context": linked_ctx,
         **result,
     }
+
+
+@router.post("/vision/bulk-validate")
+def validate_bulk_zip_upload(
+    file: UploadFile = File(...),
+):
+    """Safely validate a ZIP archive of JPG/JPEG/PNG inspection images without running inference."""
+    fname = (file.filename or "upload.zip").strip()
+    if not fname.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Unsupported file format. Upload a .zip archive.")
+
+    raw_zip = file.file.read(MAX_BULK_ZIP_BYTES + 1)
+    if len(raw_zip) > MAX_BULK_ZIP_BYTES:
+        raise HTTPException(status_code=400, detail="ZIP archive exceeds 50 MB upload limit.")
+
+    try:
+        parsed = extract_validated_zip_images(raw_zip, archive_name=fname)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return {
+        "archive_name": parsed["archive_name"],
+        "total_entries_scanned": parsed["total_entries_scanned"],
+        "valid_image_count": parsed["valid_image_count"],
+        "skipped_count": parsed["skipped_count"],
+        "skipped_files": parsed["skipped_files"],
+        "images": [
+            {
+                "filename": item.filename,
+                "relative_path": item.relative_path,
+                "width": item.width,
+                "height": item.height,
+                "ground_truth": item.ground_truth,
+            }
+            for item in parsed["valid_images"]
+        ],
+    }
+
+
+@router.post("/vision/bulk-analyze")
+def analyze_bulk_zip_images(
+    file: UploadFile = File(...),
+):
+    """Run sequential NEU-DET YOLOv8n ONNX inference on a validated ZIP archive of images."""
+    fname = (file.filename or "upload.zip").strip()
+    if not fname.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Unsupported file format. Upload a .zip archive.")
+
+    raw_zip = file.file.read(MAX_BULK_ZIP_BYTES + 1)
+    if len(raw_zip) > MAX_BULK_ZIP_BYTES:
+        raise HTTPException(status_code=400, detail="ZIP archive exceeds 50 MB upload limit.")
+
+    try:
+        return run_bulk_onnx_inference(raw_zip, archive_name=fname)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/vision/bulk-export-csv")
+def export_bulk_vision_csv(payload: dict):
+    """Export bulk ONNX inference results as a downloadable CSV report."""
+    results = payload.get("results")
+    if not isinstance(results, list) or not results:
+        raise HTTPException(status_code=400, detail="Provide non-empty bulk results to export CSV.")
+    raw_name = str(payload.get("archive_name") or "bulk_vision_results").replace(".zip", "")
+    safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in raw_name).strip("_") or "bulk_vision"
+    csv_text = build_bulk_results_csv(results)
+    return StreamingResponse(
+        io.BytesIO(csv_text.encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={safe_stem}_report.csv"},
+    )
 
 
 @router.get("/media/{folder}/{filename}")
@@ -488,6 +692,8 @@ def list_investigations(factory_id: str = Query(...), db: Session = Depends(get_
 
 @router.post("/investigations")
 def create_investigation(payload: InvestigationCreateRequest, db: Session = Depends(get_db)):
+    if not db.query(Factory).filter(Factory.id == payload.factory_id).first():
+        raise HTTPException(status_code=404, detail="Factory not found.")
     inv = Investigation(
         id=f"inv_{uuid.uuid4().hex[:8]}",
         factory_id=payload.factory_id,
@@ -569,6 +775,13 @@ def list_actions(factory_id: str = Query(...), db: Session = Depends(get_db)):
 
 @router.post("/actions")
 def create_action(payload: CorrectiveActionCreateRequest, db: Session = Depends(get_db)):
+    if not db.query(Factory).filter(Factory.id == payload.factory_id).first():
+        raise HTTPException(status_code=404, detail="Factory not found.")
+    inv = db.query(Investigation).filter(Investigation.id == payload.investigation_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Investigation not found.")
+    if inv.factory_id != payload.factory_id:
+        raise HTTPException(status_code=400, detail="Investigation does not belong to the specified factory.")
     act = CorrectiveAction(
         id=f"act_{uuid.uuid4().hex[:8]}",
         investigation_id=payload.investigation_id,

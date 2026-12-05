@@ -214,6 +214,27 @@ def get_dashboard_overview(db: Session, factory_id: str) -> dict[str, Any]:
         for a in actions
     ]
 
+    # 6. Defect distribution across actual defective records
+    cat_counts: dict[str, int] = defaultdict(int)
+    for i in inspections:
+        if i.is_defective:
+            cat_counts[i.defect_category or "unknown"] += 1
+    defect_distribution = [
+        {
+            "category": cat,
+            "count": cnt,
+            "pct": round((cnt / defective_count * 100.0), 1) if defective_count else 0.0,
+        }
+        for cat, cnt in sorted(cat_counts.items(), key=lambda x: x[1], reverse=True)
+    ]
+
+    # 7. Factory health & production overview from live machines/batches/inspections
+    machines_list = list(machines.values())
+    machines_operational = sum(1 for m in machines_list if m.status.lower() == "operational")
+    batches_dispatched = sum(1 for b in batches if b.dispatch_status == "dispatched")
+    batches_cleared = sum(1 for b in batches if b.investigation_status == "cleared_after_inspection")
+    latest_insp_date = max((i.inspection_date for i in inspections), default="")
+
     return {
         "factory": {
             "id": factory.id,
@@ -237,6 +258,16 @@ def get_dashboard_overview(db: Session, factory_id: str) -> dict[str, Any]:
             "estimated_scrap_rework_cost_usd": round(est_cost, 2),
             "high_priority_alerts": high_priority_alerts,
         },
+        "factory_health": {
+            "machines_total": len(machines_list),
+            "machines_operational": machines_operational,
+            "batches_total": len(batches),
+            "batches_cleared": batches_cleared,
+            "batches_flagged": len(flagged_batches),
+            "batches_dispatched": batches_dispatched,
+            "latest_inspection_date": latest_insp_date,
+        },
+        "defect_distribution": defect_distribution,
         "defect_trend": defect_trend,
         "defects_by_machine": defects_by_machine,
         "defects_by_supplier": defects_by_supplier,

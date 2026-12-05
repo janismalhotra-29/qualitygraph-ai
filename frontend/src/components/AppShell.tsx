@@ -1,55 +1,457 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
+  BarChart3,
+  Building2,
   Camera,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Database,
+  Cpu,
   Factory as FactoryIcon,
   FileSpreadsheet,
+  FileText,
+  Fingerprint,
   FlaskConical,
   GitFork,
+  History,
   Layers,
+  LayoutDashboard,
+  ListChecks,
   Menu,
   Microscope,
+  Package,
   PlayCircle,
   Radar,
   RefreshCw,
-  ShieldAlert,
+  Route,
+  ShieldCheck,
+  Sliders,
+  Tags,
+  Truck,
+  Wrench,
   X,
 } from "lucide-react";
 import { HACKATHON_DEMO_STEPS, useFactory } from "@/context/FactoryContext";
+import { FooterWalkingCrew } from "@/components/FooterWalkingCrew";
 
-const NAV_GROUPS = [
+interface NavDropdownItem {
+  href: string;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  routes: string[];
+  items: NavDropdownItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    heading: "Operations",
+    id: "factory",
+    label: "Factory",
+    routes: ["/", "/factories"],
     items: [
-      { href: "/", label: "Executive Overview", icon: Activity },
-      { href: "/studio", label: "Defect Detection Studio", icon: Camera },
-      { href: "/import", label: "Data Import Centre", icon: FileSpreadsheet },
+      {
+        href: "/",
+        label: "Factory Overview",
+        description: "Executive overview, plant health summary, and key risks",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/factories",
+        label: "Production Plants",
+        description: "Registered manufacturing facilities and active plant switch",
+        icon: Building2,
+      },
     ],
   },
   {
-    heading: "Investigation",
+    id: "suppliers",
+    label: "Suppliers",
+    routes: ["/suppliers"],
     items: [
-      { href: "/intelligence", label: "Defect Intelligence", icon: Radar },
-      { href: "/root-cause", label: "Root-Cause Lab", icon: Microscope },
-      { href: "/graph", label: "Production Graph", icon: GitFork },
-      { href: "/impact", label: "Affected Batch Impact", icon: Layers },
+      {
+        href: "/suppliers",
+        label: "Supplier Overview",
+        description: "Explore supplier database, performance, and risk options",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/suppliers?view=database",
+        label: "Supplier Database",
+        description: "Approved vendor directory, specialties & supplied lots",
+        icon: Truck,
+      },
+      {
+        href: "/suppliers?view=performance",
+        label: "Supplier Performance",
+        description: "Ranked defect rates, inspection counts & quality metrics",
+        icon: BarChart3,
+      },
+      {
+        href: "/suppliers?view=risk",
+        label: "Supplier Risk Analysis",
+        description: "High-risk vendor concentration and lot exposure review",
+        icon: ShieldCheck,
+      },
     ],
   },
   {
-    heading: "Verification & Audit",
+    id: "materials",
+    label: "Materials",
+    routes: ["/materials"],
     items: [
-      { href: "/experiments", label: "AI Experiment Planner", icon: FlaskConical },
-      { href: "/reports", label: "Reports & Exports", icon: Database },
+      {
+        href: "/materials",
+        label: "Material Lot Overview",
+        description: "Explore material lots, traceability, and COA compliance",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/materials?view=database",
+        label: "Material Lot Database",
+        description: "Alloy grades, stock quantities & COA verification records",
+        icon: Package,
+      },
+      {
+        href: "/materials?view=traceability",
+        label: "Material Traceability",
+        description: "Upstream supplier to downstream batch lot consumption",
+        icon: Route,
+      },
+      {
+        href: "/materials?view=risk",
+        label: "Material Risk Analysis",
+        description: "Pending re-assay lots and exposed downstream runs",
+        icon: Radar,
+      },
+    ],
+  },
+  {
+    id: "machines",
+    label: "Machines",
+    routes: ["/machines"],
+    items: [
+      {
+        href: "/machines",
+        label: "Machine Overview",
+        description: "Explore machine registry, maintenance logs & performance",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/machines?view=registry",
+        label: "Machine Registry",
+        description: "Shop-floor machines, lines & calibration ledger",
+        icon: Wrench,
+      },
+      {
+        href: "/machines?view=maintenance",
+        label: "Maintenance Records",
+        description: "Preventive maintenance logs, technicians & downtime",
+        icon: Activity,
+      },
+      {
+        href: "/machines?view=performance",
+        label: "Machine Performance",
+        description: "Observed equipment defect rates and inspection telemetry",
+        icon: BarChart3,
+      },
+    ],
+  },
+  {
+    id: "production",
+    label: "Production",
+    routes: ["/batches", "/graph", "/impact"],
+    items: [
+      {
+        href: "/batches",
+        label: "Production Overview",
+        description: "Explore production batches, history, and lineage",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/batches?view=batches",
+        label: "Production Batches",
+        description: "Active batch runs, dispatch state & QC disposition",
+        icon: Layers,
+      },
+      {
+        href: "/batches?view=history",
+        label: "Batch History",
+        description: "Chronological production runs & historical hold status",
+        icon: History,
+      },
+      {
+        href: "/graph",
+        label: "Production Lineage",
+        description: "Multi-layer supplier, lot, CNC, and batch topology",
+        icon: GitFork,
+      },
+    ],
+  },
+  {
+    id: "inspection",
+    label: "Inspection",
+    routes: ["/inspections", "/studio", "/import"],
+    items: [
+      {
+        href: "/inspections",
+        label: "Inspection Overview",
+        description: "Explore inspection history, categories & optical studio",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/inspections?view=history",
+        label: "Inspection History",
+        description: "Chronological surface inspection captures & verdicts",
+        icon: History,
+      },
+      {
+        href: "/inspections?view=categories",
+        label: "Defect Categories",
+        description: "Category breakdown across scratches, cracks & pitting",
+        icon: Tags,
+      },
+      {
+        href: "/inspections?view=records",
+        label: "Inspection Records",
+        description: "Paginated, searchable, sortable QC record table",
+        icon: ListChecks,
+      },
+      {
+        href: "/studio",
+        label: "Defect Detection Studio",
+        description: "Live optical defect classification & overlay capture",
+        icon: Camera,
+      },
+      {
+        href: "/import",
+        label: "Production Data Import",
+        description: "CSV/Excel upload, mapping & validation checks",
+        icon: FileSpreadsheet,
+      },
+    ],
+  },
+  {
+    id: "investigation",
+    label: "Investigation",
+    routes: ["/investigation", "/root-cause", "/intelligence", "/experiments"],
+    items: [
+      {
+        href: "/investigation",
+        label: "Root Cause Overview",
+        description: "Explore root causes, Defect DNA & verification tests",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/root-cause",
+        label: "Root Cause Investigations",
+        description: "Fisher exact factor ranking and confounder isolation",
+        icon: Microscope,
+      },
+      {
+        href: "/intelligence?tab=dna",
+        label: "Defect DNA",
+        description: "Morphological fingerprint similarity across batches",
+        icon: Fingerprint,
+      },
+      {
+        href: "/experiments",
+        label: "Evidence and Findings",
+        description: "Controlled verification protocols & logged evidence",
+        icon: FlaskConical,
+      },
+      {
+        href: "/intelligence?tab=blast",
+        label: "Blast Radius & Simulator",
+        description: "Downstream exposure trace & What-If containment",
+        icon: Radar,
+      },
+    ],
+  },
+  {
+    id: "actions",
+    label: "Corrective Actions",
+    routes: ["/actions", "/reports"],
+    items: [
+      {
+        href: "/actions",
+        label: "Action Overview",
+        description: "Explore action register, tracking & verified closures",
+        icon: LayoutDashboard,
+      },
+      {
+        href: "/actions?view=register",
+        label: "Action Register",
+        description: "Containment & corrective action directory & creation",
+        icon: CheckCircle2,
+      },
+      {
+        href: "/actions?view=tracking",
+        label: "Action Tracking",
+        description: "Open owner follow-ups, due dates & status advancement",
+        icon: Sliders,
+      },
+      {
+        href: "/actions?view=completed",
+        label: "Completed Actions",
+        description: "Verified corrective closures & effectiveness log",
+        icon: ShieldCheck,
+      },
+      {
+        href: "/reports",
+        label: "Audit Reports & Exports",
+        description: "Investigation dossiers with PDF & CSV exports",
+        icon: FileText,
+      },
     ],
   },
 ];
+
+function DesktopAndMobileNavItems({
+  pathname,
+  openMenu,
+  setOpenMenu,
+  mobileOpen,
+  setMobileOpen,
+}: {
+  pathname: string;
+  openMenu: string | null;
+  setOpenMenu: React.Dispatch<React.SetStateAction<string | null>>;
+  mobileOpen: boolean;
+  setMobileOpen: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  const searchParams = useSearchParams();
+  const currentQuery = searchParams.toString();
+
+  useEffect(() => {
+    setOpenMenu(null);
+    setMobileOpen(false);
+  }, [pathname, currentQuery, setOpenMenu, setMobileOpen]);
+
+  const isItemActive = (href: string) => {
+    const [baseHref, queryPart] = href.split("?");
+    if (pathname !== baseHref) return false;
+    if (!queryPart) {
+      return !searchParams.get("view") && !searchParams.get("tab");
+    }
+    const targetParams = new URLSearchParams(queryPart);
+    for (const [k, v] of targetParams.entries()) {
+      if (searchParams.get(k) !== v) return false;
+    }
+    return true;
+  };
+
+  return (
+    <>
+      {/* Center 8 Feature-Wise Navigation Menus */}
+      <nav aria-label="Primary feature navigation" className="hidden lg:flex items-center gap-0.5 xl:gap-1">
+        {NAV_GROUPS.map((group) => {
+          const isActive = group.routes.includes(pathname);
+          const isOpen = openMenu === group.id;
+          return (
+            <div key={group.id} className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenMenu(isOpen ? null : group.id)}
+                aria-expanded={isOpen}
+                className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-1.5 text-[11px] xl:text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? "bg-[#FFE5D9] text-[#29343A] border-[#E9A184] font-semibold"
+                    : "bg-transparent text-[#29343A] border-transparent hover:bg-[#FFF4EF]"
+                }`}
+              >
+                <span>{group.label}</span>
+                <ChevronDown
+                  className={`w-3 h-3 text-[#78838A] transition-transform duration-150 ${
+                    isOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isOpen && (
+                <div className="absolute left-0 top-full mt-2 w-72 bg-white text-[#29343A] border border-[#E8E3DF] rounded-lg shadow-xl p-1.5 space-y-0.5 z-50">
+                  <div className="px-2.5 py-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#78838A] border-b border-[#E8E3DF] mb-1">
+                    {group.label}
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const itemActive = isItemActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setOpenMenu(null)}
+                        className={`flex items-start gap-2.5 px-2.5 py-2 rounded-md border transition-colors ${
+                          itemActive
+                            ? "bg-[#FFF4EF] border-[#E9A184] text-[#29343A]"
+                            : "border-transparent hover:bg-[#FFF4EF] text-[#29343A]"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 text-[#B9684D] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold leading-none">{item.label}</div>
+                          <div className="text-[11px] text-[#78838A] mt-1 leading-snug">
+                            {item.description}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-x-0 top-14 bg-white border-t border-b border-[#E8E3DF] px-4 py-4 shadow-xl max-h-[80vh] overflow-y-auto z-50">
+          <div className="space-y-4">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.id}>
+                <div className="text-[10px] font-mono-tech uppercase tracking-wider text-[#78838A] mb-1.5">
+                  {group.label}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const itemActive = isItemActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs border ${
+                          itemActive
+                            ? "bg-[#FFE5D9] border-[#E9A184] text-[#29343A] font-semibold"
+                            : "bg-[#FAF9F7] border-[#E8E3DF] text-[#29343A] hover:bg-[#FFF4EF]"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 text-[#B9684D] shrink-0" />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -65,8 +467,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setDemoTourOpen,
     currentDemoStep,
     setCurrentDemoStep,
+    introCompleted,
   } = useFactory();
+
+  const isHome = pathname === "/";
+  const showNav = !isHome || introCompleted;
+
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const navRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showNav) {
+      setOpenMenu(null);
+      setMobileOpen(false);
+    }
+  }, [showNav]);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   const activeStepObj =
     HACKATHON_DEMO_STEPS.find((s) => s.step === currentDemoStep) || HACKATHON_DEMO_STEPS[0];
@@ -81,100 +517,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#f4f6f8] text-[#111827]">
-      {/* Mobile Sidebar Backdrop */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Left Industrial Graphite Rail */}
-      <aside
-        className={`no-print fixed lg:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[#161b22] text-slate-200 flex flex-col border-r border-slate-800 transition-transform duration-150 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+    <div className="min-h-screen flex flex-col bg-[#F8F7F5] text-[#29343A] overflow-x-clip">
+      {/* Clean White Top Navigation — Hidden cleanly during Homepage Cinematic Intro */}
+      <header
+        ref={navRef}
+        aria-hidden={!showNav}
+        className={`no-print h-14 bg-white border-b border-[#E8E3DF] z-40 transition-all duration-300 ${
+          isHome
+            ? showNav
+              ? "fixed top-0 inset-x-0 translate-y-0 opacity-100 shadow-xs"
+              : "fixed top-0 inset-x-0 -translate-y-full opacity-0 pointer-events-none"
+            : "sticky top-0"
         }`}
       >
-        <div className="h-14 px-4 flex items-center justify-between border-b border-slate-800">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-[#0e6ba8] text-white flex items-center justify-center rounded-sm font-mono-tech text-xs font-bold tracking-tight">
-              QG
-            </div>
-            <div>
-              <div className="text-sm font-semibold tracking-tight text-white leading-none">
-                QUALITYGRAPH AI
-              </div>
-              <div className="text-[10px] font-mono-tech text-slate-400 mt-0.5 uppercase tracking-wider">
-                Quality Intelligence
-              </div>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="lg:hidden text-slate-400 hover:text-white"
-            aria-label="Close navigation"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.heading}>
-              <div className="px-2.5 mb-2 text-[10px] font-mono-tech font-semibold uppercase tracking-widest text-slate-500">
-                {group.heading}
-              </div>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-2.5 px-2.5 py-2 text-[13px] rounded-sm transition-colors ${
-                        active
-                          ? "bg-[#1f2937] text-white font-medium border-l-2 border-[#38bdf8]"
-                          : "text-slate-300 hover:bg-[#1f2630] hover:text-white border-l-2 border-transparent"
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 shrink-0 ${active ? "text-[#38bdf8]" : "text-slate-400"}`} />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        <div className="p-3 border-t border-slate-800 bg-[#11151b]">
-          <div className="text-[11px] text-slate-400 leading-relaxed">
-            <span className="text-slate-200 font-medium block mb-0.5">Traceability Pipeline</span>
-            Image → Detection → Production Lineage → Statistical Cause → Batch Impact → Action
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Industrial Bar */}
-        <header className="no-print h-14 bg-white border-b border-[#dde2e8] px-4 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-[1440px] mx-auto h-full px-3 lg:px-5 flex items-center justify-between gap-2">
+          {/* Brand Identity */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-1.5 text-slate-600 hover:bg-slate-100 rounded-sm"
-              aria-label="Open menu"
+              onClick={() => setMobileOpen((v) => !v)}
+              className="lg:hidden p-1.5 text-[#29343A] hover:bg-[#FFF4EF] rounded cursor-pointer"
+              aria-label="Toggle navigation menu"
             >
-              <Menu className="w-5 h-5" />
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <div className="flex items-center gap-2">
-              <FactoryIcon className="w-4 h-4 text-[#0e6ba8] shrink-0 hidden sm:block" />
+            <Link href="/" className="flex items-center gap-2">
+              <div className="w-7 h-7 bg-[#FFE5D9] border border-[#E9A184] text-[#29343A] flex items-center justify-center rounded-md font-mono-tech text-xs font-bold tracking-tight">
+                QG
+              </div>
+              <span className="hidden xl:inline text-xs 2xl:text-sm font-semibold tracking-tight text-[#29343A] whitespace-nowrap">
+                QUALITYGRAPH AI
+              </span>
+            </Link>
+          </div>
+
+          <Suspense fallback={null}>
+            <DesktopAndMobileNavItems
+              pathname={pathname}
+              openMenu={openMenu}
+              setOpenMenu={setOpenMenu}
+              mobileOpen={mobileOpen}
+              setMobileOpen={setMobileOpen}
+            />
+          </Suspense>
+
+          {/* Right Controls: Plant Selector, Safe Mode, Tour, Reset */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 bg-[#FAF9F7] border border-[#E8E3DF] rounded-md px-2 py-1">
+              <FactoryIcon className="w-3.5 h-3.5 text-[#B9684D] shrink-0 hidden sm:block" />
               <label htmlFor="factory-select" className="sr-only">
                 Select Factory
               </label>
@@ -182,7 +573,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 id="factory-select"
                 value={factoryId}
                 onChange={(e) => setFactoryId(e.target.value)}
-                className="text-xs sm:text-sm font-medium bg-[#f8fafc] border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 text-slate-800 focus:outline-none focus:border-[#0e6ba8]"
+                className="text-xs font-medium bg-transparent text-[#29343A] focus:outline-none max-w-[125px] sm:max-w-[155px] truncate cursor-pointer"
               >
                 {factories.length === 0 ? (
                   <option value="fac_precision_forge">PrecisionForge MSME — Plant A</option>
@@ -196,86 +587,185 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
-            {activeFactory?.is_demo && (
-              <span className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-mono-tech font-medium bg-amber-50 text-amber-800 border border-amber-200 rounded-sm">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                SYNTHETIC DEMO DATA
-              </span>
-            )}
-          </div>
+            <span
+              className="hidden 2xl:inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono-tech bg-[#EDF6F2] text-[#2E6F56] border border-[#BBD9CC] rounded-md whitespace-nowrap"
+              title="Laptop Safe Mode Enabled — No Heavy Model Training"
+            >
+              <Cpu className="w-3 h-3" />
+              Safe Mode
+            </span>
 
-          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setDemoTourOpen(!demoTourOpen)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm border transition-colors ${
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 demoTourOpen
-                  ? "bg-[#0e6ba8] text-white border-[#0e6ba8]"
-                  : "bg-white text-[#0e6ba8] border-[#0e6ba8]/40 hover:bg-sky-50"
+                  ? "bg-[#FFE5D9] text-[#29343A] border-[#E9A184]"
+                  : "bg-white text-[#29343A] border-[#E8E3DF] hover:bg-[#FFF4EF]"
               }`}
             >
-              <PlayCircle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Guided Demo</span>
+              <PlayCircle className="w-3.5 h-3.5 text-[#B9684D]" />
+              <span className="hidden xl:inline">Tour</span>
             </button>
 
             <button
               type="button"
               onClick={() => void resetDemoData()}
               disabled={resettingDemo}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-sm disabled:opacity-60"
-              title="Reset and reload synthetic factory demonstration dataset"
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] text-[#29343A] border border-[#E8E3DF] rounded-md disabled:opacity-60 transition-colors cursor-pointer"
+              title="Reload demo dataset"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${resettingDemo ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">
-                {resettingDemo ? "Resetting..." : "Load / Reset Demo"}
-              </span>
+              <RefreshCw className={`w-3.5 h-3.5 text-[#78838A] ${resettingDemo ? "animate-spin" : ""}`} />
+              <span className="hidden 2xl:inline">{resettingDemo ? "Resetting..." : "Reset"}</span>
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Guided Hackathon Demo Tour Bar */}
-        {demoTourOpen && (
-          <div className="no-print bg-[#1f2630] text-slate-100 border-b border-slate-700 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="px-2 py-0.5 text-[11px] font-mono-tech font-semibold bg-[#0e6ba8] text-white rounded-sm shrink-0">
-                STEP {activeStepObj.step} / {HACKATHON_DEMO_STEPS.length}
-              </span>
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-white mr-2">{activeStepObj.title}:</span>
-                <span className="text-xs text-slate-300">{activeStepObj.instruction}</span>
-              </div>
+      {/* Main Content */}
+      <main
+        className={`flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 ${
+          isHome ? "pt-0 pb-5" : "py-5"
+        }`}
+      >
+        {children}
+      </main>
+
+      {/* Obsidian & Peach Industrial Footer */}
+      <footer className="no-print relative overflow-hidden bg-[#0A0C10] text-[#8E96A4] border-t border-white/[0.08] mt-16">
+        {/* Subtle luminous top rim & sparing blue-purple / peach ambient glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/35 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 62% 52% at 50% 0%, rgba(99, 102, 241, 0.11), transparent 72%), radial-gradient(circle at 86% 24%, rgba(233, 161, 132, 0.06), transparent 52%)",
+          }}
+        />
+
+        <div className="relative max-w-[1440px] mx-auto px-6 lg:px-8 pt-12 pb-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 pb-8">
+            {/* Brand Column */}
+            <div className="md:col-span-6 space-y-4">
+              <Link href="/" className="inline-flex items-center gap-3 group">
+                <span className="w-8 h-8 rounded-lg bg-[#131720] border border-[#E9A184]/35 shadow-[0_0_20px_rgba(99,102,241,0.12)] text-[#FFE5D9] flex items-center justify-center font-mono-tech text-xs font-semibold transition-all duration-200 group-hover:border-[#FFE5D9]/65 group-hover:bg-[#191E2B]">
+                  QG
+                </span>
+                <span className="text-[15px] font-semibold tracking-tight text-white group-hover:text-[#FFE5D9] transition-colors duration-200">
+                  QUALITYGRAPH AI
+                </span>
+              </Link>
+              <p className="text-sm text-[#8E96A4] max-w-sm leading-relaxed">
+                Manufacturing Quality Intelligence Platform
+              </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => goToStep(currentDemoStep - 1)}
-                disabled={currentDemoStep <= 1}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-slate-700 hover:bg-slate-600 rounded-sm disabled:opacity-40"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Prev
-              </button>
-              <button
-                type="button"
-                onClick={() => goToStep(currentDemoStep + 1)}
-                disabled={currentDemoStep >= HACKATHON_DEMO_STEPS.length}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-[#0b7a75] hover:bg-[#09635f] text-white rounded-sm disabled:opacity-40"
-              >
-                Next <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoTourOpen(false)}
-                className="p-1 text-slate-400 hover:text-white"
-                aria-label="Close demo guide"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+            {/* Navigation Columns */}
+            <div className="md:col-span-6 grid grid-cols-2 gap-8 sm:gap-14">
+              {[
+                {
+                  heading: "Platform",
+                  links: [
+                    { label: "Dashboard", href: "/" },
+                    { label: "Inspection", href: "/inspections" },
+                    { label: "Root Cause Analysis", href: "/root-cause" },
+                    { label: "Production Graph", href: "/graph" },
+                  ],
+                },
+                {
+                  heading: "Explore",
+                  links: [
+                    { label: "Defect Intelligence", href: "/intelligence" },
+                    { label: "Machine Health", href: "/machines" },
+                    { label: "Corrective Actions", href: "/actions" },
+                    { label: "Reports", href: "/reports" },
+                  ],
+                },
+              ].map((col) => (
+                <div key={col.heading} className="space-y-4">
+                  <h4 className="text-[11px] font-mono-tech font-semibold uppercase tracking-[0.14em] text-[#E5E7EB]/90">
+                    {col.heading}
+                  </h4>
+                  <ul className="space-y-2.5">
+                    {col.links.map((item) => (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          className="group inline-flex items-center gap-2 text-[13px] text-[#8E96A4] hover:text-white transition-colors duration-200"
+                        >
+                          <span className="w-1 h-1 rounded-full bg-[#E9A184] opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+                          <span className="group-hover:translate-x-0.5 transition-transform duration-200">
+                            {item.label}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
-        )}
+        </div>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
-      </div>
+        {/* Full-Width Animated Walking PPE Engineer Promenade */}
+        <FooterWalkingCrew />
+
+        <div className="relative max-w-[1440px] mx-auto px-6 lg:px-8 pt-6 pb-8">
+          {/* Bottom Copyright Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#6E7685]">
+            <span>© 2026 QUALITYGRAPH AI. All rights reserved.</span>
+            <span className="inline-flex items-center gap-2 text-[#8E96A4]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E9A184]/90 shadow-[0_0_8px_rgba(233,161,132,0.45)]" />
+              <span>Built for Smarter Manufacturing</span>
+            </span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Guided Tour Drawer */}
+      {demoTourOpen && (
+        <div className="no-print fixed bottom-4 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] bg-[#29343A] text-white border border-[#1F282D] rounded-lg shadow-2xl p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono-tech uppercase tracking-wider text-[#FFE5D9]">
+              Workflow Guide · Step {activeStepObj.step} / {HACKATHON_DEMO_STEPS.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDemoTourOpen(false)}
+              className="text-xs text-[#9AA4AA] hover:text-white cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+          <div className="text-sm font-semibold">{activeStepObj.title}</div>
+          <p className="text-xs text-[#D2D8DC] leading-relaxed">{activeStepObj.instruction}</p>
+          <div className="flex items-center justify-between pt-2 border-t border-white/10">
+            <button
+              type="button"
+              onClick={() => goToStep(currentDemoStep - 1)}
+              disabled={currentDemoStep <= 1}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded bg-[#36434A] disabled:opacity-40 hover:bg-[#425159] cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" /> Prev
+            </button>
+            <Link href={activeStepObj.route} className="text-[11px] font-mono-tech text-[#FFE5D9] hover:underline">
+              Open {activeStepObj.route}
+            </Link>
+            <button
+              type="button"
+              onClick={() => goToStep(currentDemoStep + 1)}
+              disabled={currentDemoStep >= HACKATHON_DEMO_STEPS.length}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded bg-[#FFE5D9] text-[#29343A] font-semibold disabled:opacity-40 hover:bg-[#FBD7C7] cursor-pointer"
+            >
+              Next <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -98,6 +98,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         is_demo=True,
     )
     db.add(f1)
+    db.flush()
 
     suppliers_f1 = [
         Supplier(
@@ -138,6 +139,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         ),
     ]
     db.add_all(suppliers_f1)
+    db.flush()
 
     lots_f1 = [
         MaterialLot(
@@ -197,6 +199,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         ),
     ]
     db.add_all(lots_f1)
+    db.flush()
 
     machines_f1 = [
         Machine(
@@ -241,6 +244,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         ),
     ]
     db.add_all(machines_f1)
+    db.flush()
 
     maint_f1 = [
         MaintenanceRecord(
@@ -390,7 +394,9 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
             )
 
     db.add_all(batches_f1)
+    db.flush()
     db.add_all(inspections_f1)
+    db.flush()
 
     # Flagship trigger inspection on BTH-2026-118
     trigger_insp = next(x for x in inspections_f1 if x.batch_id == "bth_118" and x.is_defective)
@@ -426,6 +432,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         ),
     )
     db.add_all([inv1, inv2])
+    db.flush()
 
     exp1 = ExperimentPlan(
         id="exp_f1_01",
@@ -500,6 +507,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         is_demo=True,
     )
     db.add(f2)
+    db.flush()
 
     s2_1 = Supplier(
         id="sup_f2_01",
@@ -520,6 +528,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         quality_tier="Tier-2",
     )
     db.add_all([s2_1, s2_2])
+    db.flush()
 
     l2_1 = MaterialLot(
         id="lot_f2_01",
@@ -544,6 +553,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         certificate_status="Verified",
     )
     db.add_all([l2_1, l2_2])
+    db.flush()
 
     m2_1 = Machine(
         id="mch_f2_01",
@@ -576,6 +586,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
         last_calibrated_at="2026-11-25",
     )
     db.add_all([m2_1, m2_2, m2_3])
+    db.flush()
 
     db.add(
         MaintenanceRecord(
@@ -615,6 +626,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
                 investigation_status=istat,
             )
         )
+        db.flush()
         for i in range(12):
             is_def = rng.random() < dp
             dcat = rng.choice(["pitting", "surface_defect", "dents"]) if is_def else "normal"
@@ -653,6 +665,7 @@ def reset_and_seed_demo_data(db: Session) -> dict[str, str]:
             summary="Porosity and surface pitting elevated across two alloys on MCH-HPDC-02 during Swing shift.",
         )
     )
+    db.flush()
     db.add(
         CorrectiveAction(
             id="act_f2_01",

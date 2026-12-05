@@ -23,6 +23,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { FeatureBreadcrumb } from "@/components/FeatureHub";
 
 interface RankedFactor {
   dimension: string;
@@ -123,13 +124,22 @@ export default function RootCauseLabPage() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-[#dde2e8] px-5 py-4 rounded-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <FeatureBreadcrumb
+        sectionLabel="Investigation"
+        sectionHref="/investigation"
+        currentLabel="Root Cause Investigations"
+      />
+      <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-            <Microscope className="w-5 h-5 text-[#0e6ba8]" /> Root-Cause Investigation Lab
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+            Statistical Inference · Confounder Control
+          </div>
+          <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
+            <Microscope className="w-5 h-5 text-[#B9684D]" /> Root-Cause Investigation Lab
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Fisher exact tests, 95% Wilson confidence intervals, and relative risk comparisons across suppliers, lots, machines, and shifts.
+          <p className="text-xs text-[#78838A] mt-0.5">
+            Fisher exact tests, 95% Wilson confidence intervals, and relative risk comparisons across suppliers, lots,
+            machines, and shifts.
           </p>
         </div>
 
@@ -137,7 +147,7 @@ export default function RootCauseLabPage() {
           <select
             value={defectFilter}
             onChange={(e) => setDefectFilter(e.target.value)}
-            className="text-xs border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white"
+            className="qg-input text-xs px-2.5 py-1.5"
             aria-label="Filter by defect category"
           >
             <option value="all">All Defect Categories</option>
@@ -151,7 +161,7 @@ export default function RootCauseLabPage() {
           <select
             value={dimensionFilter}
             onChange={(e) => setDimensionFilter(e.target.value)}
-            className="text-xs border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white"
+            className="qg-input text-xs px-2.5 py-1.5"
             aria-label="Filter by production dimension"
           >
             <option value="all">All Dimensions</option>
@@ -167,64 +177,72 @@ export default function RootCauseLabPage() {
       </div>
 
       {data && (
-        <div className="bg-sky-50 border border-sky-200 rounded-sm px-4 py-2.5 text-xs text-sky-900 flex items-start gap-2">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#0e6ba8]" />
+        <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
           <div>
             <span className="font-semibold">Statistical Discipline: </span>
             {data.causation_notice} (Analyzed {data.total_inspections_analyzed} inspections, plant baseline:{" "}
-            <span className="font-mono-tech font-semibold">{data.plant_baseline_defect_rate_pct}%</span>)
+            <span className="font-mono-tech font-semibold text-[#B9684D]">
+              {data.plant_baseline_defect_rate_pct}%
+            </span>
+            )
           </div>
         </div>
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4" /> {error}
+        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-[#9E3A33]" /> {error}
         </div>
       )}
       {toast && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-2.5 rounded-sm text-xs">
+        <div className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-2.5 text-xs">
           {toast}
         </div>
       )}
 
-      {/* Comparative Chart */}
       {data && chartData.length > 0 && (
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
+        <section className="qg-panel p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-[#29343A]">
               Defect Rate Comparison vs Plant Baseline ({data.plant_baseline_defect_rate_pct}%)
             </h2>
             <div className="flex items-center gap-3 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 text-red-700 font-mono-tech">
-                <span className="w-4 border-t-2 border-dashed border-red-600 inline-block" />
+              <span className="inline-flex items-center gap-1.5 text-[#B9684D] font-mono-tech">
+                <span className="w-4 border-t-2 border-dashed border-[#B9684D] inline-block" />
                 Plant Baseline ({data.plant_baseline_defect_rate_pct}%)
               </span>
-              <span className="text-slate-500">Top {chartData.length} factors in view</span>
+              <span className="text-[#78838A]">Top {chartData.length} factors in view</span>
             </div>
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 16, right: 24, left: 36, bottom: 38 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
                 <XAxis
                   dataKey="name"
                   interval={0}
                   angle={-14}
                   textAnchor="end"
                   height={62}
-                  tick={{ fontSize: 10, fill: "#374151" }}
+                  tick={{ fontSize: 10, fill: "#4B5860" }}
                 />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} unit="%" />
+                <YAxis tick={{ fontSize: 10, fill: "#78838A" }} unit="%" />
                 <Tooltip
-                  contentStyle={{ fontSize: "12px", borderRadius: "2px" }}
+                  contentStyle={{
+                    backgroundColor: "#29343A",
+                    borderColor: "#1E272B",
+                    borderRadius: "6px",
+                    color: "#FFFFFF",
+                    fontSize: "12px",
+                  }}
                   formatter={(v: number, _n, item) => [`${v}% (n=${item.payload.sample_size})`, "Defect Rate"]}
                 />
-                <Bar dataKey="defect_rate_pct" fill="#0e6ba8" radius={[2, 2, 0, 0]} />
+                <Bar dataKey="defect_rate_pct" fill="#E9A184" radius={[3, 3, 0, 0]} />
                 <ReferenceLine
                   y={data.plant_baseline_defect_rate_pct}
-                  stroke="#dc2626"
-                  strokeWidth={1.5}
+                  stroke="#B9684D"
+                  strokeWidth={1.75}
                   strokeDasharray="4 4"
                 />
               </BarChart>
@@ -233,27 +251,28 @@ export default function RootCauseLabPage() {
         </section>
       )}
 
-      {/* Ranked Factors + Factor Evidence Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white border border-[#dde2e8] rounded-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#dde2e8] flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Ranked Suspected Factors</h2>
-            <span className="text-xs text-slate-500">{loading ? "Calculating..." : `${filteredFactors.length} factors`}</span>
+        <div className="lg:col-span-7 qg-panel overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#29343A]">Ranked Suspected Factors</h2>
+            <span className="text-xs font-mono-tech text-[#78838A]">
+              {loading ? "Calculating..." : `${filteredFactors.length} factors`}
+            </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#f8fafc] border-b border-[#dde2e8] text-[11px] uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 px-3 font-semibold">Dimension</th>
-                  <th className="py-2.5 px-3 font-semibold">Factor</th>
-                  <th className="py-2.5 px-3 font-semibold">Defects / n</th>
-                  <th className="py-2.5 px-3 font-semibold">Rate</th>
-                  <th className="py-2.5 px-3 font-semibold">Rel. Risk</th>
-                  <th className="py-2.5 px-3 font-semibold">Fisher p</th>
-                  <th className="py-2.5 px-3 font-semibold">Strength</th>
+                <tr className="qg-table-head">
+                  <th className="py-2.5 px-3">Dimension</th>
+                  <th className="py-2.5 px-3">Factor</th>
+                  <th className="py-2.5 px-3">Defects / n</th>
+                  <th className="py-2.5 px-3">Rate</th>
+                  <th className="py-2.5 px-3">Rel. Risk</th>
+                  <th className="py-2.5 px-3">Fisher p</th>
+                  <th className="py-2.5 px-3">Strength</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody>
                 {filteredFactors.map((f) => {
                   const isSel = selected?.factor_id === f.factor_id && selected?.dimension === f.dimension;
                   return (
@@ -261,28 +280,22 @@ export default function RootCauseLabPage() {
                       key={`${f.dimension}_${f.factor_id}`}
                       onClick={() => setSelected(f)}
                       className={`cursor-pointer transition-colors ${
-                        isSel ? "bg-sky-50" : "hover:bg-slate-50"
+                        isSel ? "qg-table-row-selected" : "qg-table-row"
                       }`}
                     >
-                      <td className="py-2.5 px-3 font-mono-tech text-[11px] text-slate-600">{f.dimension}</td>
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{f.factor_label}</td>
-                      <td className="py-2.5 px-3 font-mono-tech">
+                      <td className="py-2.5 px-3 font-mono-tech text-[11px] text-[#78838A]">{f.dimension}</td>
+                      <td className="py-2.5 px-3 font-medium text-[#29343A]">{f.factor_label}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#4B5860]">
                         {f.defective_count}/{f.sample_size}
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tech font-semibold text-slate-900">
+                      <td className="py-2.5 px-3 font-mono-tech font-semibold text-[#B9684D]">
                         {f.defect_rate_pct}%
                       </td>
-                      <td className="py-2.5 px-3 font-mono-tech">{f.relative_risk}×</td>
-                      <td className="py-2.5 px-3 font-mono-tech">{f.p_value}</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#29343A]">{f.relative_risk}×</td>
+                      <td className="py-2.5 px-3 font-mono-tech text-[#78838A]">{f.p_value}</td>
                       <td className="py-2.5 px-3">
                         <StatusBadge
-                          value={
-                            f.strength_score >= 78
-                              ? "critical"
-                              : f.strength_score >= 60
-                              ? "high"
-                              : "low"
-                          }
+                          value={f.strength_score >= 78 ? "critical" : f.strength_score >= 60 ? "high" : "low"}
                           label={f.statistical_strength.replace(" Statistical Association", "")}
                         />
                       </td>
@@ -294,46 +307,46 @@ export default function RootCauseLabPage() {
           </div>
         </div>
 
-        {/* Selected Factor Reasoning Drawer */}
-        <div className="lg:col-span-5 bg-white border border-[#dde2e8] rounded-sm p-4 space-y-4">
+        <div className="lg:col-span-5 qg-panel p-4 space-y-4">
           {!selected ? (
-            <div className="text-xs text-slate-500 py-8 text-center">
+            <div className="text-xs text-[#78838A] py-8 text-center">
               Select a factor row to inspect statistical evidence, confounders, and verification steps.
             </div>
           ) : (
             <>
-              <div className="border-b border-slate-200 pb-3">
-                <div className="text-[11px] font-mono-tech uppercase text-slate-500">
+              <div className="border-b border-[#E8E3DF] pb-3">
+                <div className="text-[11px] font-mono-tech uppercase text-[#B9684D]">
                   {selected.dimension.replace(/_/g, " ")}
                 </div>
-                <h3 className="text-base font-semibold text-slate-900 mt-0.5">{selected.factor_label}</h3>
+                <h3 className="text-base font-semibold text-[#29343A] mt-0.5">{selected.factor_label}</h3>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-mono-tech bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-sm">
+                  <span className="font-mono-tech bg-[#FFF4EF] border border-[#FFE5D9] px-2 py-0.5 rounded text-[#29343A]">
                     Rate: {selected.defect_rate_pct}% (95% CI {selected.confidence_interval_pct[0]}–{selected.confidence_interval_pct[1]}%)
                   </span>
-                  <span className="font-mono-tech bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-sm">
+                  <span className="font-mono-tech bg-[#FAF9F7] border border-[#E8E3DF] px-2 py-0.5 rounded text-[#78838A]">
                     Rest of Plant: {selected.rest_of_plant_rate_pct}%
                   </span>
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-800 mb-1">Quantitative Evidence</div>
-                <p className="text-xs text-slate-700 leading-relaxed">{selected.evidence_summary}</p>
-                <div className="text-[11px] text-slate-600 mt-1.5">
-                  <span className="font-semibold">Dominant Defect Modes:</span> {selected.dominant_defect_modes}
+                <div className="text-xs font-semibold text-[#29343A] mb-1">Quantitative Evidence</div>
+                <p className="text-xs text-[#4B5860] leading-relaxed">{selected.evidence_summary}</p>
+                <div className="text-[11px] text-[#78838A] mt-1.5">
+                  <span className="font-semibold text-[#29343A]">Dominant Defect Modes:</span>{" "}
+                  {selected.dominant_defect_modes}
                 </div>
-                <div className="text-[11px] text-slate-600 mt-1">
-                  <span className="font-semibold">Linked Batches:</span>{" "}
-                  <span className="font-mono-tech">{selected.linked_batches.join(", ")}</span>
+                <div className="text-[11px] text-[#78838A] mt-1">
+                  <span className="font-semibold text-[#29343A]">Linked Batches:</span>{" "}
+                  <span className="font-mono-tech text-[#B9684D]">{selected.linked_batches.join(", ")}</span>
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-800 mb-1">
-                  Alternative Explanations & Confounders
+                <div className="text-xs font-semibold text-[#29343A] mb-1">
+                  Alternative Explanations &amp; Confounders
                 </div>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[#78838A]">
                   {selected.alternative_explanations.map((alt, i) => (
                     <li key={i}>{alt}</li>
                   ))}
@@ -341,37 +354,35 @@ export default function RootCauseLabPage() {
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-800 mb-1">
-                  Recommended Verification Steps
-                </div>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                <div className="text-xs font-semibold text-[#29343A] mb-1">Recommended Verification Steps</div>
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[#4B5860]">
                   {selected.suggested_verification_steps.map((step, i) => (
                     <li key={i}>{step}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-2">
+              <div className="pt-2 border-t border-[#E8E3DF] flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={creatingInv}
                   onClick={() => void openInvestigationFromFactor(selected)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#161b22] hover:bg-slate-800 text-white rounded-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md disabled:opacity-50 cursor-pointer"
                 >
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  {creatingInv ? "Opening..." : "Open Formal Investigation"}
+                  <PlusCircle className="w-3.5 h-3.5 text-[#B9684D]" />
+                  {creatingInv ? "Opening..." : "Open Investigation"}
                 </button>
                 <Link
-                  href="/impact"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0b7a75] hover:bg-[#09635f] text-white rounded-sm"
+                  href="/batches"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#29343A] hover:bg-[#38474F] text-white rounded-md"
                 >
-                  Trace Affected Batches <ArrowRight className="w-3.5 h-3.5" />
+                  View Batches <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   href="/experiments"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 text-slate-800 rounded-sm hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E8E3DF] text-[#29343A] rounded-md hover:bg-[#FFF4EF]"
                 >
-                  <FlaskConical className="w-3.5 h-3.5" /> Plan Controlled Test
+                  <FlaskConical className="w-3.5 h-3.5" /> Plan Test
                 </Link>
               </div>
             </>

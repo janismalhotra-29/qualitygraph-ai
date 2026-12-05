@@ -10,19 +10,47 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _resolve_backend_path(env_key: str, default_rel: Path) -> Path:
+    """Resolve configured paths relative to backend/ so fresh clones work from any working directory."""
+    raw = os.getenv(env_key, "").strip()
+    if not raw:
+        return default_rel
+    p = Path(raw)
+    return p if p.is_absolute() else (BASE_DIR / p).resolve()
+
+
+def _resolve_database_url() -> str:
+    raw = os.getenv("DATABASE_URL", "").strip()
+    if not raw:
+        return f"sqlite:///{(BASE_DIR / 'data' / 'qualitygraph.db').as_posix()}"
+    if raw.startswith("sqlite:///./"):
+        rel = raw.removeprefix("sqlite:///./")
+        return f"sqlite:///{(BASE_DIR / rel).resolve().as_posix()}"
+    return raw
+    """Resolve configured paths relative to backend/ so fresh clones work from any working directory."""
+    raw = os.getenv(env_key, "").strip()
+    if not raw:
+        return default_rel
+    p = Path(raw)
+    return p if p.is_absolute() else (BASE_DIR / p).resolve()
+
+
 class Settings:
     """Centralized settings with safe defaults for local dev and Cloud Run."""
 
     APP_NAME: str = os.getenv("APP_NAME", "QUALITYGRAPH AI")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
-    DATA_DIR: Path = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
-    UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "data" / "uploads")))
-    DEMO_IMG_DIR: Path = Path(os.getenv("DEMO_IMG_DIR", str(BASE_DIR / "data" / "demo_images")))
-    MODEL_PATH: Path = Path(os.getenv("MODEL_PATH", str(BASE_DIR / "data" / "surface_defect_rf.joblib")))
-    NEU_DET_DIR: Path = Path(os.getenv("NEU_DET_DIR", str(BASE_DIR / "data" / "neu_det")))
-    NEU_DET_ONNX_PATH: Path = Path(os.getenv("NEU_DET_ONNX_PATH", str(BASE_DIR / "data" / "neu_det_yolov8n.onnx")))
-    NEU_DET_META_PATH: Path = Path(os.getenv("NEU_DET_META_PATH", str(BASE_DIR / "data" / "neu_det_model_meta.json")))
-    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{(BASE_DIR / 'data' / 'qualitygraph.db').as_posix()}")
+    LAPTOP_SAFE_MODE: bool = os.getenv("LAPTOP_SAFE_MODE", "true").strip().lower() in {"1", "true", "yes", "on"}
+    TRAINING_ENABLED: bool = os.getenv("TRAINING_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    MAX_CPU_THREADS: int = max(1, int(os.getenv("MAX_CPU_THREADS", "2")))
+    DATA_DIR: Path = _resolve_backend_path("DATA_DIR", BASE_DIR / "data")
+    UPLOAD_DIR: Path = _resolve_backend_path("UPLOAD_DIR", BASE_DIR / "data" / "uploads")
+    DEMO_IMG_DIR: Path = _resolve_backend_path("DEMO_IMG_DIR", BASE_DIR / "data" / "demo_images")
+    MODEL_PATH: Path = _resolve_backend_path("MODEL_PATH", BASE_DIR / "data" / "surface_defect_rf.joblib")
+    NEU_DET_DIR: Path = _resolve_backend_path("NEU_DET_DIR", BASE_DIR / "data" / "neu_det")
+    NEU_DET_ONNX_PATH: Path = _resolve_backend_path("NEU_DET_ONNX_PATH", BASE_DIR / "data" / "neu_det_yolov8n.onnx")
+    NEU_DET_META_PATH: Path = _resolve_backend_path("NEU_DET_META_PATH", BASE_DIR / "data" / "neu_det_model_meta.json")
+    DATABASE_URL: str = _resolve_database_url()
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     CORS_ORIGINS: list[str] = [
@@ -34,6 +62,8 @@ class Settings:
 
 
 settings = Settings()
+for _thread_var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_thread_var, str(settings.MAX_CPU_THREADS))
 settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 settings.DEMO_IMG_DIR.mkdir(parents=True, exist_ok=True)

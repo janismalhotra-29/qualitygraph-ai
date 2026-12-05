@@ -1,17 +1,22 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
+  Calendar,
   CheckCircle2,
-  ClipboardList,
-  DollarSign,
+  ClipboardCheck,
+  Cpu,
+  GitFork,
   Layers,
   Microscope,
-  PackageSearch,
+  Package,
   ShieldAlert,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import {
   Area,
@@ -19,19 +24,24 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { apiFetch, mediaUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { FactoryHeroStory } from "@/components/FactoryHeroStory";
 
 interface OverviewData {
   factory: { id: string; name: string; industry: string; location: string; is_demo: boolean };
   is_demo_data: boolean;
-  demo_banner: string;
   kpis: {
     total_inspected: number;
     defective_products: number;
@@ -41,30 +51,37 @@ interface OverviewData {
     estimated_scrap_rework_cost_usd: number;
     high_priority_alerts: number;
   };
-  defect_trend: Array<{ date: string; total_inspected: number; defective: number; defect_rate_pct: number }>;
-  defects_by_machine: Array<{ machine_code: string; machine_name: string; total: number; defective: number; defect_rate_pct: number }>;
-  defects_by_supplier: Array<{ supplier_code: string; supplier_name: string; total: number; defective: number; defect_rate_pct: number }>;
-  defects_by_shift: Array<{ shift: string; total: number; defective: number; defect_rate_pct: number }>;
-  recent_inspections: Array<{
-    id: string;
-    product_code: string;
-    batch_code: string;
-    product_category: string;
-    inspection_date: string;
-    is_defective: boolean;
-    defect_category: string;
-    confidence: number | null;
-    prediction_source: string;
-    image_path: string | null;
+  defect_trend: Array<{
+    date: string;
+    total_inspected: number;
+    defective: number;
+    defect_rate_pct: number;
   }>;
-  active_investigations: Array<{
-    id: string;
-    title: string;
-    status: string;
-    priority: string;
-    suspected_factor_type: string;
-    summary: string;
+  defects_by_machine: Array<{
+    machine_id: string;
+    machine_code: string;
+    machine_name: string;
+    total: number;
+    defective: number;
+    defect_rate_pct: number;
   }>;
+  defects_by_supplier: Array<{
+    supplier_id: string;
+    name: string;
+    total: number;
+    defective: number;
+    defect_rate_pct: number;
+  }>;
+  defect_distribution?: Array<{ category: string; count: number; pct: number }>;
+  factory_health?: {
+    machines_total: number;
+    machines_operational: number;
+    batches_total: number;
+    batches_cleared: number;
+    batches_flagged: number;
+    batches_dispatched: number;
+    latest_inspection_date: string;
+  };
   priority_actions: Array<{
     id: string;
     title: string;
@@ -72,25 +89,91 @@ interface OverviewData {
     due_date: string;
     status: string;
     action_type: string;
-    notes: string;
   }>;
 }
+
+interface RootCauseHighlights {
+  ranked_factors: Array<{
+    dimension: string;
+    factor_id: string;
+    factor_label: string;
+    defect_rate_pct: number;
+    defective_count: number;
+    sample_size: number;
+    relative_risk: number;
+    p_value: number;
+    statistical_strength: string;
+  }>;
+}
+
+interface GraphSummary {
+  nodes: Array<{
+    id: string;
+    data: {
+      nodeType: string;
+      label: string;
+      risk: string;
+      defectRatePct: number;
+      defective: number;
+      inspected: number;
+    };
+  }>;
+  edges: Array<{ id: string }>;
+}
+
+interface MaterialLotItem {
+  id: string;
+  lot_code: string;
+  grade: string;
+  supplier_name: string;
+  certificate_status?: string;
+}
+
+type TrendMetric = "defect_rate_pct" | "total_inspected" | "defective";
+type DateWindow = "7d" | "14d" | "all";
+type IntelTab = "root_cause" | "material" | "machine" | "impact";
+
+const CHART_TOOLTIP_STYLE = {
+  fontSize: 12,
+  backgroundColor: "#29343A",
+  borderColor: "#1E272B",
+  color: "#FFFFFF",
+  borderRadius: "8px",
+  padding: "8px 12px",
+};
+
+const CATEGORY_COLORS = ["#B9684D", "#E9A184", "#C97A63", "#9C5E14", "#6B8E7E", "#78838A"];
 
 export default function ExecutiveOverviewPage() {
   const { factoryId, refreshTick, triggerRefresh } = useFactory();
   const [data, setData] = useState<OverviewData | null>(null);
+  const [rca, setRca] = useState<RootCauseHighlights | null>(null);
+  const [graph, setGraph] = useState<GraphSummary | null>(null);
+  const [lots, setLots] = useState<MaterialLotItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [dateWindow, setDateWindow] = useState<DateWindow>("all");
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>("defect_rate_pct");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [intelTab, setIntelTab] = useState<IntelTab>("root_cause");
   const [updatingActionId, setUpdatingActionId] = useState<string | null>(null);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<OverviewData>(
-        `/api/dashboard/overview?factory_id=${encodeURIComponent(factoryId)}`
-      );
-      setData(res);
+      const fid = encodeURIComponent(factoryId);
+      const [overviewRes, rcaRes, graphRes, ctxRes] = await Promise.all([
+        apiFetch<OverviewData>(`/api/dashboard/overview?factory_id=${fid}`),
+        apiFetch<RootCauseHighlights>(`/api/analytics/root-cause?factory_id=${fid}&defect_category=all`).catch(() => null),
+        apiFetch<GraphSummary>(`/api/graph/production?factory_id=${fid}`).catch(() => null),
+        apiFetch<{ material_lots: MaterialLotItem[] }>(`/api/factory/${fid}/context`).catch(() => null),
+      ]);
+      setData(overviewRes);
+      setRca(rcaRes);
+      setGraph(graphRes);
+      setLots(ctxRes?.material_lots || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard overview.");
     } finally {
@@ -101,6 +184,10 @@ export default function ExecutiveOverviewPage() {
   useEffect(() => {
     void fetchOverview();
   }, [fetchOverview, refreshTick]);
+
+  useEffect(() => {
+    setSelectedCategory(null);
+  }, [factoryId]);
 
   const cycleActionStatus = async (actionId: string, current: string) => {
     const next = current === "pending" ? "in_progress" : current === "in_progress" ? "verified" : "pending";
@@ -119,29 +206,77 @@ export default function ExecutiveOverviewPage() {
     }
   };
 
+  // Real time-series slice matching selected date window
+  const fullTrend = useMemo(() => data?.defect_trend || [], [data]);
+  const visibleTrend = useMemo(() => {
+    if (dateWindow === "7d") return fullTrend.slice(-7);
+    if (dateWindow === "14d") return fullTrend.slice(-14);
+    return fullTrend;
+  }, [fullTrend, dateWindow]);
+
+  // Period-over-period delta computed strictly when at least 4 daily points exist
+  const periodDelta = useMemo(() => {
+    if (visibleTrend.length < 4) return null;
+    const mid = Math.floor(visibleTrend.length / 2);
+    const prev = visibleTrend.slice(0, mid);
+    const curr = visibleTrend.slice(mid);
+    const sum = (arr: typeof visibleTrend, k: "total_inspected" | "defective") =>
+      arr.reduce((acc, item) => acc + (item[k] || 0), 0);
+
+    const prevInsp = sum(prev, "total_inspected");
+    const currInsp = sum(curr, "total_inspected");
+    const prevDef = sum(prev, "defective");
+    const currDef = sum(curr, "defective");
+    const prevRate = prevInsp > 0 ? (prevDef / prevInsp) * 100 : 0;
+    const currRate = currInsp > 0 ? (currDef / currInsp) * 100 : 0;
+
+    return {
+      inspDelta: currInsp - prevInsp,
+      defDelta: currDef - prevDef,
+      rateDeltaPts: Number((currRate - prevRate).toFixed(1)),
+    };
+  }, [visibleTrend]);
+
+  const windowSummary = useMemo(() => {
+    if (dateWindow === "all" && data) {
+      return {
+        inspected: data.kpis.total_inspected,
+        defective: data.kpis.defective_products,
+        ratePct: data.kpis.defect_rate_pct,
+      };
+    }
+    const inspected = visibleTrend.reduce((acc, p) => acc + (p.total_inspected || 0), 0);
+    const defective = visibleTrend.reduce((acc, p) => acc + (p.defective || 0), 0);
+    return {
+      inspected,
+      defective,
+      ratePct: inspected > 0 ? Number(((defective / inspected) * 100).toFixed(1)) : 0,
+    };
+  }, [dateWindow, data, visibleTrend]);
+
   if (loading && !data) {
     return (
-      <div className="space-y-4">
-        <div className="h-14 bg-white border border-[#dde2e8] rounded-sm animate-pulse" />
+      <div className="space-y-5 pt-4">
+        <div className="h-56 qg-panel animate-pulse" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 bg-white border border-[#dde2e8] rounded-sm animate-pulse" />
+            <div key={n} className="h-28 qg-panel animate-pulse" />
           ))}
         </div>
-        <div className="h-72 bg-white border border-[#dde2e8] rounded-sm animate-pulse" />
+        <div className="h-80 qg-panel animate-pulse" />
       </div>
     );
   }
 
   if (error && !data) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-sm p-6 text-red-900">
+      <div className="qg-panel border-[#E9A184] p-6 text-[#29343A] mt-6">
         <h2 className="text-sm font-semibold">Unable to connect to QUALITYGRAPH AI backend</h2>
-        <p className="text-xs mt-1">{error}</p>
+        <p className="text-xs mt-1 text-[#78838A]">{error}</p>
         <button
           type="button"
           onClick={() => void fetchOverview()}
-          className="mt-3 px-3 py-1.5 text-xs font-medium bg-red-700 text-white rounded-sm"
+          className="mt-3 px-3.5 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md cursor-pointer"
         >
           Retry Connection
         </button>
@@ -152,383 +287,770 @@ export default function ExecutiveOverviewPage() {
   if (!data) return null;
 
   const { kpis } = data;
+  const health = data.factory_health;
+  const distribution = data.defect_distribution || [];
+  const activeCategoryObj =
+    distribution.find((d) => d.category === selectedCategory) || distribution[0] || null;
+
+  const rankedFactors = rca?.ranked_factors || [];
+  const topRootCauses = rankedFactors.slice(0, 2);
+  const topHeroFactor = topRootCauses[0] ?? null;
+
+  const materialRiskFactors = rankedFactors.filter(
+    (f) => f.dimension === "material_lot" || f.dimension === "supplier"
+  );
+  const pendingCoaLots = lots.filter((l) => l.certificate_status && l.certificate_status !== "Verified");
+
+  const topMachinesRisk = (data.defects_by_machine || []).slice(0, 2);
+  const graphNodes = graph?.nodes || [];
+  const graphEdges = graph?.edges || [];
+  const topImpactNodes = graphNodes
+    .filter((n) => n.data?.risk === "high" || n.data?.risk === "elevated")
+    .slice(0, 2);
+
+  const topActions = (data.priority_actions || []).slice(0, 2);
+
+  const machinesHealthy = health ? health.machines_operational === health.machines_total : true;
+  const metricLabel =
+    trendMetric === "defect_rate_pct"
+      ? "Defect Rate (%)"
+      : trendMetric === "total_inspected"
+      ? "Inspection Volume"
+      : "Defective Units";
+  const metricColor =
+    trendMetric === "defect_rate_pct" ? "#B9684D" : trendMetric === "total_inspected" ? "#2E6F56" : "#9E3A33";
 
   return (
-    <div className="space-y-5">
-      {/* Page Header + Demo Disclosure */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border border-[#dde2e8] px-5 py-4 rounded-sm">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-semibold text-slate-900 tracking-tight">
-              Executive Quality Overview
-            </h1>
-            {data.is_demo_data && (
-              <span className="px-2 py-0.5 text-[10px] font-mono-tech uppercase bg-amber-50 text-amber-800 border border-amber-200 rounded-sm">
-                Demo Environment
+    <div className="space-y-6">
+      {/* Scroll-Driven Industrial Factory Cinema Journey */}
+      <FactoryHeroStory
+        factoryName={data.factory.name}
+        industry={data.factory.industry}
+        location={data.factory.location}
+        isDemo={data.is_demo_data}
+        totalInspected={kpis.total_inspected}
+        defectiveProducts={kpis.defective_products}
+        defectRatePct={kpis.defect_rate_pct}
+        flaggedBatches={kpis.batches_under_investigation}
+        exposedInventory={kpis.potentially_affected_inventory}
+        nodeCount={graphNodes.length}
+        edgeCount={graphEdges.length}
+        topFactorLabel={topHeroFactor ? `${topHeroFactor.factor_label} (${topHeroFactor.dimension})` : null}
+        topFactorDetail={topHeroFactor ? `${topHeroFactor.defect_rate_pct}% defect rate` : null}
+      />
+
+      {/* Interactive Industrial Operations Command Center */}
+      <div id="dashboard-workspace" className="space-y-6 pt-2 scroll-mt-16">
+        {/* SECTION A — Factory Overview Header */}
+        <section
+          aria-label="Factory Overview Header"
+          className="qg-panel px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-lg font-semibold text-[#29343A] tracking-tight">{data.factory.name}</h2>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono-tech rounded-full border ${
+                  machinesHealthy
+                    ? "bg-[#EDF6F2] text-[#2E6F56] border-[#C6E3D7]"
+                    : "bg-[#FDF5EA] text-[#9C5E14] border-[#EDD3B0]"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${machinesHealthy ? "bg-[#2E6F56]" : "bg-[#9C5E14]"}`}
+                />
+                {machinesHealthy
+                  ? "All Systems Operational"
+                  : `${health ? health.machines_total - health.machines_operational : 1} Machine on Hold`}
               </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#78838A]">
+              <span>
+                {data.factory.industry} · {data.factory.location}
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono-tech">
+                <Calendar className="w-3.5 h-3.5 text-[#B9684D]" />
+                Latest Inspection: {health?.latest_inspection_date || "Live"}
+              </span>
+            </div>
+          </div>
+
+          {/* Date Range Filter Control */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-mono-tech uppercase text-[#78838A]">Window:</span>
+            <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs">
+              {(
+                [
+                  { id: "7d", label: "7 Days" },
+                  { id: "14d", label: "14 Days" },
+                  { id: "all", label: "All Logged" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDateWindow(opt.id)}
+                  className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                    dateWindow === opt.id
+                      ? "bg-[#FFE5D9] text-[#29343A] font-semibold"
+                      : "text-[#78838A] hover:bg-[#FFF4EF]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION B — Key Performance Indicators (4 Compact KPIs) */}
+        <section aria-label="Key Performance Indicators" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 1. Total Inspections */}
+          <div className="qg-panel p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+                <ClipboardCheck className="w-3.5 h-3.5 text-[#2E6F56]" />
+                Total Inspections
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#29343A]">
+                {windowSummary.inspected}
+              </div>
+              {periodDelta && (
+                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                  {periodDelta.inspDelta >= 0 ? (
+                    <TrendingUp className="w-3 h-3 text-[#2E6F56]" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3 text-[#9C5E14]" />
+                  )}
+                  <span>
+                    {periodDelta.inspDelta >= 0 ? "+" : ""}
+                    {periodDelta.inspDelta} vs prior half
+                  </span>
+                </div>
+              )}
+            </div>
+            {visibleTrend.length >= 2 && (
+              <div className="w-20 h-11 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={visibleTrend}>
+                    <Line type="monotone" dataKey="total_inspected" stroke="#2E6F56" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             )}
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">
-            {data.factory.name} • {data.factory.industry} • {data.factory.location}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/studio"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#0e6ba8] hover:bg-[#0b5687] text-white rounded-sm"
-          >
-            Inspect Part Image <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <Link
-            href="/root-cause"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white hover:bg-slate-50 text-slate-800 border border-[#cbd5e1] rounded-sm"
-          >
-            Open Root-Cause Lab
-          </Link>
-        </div>
-      </div>
 
-      {/* Primary KPI Strip (7 required metrics) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-3">
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Total Inspected
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-slate-900">
-            {kpis.total_inspected}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Units logged</div>
-        </div>
-
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Defective Units
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-red-700">
-            {kpis.defective_products}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Confirmed rejects</div>
-        </div>
-
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Defect Rate
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-slate-900">
-            {kpis.defect_rate_pct}%
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Plant baseline</div>
-        </div>
-
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
-            <Microscope className="w-3.5 h-3.5 text-[#0e6ba8]" /> Flagged Batches
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#0e6ba8]">
-            {kpis.batches_under_investigation}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Under trace / hold</div>
-        </div>
-
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
-            <Layers className="w-3.5 h-3.5 text-amber-700" /> Affected Inv.
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-amber-700">
-            {kpis.potentially_affected_inventory}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">Units needing review</div>
-        </div>
-
-        <div className="bg-white border border-[#dde2e8] p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider flex items-center gap-1">
-            <DollarSign className="w-3.5 h-3.5 text-slate-600" /> Est. Scrap Cost
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-slate-900">
-            ${kpis.estimated_scrap_rework_cost_usd.toLocaleString()}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">From batch rates</div>
-        </div>
-
-        <div className="bg-white border border-red-200 bg-red-50/40 p-3.5 rounded-sm">
-          <div className="text-[11px] font-medium text-red-800 uppercase tracking-wider flex items-center gap-1">
-            <ShieldAlert className="w-3.5 h-3.5" /> Priority Alerts
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-red-700">
-            {kpis.high_priority_alerts}
-          </div>
-          <div className="mt-1 text-[11px] text-red-700">Critical / High open</div>
-        </div>
-      </div>
-
-      {/* Analytical Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 1. Defect-Rate Trend */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Defect-Rate Trend Over Time</h2>
-              <p className="text-[11px] text-slate-500">Daily percentage of inspected parts flagged defective</p>
+          {/* 2. Defect Rate */}
+          <div className="qg-panel p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+                <Activity className="w-3.5 h-3.5 text-[#B9684D]" />
+                Defect Rate
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#29343A]">
+                {windowSummary.ratePct}%
+              </div>
+              {periodDelta && (
+                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                  {periodDelta.rateDeltaPts > 0 ? (
+                    <TrendingUp className="w-3 h-3 text-[#9E3A33]" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3 text-[#2E6F56]" />
+                  )}
+                  <span>
+                    {periodDelta.rateDeltaPts > 0 ? "+" : ""}
+                    {periodDelta.rateDeltaPts} pts vs prior half
+                  </span>
+                </div>
+              )}
             </div>
-            <span className="text-[11px] font-mono-tech text-slate-500">14-Day Window</span>
+            {visibleTrend.length >= 2 && (
+              <div className="w-20 h-11 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={visibleTrend}>
+                    <Line type="monotone" dataKey="defect_rate_pct" stroke="#B9684D" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
-          <div className="h-56 w-full">
+
+          {/* 3. Total Defects */}
+          <div className="qg-panel p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#9E3A33]" />
+                Total Defects
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#9E3A33]">
+                {windowSummary.defective}
+              </div>
+              {periodDelta && (
+                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                  {periodDelta.defDelta > 0 ? (
+                    <TrendingUp className="w-3 h-3 text-[#9E3A33]" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3 text-[#2E6F56]" />
+                  )}
+                  <span>
+                    {periodDelta.defDelta > 0 ? "+" : ""}
+                    {periodDelta.defDelta} vs prior half
+                  </span>
+                </div>
+              )}
+            </div>
+            {visibleTrend.length >= 2 && (
+              <div className="w-20 h-11 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={visibleTrend}>
+                    <Line type="monotone" dataKey="defective" stroke="#9E3A33" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          {/* 4. High-Risk Batches */}
+          <div className="qg-panel p-4 border-l-4 border-l-[#E9A184] flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#B9684D]">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#B9684D]" />
+                High-Risk Batches
+              </div>
+              <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#29343A]">
+                {kpis.batches_under_investigation}
+              </div>
+              <div className="mt-1 text-[11px] text-[#78838A]">
+                {kpis.high_priority_alerts} active investigation alert(s)
+              </div>
+            </div>
+            <Link
+              href="/batches?view=batches"
+              className="px-2.5 py-1 text-[11px] font-semibold rounded bg-[#FFF4EF] text-[#B9684D] border border-[#FFE5D9] hover:bg-[#FFE5D9] shrink-0"
+            >
+              Inspect
+            </Link>
+          </div>
+        </section>
+
+        {/* SECTION C — Production & Quality Trends (Interactive Centerpiece Chart) */}
+        <section aria-label="Production & Quality Trends" className="qg-panel p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-[#29343A]">Production &amp; Quality Trends</h3>
+              <p className="text-xs text-[#78838A] mt-0.5">
+                Interactive daily trajectory across {visibleTrend.length} production day(s) — hover points for inspection and defect totals.
+              </p>
+            </div>
+
+            {/* Metric Switcher */}
+            <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs self-start">
+              {(
+                [
+                  { id: "defect_rate_pct", label: "Defect Rate" },
+                  { id: "total_inspected", label: "Inspections" },
+                  { id: "defective", label: "Defects" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setTrendMetric(m.id)}
+                  className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                    trendMetric === m.id
+                      ? "bg-[#FFE5D9] text-[#29343A] font-semibold"
+                      : "text-[#78838A] hover:bg-[#FFF4EF]"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.defect_trend} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fill: "#6b7280" }} tickFormatter={(v) => String(v).slice(5)} />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} unit="%" />
+              <AreaChart data={visibleTrend} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="qgTrendFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={metricColor} stopOpacity={0.25} />
+                    <stop offset="95%" stopColor={metricColor} stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "#78838A" }}
+                  tickFormatter={(v) => String(v).slice(5)}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "#78838A" }}
+                  unit={trendMetric === "defect_rate_pct" ? "%" : ""}
+                />
                 <Tooltip
-                  contentStyle={{ fontSize: "12px", borderRadius: "2px", borderColor: "#cbd5e1" }}
-                  formatter={(value: number) => [`${value}%`, "Defect Rate"]}
+                  contentStyle={CHART_TOOLTIP_STYLE}
+                  formatter={(value: number, _name, item) => {
+                    const row = item?.payload;
+                    if (!row) return [value, metricLabel];
+                    return [
+                      trendMetric === "defect_rate_pct"
+                        ? `${value}% (${row.defective} / ${row.total_inspected} parts)`
+                        : trendMetric === "total_inspected"
+                        ? `${value} parts (${row.defective} defects · ${row.defect_rate_pct}%)`
+                        : `${value} defects (${row.defect_rate_pct}% of ${row.total_inspected})`,
+                      metricLabel,
+                    ];
+                  }}
                 />
                 <Area
                   type="monotone"
-                  dataKey="defect_rate_pct"
-                  stroke="#0e6ba8"
-                  strokeWidth={2}
-                  fill="#0e6ba8"
-                  fillOpacity={0.12}
+                  dataKey={trendMetric}
+                  stroke={metricColor}
+                  strokeWidth={2.4}
+                  fill="url(#qgTrendFill)"
+                  activeDot={{ r: 5, fill: metricColor, stroke: "#FFFFFF", strokeWidth: 2 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </section>
 
-        {/* 2. Defects by Machine */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Defect Concentration by Machine</h2>
-              <p className="text-[11px] text-slate-500">Defect rate (%) across shop-floor equipment</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE8] text-xs text-[#78838A]">
+            <div className="flex items-center gap-2">
+              <span className="w-3 h-1.5 rounded-full inline-block" style={{ backgroundColor: metricColor }} />
+              <span>
+                Active Metric: <strong className="text-[#29343A]">{metricLabel}</strong>
+              </span>
             </div>
-            <Link href="/root-cause" className="text-[11px] text-[#0e6ba8] hover:underline font-medium">
-              Statistical Details →
+            <Link
+              href="/inspections?view=history"
+              className="text-[#B9684D] font-medium hover:underline inline-flex items-center gap-1"
+            >
+              Open Inspection History <ArrowRight className="w-3.5 h-3.5" />
             </Link>
-          </div>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.defects_by_machine} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="machine_code" tick={{ fontSize: 10, fill: "#374151" }} />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} unit="%" />
-                <Tooltip
-                  contentStyle={{ fontSize: "12px", borderRadius: "2px", borderColor: "#cbd5e1" }}
-                  formatter={(value: number, _name, item) => [
-                    `${value}% (${item.payload.defective}/${item.payload.total})`,
-                    item.payload.machine_name,
-                  ]}
-                />
-                <Bar dataKey="defect_rate_pct" fill="#0b7a75" radius={[2, 2, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
           </div>
         </section>
 
-        {/* 3. Defects by Supplier */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
+        {/* SECTION D — Quality Distribution */}
+        <section aria-label="Quality Distribution" className="qg-panel p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Defect Rate by Raw-Material Supplier</h2>
-              <p className="text-[11px] text-slate-500">Supplier lineage aggregated across consumed material lots</p>
+              <h3 className="text-base font-semibold text-[#29343A]">Quality Distribution</h3>
+              <p className="text-xs text-[#78838A] mt-0.5">
+                Click any defect class to inspect its share and jump directly to filtered inspection records.
+              </p>
             </div>
-            <Link href="/impact" className="text-[11px] text-[#0e6ba8] hover:underline font-medium">
-              Trace Lots →
-            </Link>
+            <span className="text-xs font-mono-tech text-[#78838A]">
+              {kpis.defective_products} confirmed surface defects
+            </span>
           </div>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.defects_by_supplier} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="supplier_code" tick={{ fontSize: 10, fill: "#374151" }} />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} unit="%" />
-                <Tooltip
-                  contentStyle={{ fontSize: "12px", borderRadius: "2px", borderColor: "#cbd5e1" }}
-                  formatter={(value: number, _name, item) => [
-                    `${value}% (${item.payload.defective}/${item.payload.total})`,
-                    item.payload.supplier_name,
-                  ]}
-                />
-                <Bar dataKey="defect_rate_pct" fill="#334155" radius={[2, 2, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
 
-        {/* 4. Defects by Shift */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Defect Rate by Production Shift</h2>
-              <p className="text-[11px] text-slate-500">Comparison across Day, Swing, and Night shift runs</p>
-            </div>
-          </div>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.defects_by_shift} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="shift" tick={{ fontSize: 11, fill: "#374151" }} />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} unit="%" />
-                <Tooltip
-                  contentStyle={{ fontSize: "12px", borderRadius: "2px", borderColor: "#cbd5e1" }}
-                  formatter={(value: number, _name, item) => [
-                    `${value}% (${item.payload.defective}/${item.payload.total})`,
-                    `${item.payload.shift} Shift`,
-                  ]}
-                />
-                <Bar dataKey="defect_rate_pct" fill="#0e6ba8" radius={[2, 2, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
-
-      {/* Investigations + Priority Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Active Investigations */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" /> Active Quality Investigations
-            </h2>
-            <Link href="/root-cause" className="text-xs text-[#0e6ba8] hover:underline font-medium">
-              Analyze Evidence
-            </Link>
-          </div>
-          <div className="divide-y divide-slate-200">
-            {data.active_investigations.map((inv) => (
-              <div key={inv.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-900">{inv.title}</div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <StatusBadge value={inv.priority} />
-                    <StatusBadge value={inv.status} />
-                  </div>
-                </div>
-                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{inv.summary}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Link
-                    href="/graph"
-                    className="text-[11px] font-medium text-[#0e6ba8] hover:underline"
-                  >
-                    Inspect Lineage Graph →
-                  </Link>
-                  <Link
-                    href="/impact"
-                    className="text-[11px] font-medium text-[#0b7a75] hover:underline"
-                  >
-                    Trace Affected Batches →
-                  </Link>
-                  <Link
-                    href="/experiments"
-                    className="text-[11px] font-medium text-slate-700 hover:underline"
-                  >
-                    Plan Verification Test →
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Priority Action List */}
-        <section className="bg-white border border-[#dde2e8] rounded-sm p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-[#0e6ba8]" /> Priority Action List
-            </h2>
-            <Link href="/reports" className="text-xs text-[#0e6ba8] hover:underline font-medium">
-              Full Report
-            </Link>
-          </div>
-          <div className="divide-y divide-slate-200">
-            {data.priority_actions.map((act) => (
-              <div key={act.id} className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900">{act.title}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {act.action_type} • Owner: {act.owner} • Due: <span className="font-mono-tech">{act.due_date}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-1">{act.notes}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={updatingActionId === act.id}
-                  onClick={() => void cycleActionStatus(act.id, act.status)}
-                  className="shrink-0 flex flex-col items-end gap-1 group"
-                  title="Click to advance action status"
-                >
-                  <StatusBadge value={act.status} />
-                  <span className="text-[10px] text-[#0e6ba8] group-hover:underline flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3" /> Update
-                  </span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      {/* Recent Inspections Table */}
-      <section className="bg-white border border-[#dde2e8] rounded-sm">
-        <div className="px-4 py-3 border-b border-[#dde2e8] flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <PackageSearch className="w-4 h-4 text-[#0e6ba8]" /> Recent Component Inspections
-          </h2>
-          <Link href="/studio" className="text-xs font-medium text-[#0e6ba8] hover:underline">
-            New Vision Inspection →
-          </Link>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#f8fafc] border-b border-[#dde2e8] text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-2.5 px-4 font-semibold">Sample</th>
-                <th className="py-2.5 px-4 font-semibold">Product Code</th>
-                <th className="py-2.5 px-4 font-semibold">Batch</th>
-                <th className="py-2.5 px-4 font-semibold">Category</th>
-                <th className="py-2.5 px-4 font-semibold">Result</th>
-                <th className="py-2.5 px-4 font-semibold">Confidence</th>
-                <th className="py-2.5 px-4 font-semibold">Source</th>
-                <th className="py-2.5 px-4 font-semibold">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {data.recent_inspections.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50">
-                  <td className="py-2 px-4">
-                    {item.image_path ? (
-                      <img
-                        src={mediaUrl(item.image_path)}
-                        alt={item.product_code}
-                        className="w-10 h-8 object-cover border border-slate-300 rounded-sm"
-                      />
-                    ) : (
-                      <div className="w-10 h-8 bg-slate-100 border border-slate-200 rounded-sm" />
-                    )}
-                  </td>
-                  <td className="py-2 px-4 font-mono-tech font-medium text-slate-900">{item.product_code}</td>
-                  <td className="py-2 px-4 font-mono-tech text-slate-700">{item.batch_code}</td>
-                  <td className="py-2 px-4 text-slate-700">{item.product_category}</td>
-                  <td className="py-2 px-4">
-                    <StatusBadge
-                      value={item.is_defective ? "verified_defect" : "cleared_after_inspection"}
-                      label={item.is_defective ? item.defect_category : "normal"}
+          {distribution.length === 0 ? (
+            <p className="text-xs text-[#78838A] py-6 text-center">No defective records logged for this facility.</p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              {/* Donut Visualization */}
+              <div className="lg:col-span-4 h-56 relative">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={distribution}
+                      dataKey="count"
+                      nameKey="category"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={86}
+                      paddingAngle={2}
+                      onClick={(entry) => {
+                        if (entry?.category) setSelectedCategory(entry.category);
+                      }}
+                    >
+                      {distribution.map((entry, idx) => (
+                        <Cell
+                          key={entry.category}
+                          fill={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]}
+                          stroke={activeCategoryObj?.category === entry.category ? "#29343A" : "#FFFFFF"}
+                          strokeWidth={activeCategoryObj?.category === entry.category ? 2.5 : 1.5}
+                          className="cursor-pointer"
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      formatter={(val: number, name: string) => [
+                        `${val} defects`,
+                        String(name).replace(/_/g, " "),
+                      ]}
                     />
-                  </td>
-                  <td className="py-2 px-4 font-mono-tech text-slate-700">
-                    {item.confidence !== null ? `${(item.confidence * 100).toFixed(1)}%` : "—"}
-                  </td>
-                  <td className="py-2 px-4 text-slate-500 text-[11px]">
-                    {item.prediction_source.replace(/_/g, " ")}
-                  </td>
-                  <td className="py-2 px-4 font-mono-tech text-slate-600">{item.inspection_date}</td>
-                </tr>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Clickable Category Bars + Active Category Summary */}
+              <div className="lg:col-span-8 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {distribution.map((item, idx) => {
+                    const active = activeCategoryObj?.category === item.category;
+                    return (
+                      <button
+                        key={item.category}
+                        type="button"
+                        onClick={() => setSelectedCategory(item.category)}
+                        className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#FFF4EF] border-[#E9A184]"
+                            : "bg-[#FAF9F7] border-[#E8E3DF] hover:bg-[#FFF4EF]/55"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <span className="font-semibold text-[#29343A] capitalize flex items-center gap-2">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }}
+                            />
+                            {item.category.replace(/_/g, " ")}
+                          </span>
+                          <span className="font-mono-tech text-[#78838A]">
+                            {item.count} ({item.pct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[#EAE6E1] overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(5, item.pct)}%`,
+                              backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+                            }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeCategoryObj && (
+                  <div className="bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-semibold text-[#29343A] capitalize">
+                        {activeCategoryObj.category.replace(/_/g, " ")}:
+                      </span>{" "}
+                      <span className="text-[#78838A]">
+                        {activeCategoryObj.count} recorded cases representing {activeCategoryObj.pct}% of plant surface defects.
+                      </span>
+                    </div>
+                    <Link
+                      href={`/inspections?view=categories&category=${encodeURIComponent(activeCategoryObj.category)}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold rounded-md bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] shrink-0"
+                    >
+                      View {activeCategoryObj.category.replace(/_/g, " ")} Inspections <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* SECTION E — Factory Health */}
+        <section aria-label="Factory Health" className="qg-panel p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold text-[#29343A] flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#B9684D]" /> Factory Health
+              </h3>
+              <p className="text-xs text-[#78838A] mt-0.5">
+                Equipment operational readiness, batch clearance, and machine-level defect telemetry.
+              </p>
+            </div>
+            <Link
+              href="/machines?view=registry"
+              className="qg-btn-peach px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 self-start"
+            >
+              View Machines <ArrowRight className="w-3.5 h-3.5 text-[#B9684D]" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
+              <div className="qg-surface p-3.5">
+                <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Machines Operational</div>
+                <div className="mt-1 flex items-baseline justify-between">
+                  <span className="text-2xl font-mono-tech font-semibold text-[#2E6F56]">
+                    {health ? `${health.machines_operational} / ${health.machines_total}` : "—"}
+                  </span>
+                  <StatusBadge
+                    value={machinesHealthy ? "operational" : "Inspection Hold"}
+                    label={machinesHealthy ? "Healthy" : "Hold Active"}
+                  />
+                </div>
+              </div>
+
+              <div className="qg-surface p-3.5">
+                <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Batches Cleared</div>
+                <div className="mt-1 flex items-baseline justify-between">
+                  <span className="text-2xl font-mono-tech font-semibold text-[#29343A]">
+                    {health ? `${health.batches_cleared} / ${health.batches_total}` : "—"}
+                  </span>
+                  <span className="text-[11px] font-mono-tech text-[#78838A]">
+                    {health ? `${health.batches_flagged} flagged` : ""}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-8 h-48 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={(data.defects_by_machine || []).slice(0, 5)}
+                  layout="vertical"
+                  margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: "#78838A" }} unit="%" />
+                  <YAxis type="category" dataKey="machine_code" tick={{ fontSize: 11, fill: "#29343A" }} width={95} />
+                  <Tooltip
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    formatter={(v: number, _n, item) => [
+                      `${v}% (${item?.payload?.defective ?? 0}/${item?.payload?.total ?? 0})`,
+                      item?.payload?.machine_name || "Defect Rate",
+                    ]}
+                  />
+                  <Bar dataKey="defect_rate_pct" radius={[0, 4, 4, 0]}>
+                    {(data.defects_by_machine || []).slice(0, 5).map((m) => (
+                      <Cell
+                        key={m.machine_id}
+                        fill={m.defect_rate_pct >= 15 ? "#B9684D" : m.defect_rate_pct >= 8 ? "#E9A184" : "#2E6F56"}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION F — Risk & Intelligence (Single Active Tab · Max 2 Findings) */}
+        <section aria-label="Risk & Intelligence" className="qg-panel p-6 sm:p-7 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-[#29343A] tracking-tight">Risk &amp; Intelligence</h3>
+              <p className="text-xs text-[#78838A]">
+                Priority quality signals across root causes, material lots, machines, and downstream batch exposure.
+              </p>
+            </div>
+
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F2EE] border border-[#E8E3DF]/80 text-xs self-start">
+              {(
+                [
+                  { id: "root_cause", label: "Root Cause Insights" },
+                  { id: "material", label: "Material Risk" },
+                  { id: "machine", label: "Machine Risk" },
+                  { id: "impact", label: "Production Impact" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setIntelTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
+                    intelTab === tab.id
+                      ? "bg-[#FFE5D9] text-[#29343A] font-semibold shadow-2xs"
+                      : "text-[#78838A] hover:text-[#29343A] hover:bg-white/60"
+                  }`}
+                >
+                  {tab.label}
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </div>
+          </div>
+
+          {(() => {
+            const tabConfig: Record<
+              typeof intelTab,
+              {
+                cards: Array<{ key: string; tag: string; metric: string; title: string; summary: string }>;
+                links: Array<{ href: string; label: string; primary?: boolean }>;
+              }
+            > = {
+              root_cause: {
+                cards: topRootCauses.map((f) => ({
+                  key: `${f.dimension}-${f.factor_id}`,
+                  tag: f.dimension.replace(/_x_/g, " × ").replace(/_/g, " "),
+                  metric: `${f.statistical_strength.replace(/\s*Statistical Association/i, "")} · ${f.relative_risk}x risk`,
+                  title: f.factor_label,
+                  summary: `${f.defect_rate_pct}% defect rate across ${f.defective_count}/${f.sample_size} inspected units`,
+                })),
+                links: [{ href: "/root-cause", label: "Open Root Cause Investigations", primary: true }],
+              },
+              material: {
+                cards: (materialRiskFactors.length > 0 ? materialRiskFactors : pendingCoaLots)
+                  .slice(0, 2)
+                  .map((item) =>
+                    "factor_label" in item
+                      ? {
+                          key: `${item.dimension}-${item.factor_id}`,
+                          tag: item.dimension.replace(/_/g, " "),
+                          metric: `${item.defect_rate_pct}% defect rate`,
+                          title: item.factor_label,
+                          summary: `${item.defective_count} defects in ${item.sample_size} inspected units (RR ${item.relative_risk}x)`,
+                        }
+                      : {
+                          key: String(item.id),
+                          tag: "Material Lot",
+                          metric: item.certificate_status || "Review",
+                          title: `${item.lot_code} (${item.grade})`,
+                          summary: `Supplied by ${item.supplier_name}`,
+                        },
+                  ),
+                links: [{ href: "/materials?view=risk", label: "Open Material Risk Analysis", primary: true }],
+              },
+              machine: {
+                cards: topMachinesRisk.map((m) => ({
+                  key: String(m.machine_id),
+                  tag: m.machine_code,
+                  metric: `${m.defect_rate_pct}% defect rate`,
+                  title: m.machine_name,
+                  summary: `${m.defective} confirmed defects out of ${m.total} inspected components`,
+                })),
+                links: [{ href: "/machines?view=performance", label: "Open Machine Performance", primary: true }],
+              },
+              impact: {
+                cards: topImpactNodes.map((n) => ({
+                  key: n.id,
+                  tag: n.data.nodeType.replace("_", " "),
+                  metric: `${n.data.defectRatePct}% (${n.data.defective}/${n.data.inspected})`,
+                  title: n.data.label,
+                  summary: `Lineage graph: ${graphNodes.length} nodes, ${graphEdges.length} edges · ${kpis.potentially_affected_inventory.toLocaleString()} exposed units`,
+                })),
+                links: [
+                  { href: "/graph", label: "Production Graph" },
+                  { href: "/intelligence?tab=blast", label: "Open Blast Radius", primary: true },
+                ],
+              },
+            };
+
+            const active = tabConfig[intelTab];
+            const LinkIcon =
+              intelTab === "root_cause"
+                ? Microscope
+                : intelTab === "material"
+                  ? Package
+                  : intelTab === "machine"
+                    ? Cpu
+                    : Layers;
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                  {active.cards.map((card) => (
+                    <div
+                      key={card.key}
+                      className="rounded-lg bg-[#FAF9F7] border border-[#E8E3DF]/70 p-5 sm:p-6 flex flex-col justify-between gap-3.5 hover:border-[#E9A184]/70 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] font-medium capitalize text-[#78838A] flex items-center gap-2 min-w-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#E9A184] shrink-0" />
+                          <span className="truncate">{card.tag}</span>
+                        </span>
+                        <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#FFF4EF] text-[#9A4E36] whitespace-nowrap shrink-0">
+                          {card.metric}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[15px] font-semibold text-[#29343A] leading-snug tracking-tight">
+                          {card.title}
+                        </div>
+                        <p className="text-xs text-[#78838A] leading-relaxed">{card.summary}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-end gap-5 pt-1">
+                  {active.links.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      className={`text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                        l.primary ? "text-[#B9684D] hover:text-[#9A4E36] hover:underline" : "text-[#78838A] hover:text-[#29343A]"
+                      }`}
+                    >
+                      {l.primary ? <LinkIcon className="w-3.5 h-3.5" /> : <GitFork className="w-3.5 h-3.5" />}
+                      {l.label}
+                      {l.primary && <ArrowRight className="w-3.5 h-3.5" />}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* SECTION G — Actions Requiring Attention (Max 2 Priority Items) */}
+        <section aria-label="Actions Requiring Attention" className="qg-panel p-6 sm:p-7 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-[#29343A] flex items-center gap-2 tracking-tight">
+                <AlertTriangle className="w-4 h-4 text-[#B9684D]" /> Actions Requiring Attention
+              </h3>
+              <p className="text-xs text-[#78838A]">
+                Priority containment and engineering actions queued for verification.
+              </p>
+            </div>
+            <Link
+              href="/actions?view=register"
+              className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#FFF4EF] hover:bg-[#FFE5D9] text-[#29343A] border border-[#E8E3DF] inline-flex items-center gap-1.5 self-start transition-colors"
+            >
+              View All Actions <ArrowRight className="w-3.5 h-3.5 text-[#B9684D]" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            {topActions.map((a) => {
+              const statusLower = a.status.toLowerCase();
+              const statusPillClass =
+                statusLower === "verified" || statusLower === "closed"
+                  ? "bg-[#EDF6F0] text-[#2F6849]"
+                  : statusLower === "in_progress" || statusLower === "in progress"
+                    ? "bg-[#FFF4EF] text-[#9A4E36]"
+                    : "bg-[#FEF6E6] text-[#926220]";
+
+              return (
+                <div
+                  key={a.id}
+                  className="rounded-lg bg-[#FAF9F7] border border-[#E8E3DF]/70 p-5 sm:p-6 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-medium capitalize text-[#78838A]">{a.action_type}</span>
+                    <span className={`text-[11px] font-medium capitalize px-2.5 py-0.5 rounded-full ${statusPillClass}`}>
+                      {a.status.replace(/_/g, " ")}
+                    </span>
+                  </div>
+
+                  <div className="text-sm font-semibold text-[#29343A] leading-relaxed">{a.title}</div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E8E3DF]/70 text-xs text-[#78838A]">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span>Owner: {a.owner}</span>
+                      <span className="text-[#C7CFD5]">•</span>
+                      <span>Due {a.due_date}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={updatingActionId === a.id}
+                      onClick={() => void cycleActionStatus(a.id, a.status)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-[#9A4E36] bg-[#FFF4EF] hover:bg-[#FFE5D9] disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Update Status
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

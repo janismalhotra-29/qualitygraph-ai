@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime
 from typing import Any
 
 import httpx
@@ -12,7 +11,7 @@ from scipy.stats import fisher_exact
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.models import ExperimentPlan, Investigation, Machine, MaterialLot
+from app.db.models import ExperimentPlan, Investigation, Machine, MaterialLot, utc_now
 
 
 def _optional_gemini_enrichment(context_prompt: str) -> str | None:
@@ -120,7 +119,7 @@ def generate_experiment_plan(
     )
     db.add(plan)
     inv.status = "experiment_pending"
-    inv.updated_at = datetime.utcnow()
+    inv.updated_at = utc_now()
     db.commit()
     db.refresh(plan)
     return plan
@@ -187,13 +186,13 @@ def record_experiment_outcome(
     plan.outcome_notes = outcome_notes
     plan.conclusion = conclusion
     plan.status = "completed"
-    plan.completed_at = datetime.utcnow()
+    plan.completed_at = utc_now()
 
     inv = db.query(Investigation).filter(Investigation.id == plan.investigation_id).first()
     if inv:
         inv.summary = f"{inv.summary}\n\n[Controlled Test Result — {plan.title}]: {conclusion}"
         inv.status = "investigating"
-        inv.updated_at = datetime.utcnow()
+        inv.updated_at = utc_now()
 
     db.commit()
     db.refresh(plan)

@@ -3,40 +3,48 @@
 import React from "react";
 
 const STYLES: Record<string, string> = {
-  // Batch investigation statuses
-  verified_defect: "bg-red-50 text-red-800 border-red-200",
-  under_investigation: "bg-sky-50 text-sky-800 border-sky-200",
-  potentially_affected: "bg-amber-50 text-amber-800 border-amber-200",
-  needs_inspection: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  cleared_after_inspection: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  // Dispatch statuses
-  quarantined: "bg-red-50 text-red-800 border-red-200",
-  awaiting_dispatch: "bg-amber-50 text-amber-800 border-amber-200",
-  dispatched: "bg-slate-100 text-slate-700 border-slate-300",
-  in_qc: "bg-sky-50 text-sky-800 border-sky-200",
-  // Priorities & severities
-  critical: "bg-red-50 text-red-800 border-red-200",
-  high: "bg-amber-50 text-amber-800 border-amber-200",
-  medium: "bg-sky-50 text-sky-800 border-sky-200",
-  low: "bg-slate-100 text-slate-700 border-slate-200",
-  // Actions & Experiments
-  pending: "bg-amber-50 text-amber-800 border-amber-200",
-  proposed: "bg-amber-50 text-amber-800 border-amber-200",
-  in_progress: "bg-sky-50 text-sky-800 border-sky-200",
-  verified: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  completed: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  resolved: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  investigating: "bg-sky-50 text-sky-800 border-sky-200",
-  open: "bg-amber-50 text-amber-800 border-amber-200",
+  // Muted Red (critical defect / quarantined)
+  verified_defect: "bg-[#FBF0EF] text-[#9E3A33] border-[#E6BDB9]",
+  quarantined: "bg-[#FBF0EF] text-[#9E3A33] border-[#E6BDB9]",
+  critical: "bg-[#FBF0EF] text-[#9E3A33] border-[#E6BDB9]",
+  high_risk: "bg-[#FBF0EF] text-[#9E3A33] border-[#E6BDB9]",
+
+  // Warm Amber (warnings, pending, holds)
+  potentially_affected: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  awaiting_dispatch: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  high: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  pending: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  proposed: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  open: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+  inspection_hold: "bg-[#FDF5EA] text-[#9C5E14] border-[#ECCFA8]",
+
+  // Peach Accent (active investigation / in progress)
+  under_investigation: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+  needs_inspection: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+  in_qc: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+  in_progress: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+  investigating: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+  medium: "bg-[#FFF4EF] text-[#9A4E36] border-[#E9A184]",
+
+  // Muted Green (operational / cleared / verified)
+  cleared_after_inspection: "bg-[#EDF6F2] text-[#2E6F56] border-[#BBD9CC]",
+  verified: "bg-[#EDF6F2] text-[#2E6F56] border-[#BBD9CC]",
+  completed: "bg-[#EDF6F2] text-[#2E6F56] border-[#BBD9CC]",
+  resolved: "bg-[#EDF6F2] text-[#2E6F56] border-[#BBD9CC]",
+  operational: "bg-[#EDF6F2] text-[#2E6F56] border-[#BBD9CC]",
+
+  // Muted Neutral (dispatched / standard baseline)
+  dispatched: "bg-[#F2F1EE] text-[#5B666D] border-[#D8D3CE]",
+  low: "bg-[#F2F1EE] text-[#5B666D] border-[#D8D3CE]",
 };
 
 export function StatusBadge({ value, label }: { value: string; label?: string }) {
-  const key = value.toLowerCase();
-  const cls = STYLES[key] || "bg-slate-100 text-slate-700 border-slate-200";
+  const key = value.toLowerCase().replace(/\s+/g, "_");
+  const cls = STYLES[key] || "bg-[#F2F1EE] text-[#5B666D] border-[#D8D3CE]";
   const text = label || value.replace(/_/g, " ");
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider border rounded-sm ${cls}`}
+      className={`inline-flex items-center px-2.5 py-0.5 text-[11px] font-medium capitalize border rounded-full whitespace-nowrap ${cls}`}
     >
       {text}
     </span>

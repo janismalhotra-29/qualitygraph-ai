@@ -29,6 +29,8 @@ class DashboardOverviewResponse(BaseModel):
     is_demo_data: bool
     demo_banner: str
     kpis: KPIBlock
+    factory_health: dict[str, Any] = Field(default_factory=dict)
+    defect_distribution: list[dict[str, Any]] = Field(default_factory=list)
     defect_trend: list[dict[str, Any]]
     defects_by_machine: list[dict[str, Any]]
     defects_by_supplier: list[dict[str, Any]]

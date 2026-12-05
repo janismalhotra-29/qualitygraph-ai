@@ -283,7 +283,8 @@ def test_blast_radius_uncertainty_and_inventory_consistency(db_session):
             id="insp_orphan_test",
             factory_id="fac_precision_forge",
             product_code="ORPHAN-999",
-            batch_id="missing_batch_id",
+            # Valid FK in another factory triggers Blast Radius missing-batch uncertainty under PRAGMA foreign_keys=ON
+            batch_id="bth_f2_01",
             product_category="Valve Housing",
             inspection_type="Visual Check",
             inspection_date="2026-12-02",
@@ -426,6 +427,16 @@ def test_neu_det_dataset_pipeline_dedup_and_map50_evaluator(tmp_path: Path):
     splits = prepare_yolo_splits(tmp_path, tmp_path / "yolo_out", seed=42)
     assert splits["leakage_verified"] is True
     assert (tmp_path / "yolo_out" / "data.yaml").exists()
+
+    # Low-data stratified subset mode caps per-class count while keeping leakage isolation
+    low_splits = prepare_yolo_splits(tmp_path, tmp_path / "yolo_low_out", seed=42, max_per_class=2)
+    assert low_splits["leakage_verified"] is True
+    assert low_splits["subset_mode"] == "low_data_subset"
+    assert sum(low_splits["splits"].values()) <= 12
+
+    quick_audit = inspect_neu_det_directory(tmp_path, quick=True)
+    assert quick_audit["available"] is True
+    assert quick_audit["quick_check"] is True
 
     # 3. Evaluator IoU, Precision, Recall, mAP@0.5, Confusion Matrix
     assert compute_iou([0, 0, 10, 10], [0, 0, 10, 10]) == pytest.approx(1.0)
@@ -601,3 +612,225 @@ def test_root_cause_statistics_simulator_reproducibility_and_hardening(db_sessio
             db=db_session,
         )
     assert exc_map.value.status_code == 400
+
+    # 6. Paginated /api/inspections batch-code search & CRUD FK guard
+    insp_res = routes.list_inspections(
+        factory_id="fac_precision_forge",
+        search="BTH-2026-118",
+        defect_category="all",
+        status="all",
+        page=1,
+        page_size=8,
+        db=db_session,
+    )
+    assert insp_res["total"] >= 1
+    assert all(item["batch_code"] == "BTH-2026-118" for item in insp_res["items"])
+
+    with pytest.raises(HTTPException) as exc_fk:
+        from app.models.schemas import CorrectiveActionCreateRequest
+        routes.create_action(
+            CorrectiveActionCreateRequest(
+                investigation_id="nonexistent_inv_id",
+                factory_id="fac_precision_forge",
+                title="Test FK Guard",
+                owner="QA Lead",
+                due_date="2026-12-10",
+                action_type="Containment & Inspection",
+                notes="Should reject unknown investigation_id.",
+            ),
+            db=db_session,
+        )
+    assert exc_fk.value.status_code == 404
+
+
+def test_neu_det_onnx_real_inference_and_rf_separation(db_session):
+    from app.ml.neu_det_dataset import NEU_DET_CLASSES
+    from app.services.vision_service import DEFECT_CLASSES, vision_service
+
+    mstatus = routes.vision_model_status()
+    assert mstatus["active_provenance"] == "neu_det_real_onnx"
+    assert mstatus["neu_det_detector"]["ready"] is True
+    assert mstatus["neu_det_detector"]["contains_normal_class"] is False
+    assert mstatus["synthetic_fallback_model"]["model_version"] == "SurfaceRF-v1.0-synthetic"
+    assert vision_service.model is not None
+
+    # 1. Verify NEU-DET ONNX detector on real NEU-DET steel validation sample
+    sample_path = Path(routes.settings.DEMO_IMG_DIR) / "neu_det_val_scratches.jpg"
+    assert sample_path.exists()
+    with sample_path.open("rb") as f:
+        upload = UploadFile(
+            file=io.BytesIO(f.read()),
+            filename="neu_det_val_scratches.jpg",
+            headers=Headers({"content-type": "image/jpeg"}),
+        )
+    onnx_res = routes.analyze_product_image(
+        factory_id="fac_precision_forge",
+        product_code="TST-NEU-ONNX-1",
+        product_category="Hydraulic Flange",
+        inspection_type="Automated Optical + CV Inspection",
+        batch_id="bth_118",
+        sample_filename=None,
+        file=upload,
+        db=db_session,
+        detector="neu_det_onnx",
+    )
+    assert onnx_res["prediction_source"] == "neu_det_onnx_detector"
+    assert onnx_res["model_provenance"] == "neu_det_real_onnx"
+    assert onnx_res["contains_normal_class"] is False
+    assert set(onnx_res["class_probabilities"].keys()) == set(NEU_DET_CLASSES)
+    assert "normal" not in onnx_res["class_probabilities"]
+    assert len(onnx_res["highlighted_regions"]) >= 1
+    assert onnx_res["dataset_label"] in set(NEU_DET_CLASSES)
+    assert onnx_res["confidence"] >= 0.25
+
+    # 2. Verify preserved SurfaceRF-v1.0-synthetic RandomForest classes stay cleanly separate
+    rf_res = routes.analyze_product_image(
+        factory_id="fac_precision_forge",
+        product_code="TST-RF-FALLBACK-1",
+        product_category="Hydraulic Flange",
+        inspection_type="Automated Optical + CV Inspection",
+        batch_id="bth_118",
+        sample_filename="sample_normal_flange.png",
+        file=None,
+        db=db_session,
+        detector="synthetic_rf",
+    )
+    assert rf_res["prediction_source"] == "trained_cv_model"
+    assert rf_res["model_provenance"] == "synthetic_demo_fallback"
+    assert set(rf_res["class_probabilities"].keys()) == set(DEFECT_CLASSES)
+
+
+def test_bulk_zip_upload_validation_and_safety():
+    import zipfile
+
+    # 1. Valid ZIP with JPG + PNG, optional class folder, unsupported .txt, and corrupted .jpg
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        img_bytes = (Path(routes.settings.DEMO_IMG_DIR) / "neu_det_val_scratches.jpg").read_bytes()
+        zf.writestr("scratches/sample_1.jpg", img_bytes)
+        png_buf = io.BytesIO()
+        generate_synthetic_metal_image("patches", seed=7).save(png_buf, format="PNG")
+        zf.writestr("unlabeled/plate_2.png", png_buf.getvalue())
+        zf.writestr("notes.txt", b"ignored text file")
+        zf.writestr("broken.jpg", b"not-a-valid-jpeg")
+    buf.seek(0)
+
+    res = routes.validate_bulk_zip_upload(
+        file=UploadFile(file=buf, filename="batch.zip", headers=Headers({"content-type": "application/zip"}))
+    )
+    assert res["valid_image_count"] == 2
+    assert res["skipped_count"] == 2
+    assert res["images"][0]["ground_truth"] == "scratches"
+    assert res["images"][1]["ground_truth"] is None
+
+    # 2. Path traversal attempt rejected
+    bad_trav = io.BytesIO()
+    with zipfile.ZipFile(bad_trav, "w") as zf:
+        zf.writestr("../evil.png", b"123")
+    bad_trav.seek(0)
+    with pytest.raises(HTTPException) as exc_trav:
+        routes.validate_bulk_zip_upload(
+            file=UploadFile(file=bad_trav, filename="trav.zip", headers=Headers({"content-type": "application/zip"}))
+        )
+    assert exc_trav.value.status_code == 400
+    assert "Unsafe ZIP entry" in exc_trav.value.detail
+
+    # 3. Invalid ZIP & empty ZIP rejected
+    with pytest.raises(HTTPException) as exc_bad:
+        routes.validate_bulk_zip_upload(
+            file=UploadFile(file=io.BytesIO(b"not-a-zip"), filename="bad.zip", headers=Headers({"content-type": "application/zip"}))
+        )
+    assert exc_bad.value.status_code == 400
+
+    empty_buf = io.BytesIO()
+    with zipfile.ZipFile(empty_buf, "w"):
+        pass
+    empty_buf.seek(0)
+    with pytest.raises(HTTPException) as exc_empty:
+        routes.validate_bulk_zip_upload(
+            file=UploadFile(file=empty_buf, filename="empty.zip", headers=Headers({"content-type": "application/zip"}))
+        )
+    assert exc_empty.value.status_code == 400
+
+
+def test_bulk_onnx_inference_and_no_detection():
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        sc_bytes = (Path(routes.settings.DEMO_IMG_DIR) / "neu_det_val_scratches.jpg").read_bytes()
+        pa_bytes = (Path(routes.settings.DEMO_IMG_DIR) / "neu_det_val_patches.jpg").read_bytes()
+        zf.writestr("scratches/scratches_241.jpg", sc_bytes)
+        zf.writestr("unlabeled/patches_241.jpg", pa_bytes)
+        clean_buf = io.BytesIO()
+        generate_synthetic_metal_image("normal", seed=123).save(clean_buf, format="PNG")
+        zf.writestr("plate_clean.png", clean_buf.getvalue())
+    buf.seek(0)
+
+    res = routes.analyze_bulk_zip_images(
+        file=UploadFile(file=buf, filename="bulk_test.zip", headers=Headers({"content-type": "application/zip"}))
+    )
+    assert res["processed_count"] == 3
+    assert res["contains_normal_class"] is False
+    assert res["summary"]["total_images"] == 3
+    assert res["summary"]["ground_truth_available_count"] == 1
+    assert res["summary"]["no_detection_count"] >= 1
+
+    r0, r1, r2 = res["results"]
+    assert r0["predicted_class"] == "scratches"
+    assert r0["ground_truth"] == "scratches"
+    assert r0["evaluation_status"] == "match"
+    assert r0["detection_count"] >= 1
+    assert r1["ground_truth"] is None
+    assert r1["evaluation_status"] is None
+    assert r2["predicted_class"] == "no_defect_detected"
+    assert r2["detection_count"] == 0
+    assert r2["bounding_boxes"] == []
+
+
+def test_bulk_csv_report_generation():
+    import csv
+
+    sample_results = [
+        {
+            "filename": "scratches_241.jpg",
+            "ground_truth": "scratches",
+            "predicted_class": "scratches",
+            "confidence": 0.8363,
+            "detection_count": 1,
+            "bounding_boxes": [{"label": "scratches", "confidence": 0.8363, "x": 0, "y": 107, "width": 162, "height": 26}],
+            "evaluation_status": "match",
+        },
+        {
+            "filename": "plate_unlabeled.png",
+            "ground_truth": None,
+            "predicted_class": "no_defect_detected",
+            "confidence": 0.0,
+            "detection_count": 0,
+            "bounding_boxes": [],
+            "evaluation_status": None,
+        },
+    ]
+    from app.services.bulk_vision_service import build_bulk_results_csv
+
+    csv_str = build_bulk_results_csv(sample_results)
+    rows = list(csv.reader(io.StringIO(csv_str)))
+    assert rows[0] == [
+        "image_filename",
+        "ground_truth_class",
+        "predicted_class",
+        "confidence",
+        "detection_count",
+        "bounding_box_coordinates",
+        "evaluation_status",
+    ]
+    assert rows[1][0] == "scratches_241.jpg"
+    assert rows[1][1] == "scratches"
+    assert rows[1][6] == "match"
+    assert rows[2][0] == "plate_unlabeled.png"
+    assert rows[2][1] == ""
+    assert rows[2][6] == ""
+
+
+
+

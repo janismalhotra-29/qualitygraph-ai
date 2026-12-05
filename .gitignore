@@ -6,6 +6,7 @@ __pycache__/
 backend/.venv_train/
 backend/data/*.db
 backend/data/*.joblib
+!backend/data/surface_defect_rf.joblib
 backend/data/*.onnx
 *.pt
 backend/data/*.zip
@@ -18,7 +19,39 @@ backend/.env
 frontend/node_modules/
 frontend/.next/
 frontend/.env.local
+*.tsbuildinfo
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# SQLite runtime files
+backend/data/*.db-wal
+backend/data/*.db-shm
+backend/data/*.sqlite*
+
+# Generated external test data and reports
+backend/data/external_testing/
+backend/data/external_testing/**
+
+# Runtime database files and generated artifacts
+backend/data/*.db*
+backend/data/*.sqlite*
+backend/data/*.joblib
+
+# Generated inspection and external test outputs
+backend/data/uploads/
+backend/data/external_testing/
+
+# Local training artifacts
+backend/data/neu_det_artifacts/
+backend/data/neu_det_yolov8n.onnx
+backend/data/*.pt

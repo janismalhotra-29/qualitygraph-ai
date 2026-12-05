@@ -59,15 +59,21 @@ flowchart LR
   1. [neu_det_dataset.py](backend/app/ml/neu_det_dataset.py): Parses Pascal VOC XML bounding boxes, validates images (`Image.verify()`), detects exact (`SHA-256`) and near-duplicate (`8x8 aHash`) images, and builds reproducible (`seed=42`) stratified `70/15/15` train/val/test YOLO splits with zero perceptual-hash leakage across splits.
   2. [neu_det_trainer.py](backend/app/ml/neu_det_trainer.py): Trains/fine-tunes a lightweight `YOLOv8n` detector (requires `torch` + `ultralytics` in an isolated training venv), exports `backend/data/neu_det_yolov8n.onnx` for CPU inference via `onnxruntime`, and writes provenance to `backend/data/neu_det_model_meta.json`.
   3. [neu_det_evaluator.py](backend/app/ml/neu_det_evaluator.py): Evaluates held-out test detections using greedy IoU (`>= 0.5`) matching to compute **Precision**, **Recall**, **F1**, **mAP@0.5** (all-point VOC interpolation), **mAP@0.5:0.95**, and a `(nc+1) x (nc+1)` **Confusion Matrix**.
-- **Training Command:**
-  ```bash
-  cd backend
-  pip install torch ultralytics
-  python -m app.ml.neu_det_trainer --data-dir ./data/neu_det --epochs 40 --imgsz 320 --seed 42
-  ```
+- **Training Commands:**
+  - *Laptop-Safe Low-Data Default (~180 images, 2 threads, single-process DataLoader):*
+    ```bash
+    cd backend
+    python -m app.ml.neu_det_trainer --data-dir ./data/neu_det --max-per-class 30 --epochs 10 --imgsz 224 --batch 2 --workers 0 --threads 2 --seed 42
+    ```
+  - *Full Dataset (server/workstation):*
+    ```bash
+    cd backend
+    python -m app.ml.neu_det_trainer --data-dir ./data/neu_det --full-dataset --epochs 40 --imgsz 320 --seed 42
+    ```
 
 ### Model Provenance, Documented Label Mapping & Limitations
-- **Active Model Status (`GET /api/vision/model-status`):** When `neu_det_yolov8n.onnx` and `neu_det_model_meta.json` exist, `SurfaceVisionService` uses the real ONNX detector (`model_provenance: "neu_det_real_onnx"`). When absent, it falls back cleanly to `SurfaceRF-v1.0-synthetic` (`model_provenance: "synthetic_demo_fallback"`, 4-fold synthetic validation accuracy `98.8%` on generated metallic surface patches).
+- **Laptop Safe Mode (Default Local Development):** By default (`LAPTOP_SAFE_MODE=true`, `TRAINING_ENABLED=false`, `MAX_CPU_THREADS=2`), **all real-world and synthetic model training is disabled**. Local development loads the pre-saved `SurfaceRF-v1.0-synthetic` RandomForest artifact (`backend/data/surface_defect_rf.joblib`) with zero PyTorch/Ultralytics or background training jobs required.
+- **Active Model Status (`GET /api/vision/model-status`):** When `LAPTOP_SAFE_MODE=false` and `neu_det_yolov8n.onnx` + `neu_det_model_meta.json` exist, `SurfaceVisionService` uses the real ONNX detector (`model_provenance: "neu_det_real_onnx"`). In default Laptop Safe Mode (or when ONNX weights are absent), it runs `SurfaceRF-v1.0-synthetic` (`model_provenance: "synthetic_demo_fallback"`, 4-fold synthetic validation accuracy `98.8%` on generated metallic surface patches) and explicitly labels outputs as synthetic demo predictions.
 - **Documented Dataset-to-App Mapping:** Raw NEU-DET labels are preserved in `dataset_label` alongside explicit `mapping_rule` metadata (`scratches → scratches`, `pitted_surface → pitting`, `patches/crazing/inclusion/rolled-in_scale → surface_defect`). NEU-DET classes are **never** silently mapped to unrelated classes such as `dents` or structural macro-`cracks`.
 - **Defect DNA Descriptor Distinction:** `defect_dna_service.py` extracts a deterministic **handcrafted 20-D morphological/gradient/texture descriptor vector** (`descriptor_type: "handcrafted_20d_morphological"`, `has_learned_embedding: False`) and enforces cross-category caps so different defect types are not treated as identical.
 - **No Unverified Claims:** Unperformed experiments remain `Proposed (Unverified)`; statistical associations explicitly note confounders and `correlation ≠ causation`; What-If simulations use deterministic production-record calculations only.

@@ -1,7 +1,7 @@
 {
   "model_version": "NEU-DET-YOLOv8n-ONNX-v1.0",
-  "architecture": "YOLOv8n (Ultralytics pretrained yolov8n.pt -> ONNX Runtime)",
-  "pretrained_weights_source": "Ultralytics official YOLOv8n COCO pretrained checkpoint (yolov8n.pt)",
+  "architecture": "YOLOv8n (Ultralytics pretrained yolov8n.pt -> ONNX opset 12)",
+  "pretrained_weights_source": "Ultralytics YOLOv8n COCO pretrained checkpoint (yolov8n.pt)",
   "dataset": "NEU Surface Defect Database (Song & Yan 2013)",
   "classes": [
     "crazing",
@@ -11,6 +11,8 @@
     "rolled-in_scale",
     "scratches"
   ],
+  "contains_normal_class": false,
+  "note_on_normal_class": "NEU-DET contains 6 steel defect categories only and zero defect-free/normal images.",
   "documented_app_mapping": {
     "scratches": {
       "app_category": "scratches",
@@ -37,181 +39,103 @@
       "rule": "Mapped to surface_defect: hot-rolled mill scale surface artifact."
     }
   },
+  "gpu": {
+    "device_name": "Tesla T4",
+    "vram_gb": 14.56
+  },
   "training_config": {
-    "epochs": 40,
+    "model": "yolov8n.pt",
+    "epochs": 45,
     "imgsz": 320,
-    "batch": 4,
-    "workers": 2,
-    "cache": false,
-    "patience": 8,
-    "device": "cpu",
+    "batch": 32,
+    "patience": 12,
     "seed": 42,
-    "deterministic": true
+    "device": 0,
+    "workers": 2,
+    "deterministic": true,
+    "epochs_completed": 45
   },
-  "training_duration_seconds": 6037.85,
-  "process_rss_after_mb": 475.9,
+  "training_duration_seconds": 421.68,
   "splits": {
-    "train": 1262,
-    "val": 266,
-    "test": 272
-  },
-  "evaluation_test_split": {
-    "iou_threshold": 0.5,
-    "images_evaluated": 272,
-    "overall_precision": 0.6998,
-    "overall_recall": 0.6143,
-    "overall_f1": 0.6543,
-    "map_50": 0.5508,
-    "map_50_95": 0.3042,
-    "per_class": {
-      "crazing": {
-        "support_boxes": 96,
-        "tp": 13,
-        "fp": 9,
-        "fn": 83,
-        "precision": 0.5909,
-        "recall": 0.1354,
-        "f1": 0.2203,
-        "ap50": 0.1059
+    "train": {
+      "images": 1440,
+      "unpaired_skipped": 0,
+      "boxes_total": 3335,
+      "images_per_folder": {
+        "crazing": 240,
+        "inclusion": 240,
+        "patches": 240,
+        "pitted_surface": 240,
+        "rolled-in_scale": 240,
+        "scratches": 240
       },
-      "inclusion": {
-        "support_boxes": 153,
-        "tp": 98,
-        "fp": 54,
-        "fn": 55,
-        "precision": 0.6447,
-        "recall": 0.6405,
-        "f1": 0.6426,
-        "ap50": 0.5866
-      },
-      "patches": {
-        "support_boxes": 132,
-        "tp": 112,
-        "fp": 19,
-        "fn": 20,
-        "precision": 0.855,
-        "recall": 0.8485,
-        "f1": 0.8517,
-        "ap50": 0.8292
-      },
-      "pitted_surface": {
-        "support_boxes": 77,
-        "tp": 42,
-        "fp": 13,
-        "fn": 35,
-        "precision": 0.7636,
-        "recall": 0.5455,
-        "f1": 0.6364,
-        "ap50": 0.5039
-      },
-      "rolled-in_scale": {
-        "support_boxes": 92,
-        "tp": 50,
-        "fp": 43,
-        "fn": 42,
-        "precision": 0.5376,
-        "recall": 0.5435,
-        "f1": 0.5405,
-        "ap50": 0.4127
-      },
-      "scratches": {
-        "support_boxes": 80,
-        "tp": 72,
-        "fp": 28,
-        "fn": 8,
-        "precision": 0.72,
-        "recall": 0.9,
-        "f1": 0.8,
-        "ap50": 0.8666
+      "boxes_per_class": {
+        "crazing": 527,
+        "inclusion": 852,
+        "patches": 688,
+        "pitted_surface": 345,
+        "rolled-in_scale": 496,
+        "scratches": 427
       }
     },
-    "confusion_matrix_labels": [
-      "crazing",
-      "inclusion",
-      "patches",
-      "pitted_surface",
-      "rolled-in_scale",
-      "scratches",
-      "background_or_missed"
-    ],
-    "confusion_matrix": [
-      [
-        13,
-        0,
-        0,
-        0,
-        0,
-        0,
-        83
-      ],
-      [
-        0,
-        98,
-        0,
-        0,
-        3,
-        0,
-        52
-      ],
-      [
-        0,
-        0,
-        112,
-        1,
-        0,
-        0,
-        19
-      ],
-      [
-        0,
-        0,
-        1,
-        42,
-        0,
-        0,
-        34
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        50,
-        0,
-        42
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        0,
-        72,
-        8
-      ],
-      [
-        9,
-        54,
-        18,
-        12,
-        40,
-        28,
-        0
-      ]
-    ]
+    "val": {
+      "images": 360,
+      "unpaired_skipped": 0,
+      "boxes_total": 854,
+      "images_per_folder": {
+        "crazing": 60,
+        "inclusion": 60,
+        "patches": 60,
+        "pitted_surface": 60,
+        "rolled-in_scale": 60,
+        "scratches": 60
+      },
+      "boxes_per_class": {
+        "crazing": 162,
+        "inclusion": 159,
+        "patches": 193,
+        "pitted_surface": 87,
+        "rolled-in_scale": 132,
+        "scratches": 121
+      }
+    }
   },
-  "eval_preview_images": [
-    "data/neu_det_artifacts/eval_previews/eval_crazing_226.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_135.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_273.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_156.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_41.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_119.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_220.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_258.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_264.png",
-    "data/neu_det_artifacts/eval_previews/eval_crazing_143.png"
-  ],
-  "trained_at_utc": "2026-12-04T06:26:59.489237+00:00",
-  "onnx_path": "data/neu_det_yolov8n.onnx"
+  "evaluation_val_split": {
+    "precision": 0.7462,
+    "recall": 0.6036,
+    "mAP50": 0.7233,
+    "mAP50_95": 0.4014,
+    "per_class_ap50": {
+      "crazing": 0.4455,
+      "inclusion": 0.824,
+      "patches": 0.9304,
+      "pitted_surface": 0.7762,
+      "rolled-in_scale": 0.5103,
+      "scratches": 0.8536
+    },
+    "per_class_ap50_95": {
+      "crazing": 0.1827,
+      "inclusion": 0.4629,
+      "patches": 0.5997,
+      "pitted_surface": 0.4607,
+      "rolled-in_scale": 0.24,
+      "scratches": 0.4627
+    }
+  },
+  "onnx_verification": {
+    "input_name": "images",
+    "input_shape": [
+      1,
+      3,
+      320,
+      320
+    ],
+    "output_shape": [
+      1,
+      10,
+      2100
+    ],
+    "onnx_bytes": 12652071
+  },
+  "trained_at_utc": "2026-12-05T08:53:46.252517+00:00"
 }

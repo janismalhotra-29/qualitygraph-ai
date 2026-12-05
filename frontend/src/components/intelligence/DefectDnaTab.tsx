@@ -126,42 +126,41 @@ export function DefectDnaTab() {
   }, [factoryId, selectedInspId]);
 
   if (loading && items.length === 0) {
-    return <div className="bg-white border border-[#dde2e8] p-8 rounded-sm text-xs">Loading Defect DNA fingerprints...</div>;
+    return <div className="qg-panel p-8 text-xs text-[#65717A]">Loading Defect DNA fingerprints...</div>;
   }
 
   return (
     <div className="space-y-4">
-      <div className="bg-sky-50 border border-sky-200 rounded-sm px-4 py-2.5 text-xs text-sky-900 flex items-start gap-2">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#0e6ba8]" />
+      <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
         <div>
           <span className="font-semibold">Visual Similarity ≠ Root Cause: </span>
           {simData?.epistemic_notice ||
-            "Defect DNA matches extracted morphological, gradient, and texture descriptors across inspections. Verify shared production causes independently in Root-Cause Lab."}
+            "Defect DNA matches extracted morphological, gradient, and texture descriptors across inspections."}
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-xs">
+        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
 
-      {/* Selector Bar */}
-      <div className="bg-white border border-[#dde2e8] rounded-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="qg-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-1">
-          <Fingerprint className="w-4 h-4 text-[#0e6ba8] shrink-0" />
-          <label htmlFor="dna-select" className="text-xs font-semibold text-slate-800 shrink-0">
+          <Fingerprint className="w-4 h-4 text-[#B9684D] shrink-0" />
+          <label htmlFor="dna-select" className="text-xs font-semibold text-[#29343A] shrink-0">
             Select Inspected Defect:
           </label>
           <select
             id="dna-select"
             value={selectedInspId}
             onChange={(e) => setSelectedInspId(e.target.value)}
-            className="text-xs font-mono-tech border border-[#cbd5e1] rounded-sm px-2.5 py-1.5 bg-white flex-1 max-w-xl"
+            className="qg-input text-xs font-mono-tech px-2.5 py-1.5 flex-1 max-w-xl"
           >
             {items.map((item) => (
               <option key={item.inspection_id} value={item.inspection_id}>
-                {item.product_code} — {item.defect_category} ({item.lineage?.batch_code || item.batch_id} •{" "}
+                {item.product_code} — {item.defect_category} ({item.lineage?.batch_code || item.batch_id} ·{" "}
                 {item.lineage?.material_lot_code || ""})
               </option>
             ))}
@@ -170,7 +169,7 @@ export function DefectDnaTab() {
         <button
           type="button"
           onClick={() => setShowOverlay((v) => !v)}
-          className="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-sm text-slate-800"
+          className="px-3 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] border border-[#E8E3DF] rounded-md text-[#29343A] cursor-pointer"
         >
           {showOverlay ? "Showing Localized Overlays" : "Showing Original Captures"}
         </button>
@@ -178,15 +177,14 @@ export function DefectDnaTab() {
 
       {simData && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Target Fingerprint + Side-by-Side Comparison */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white border border-[#dde2e8] rounded-sm p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
+            <div className="qg-panel p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2 border-b border-[#E8E3DF] pb-2.5">
                 <div>
-                  <div className="text-[11px] font-mono-tech text-slate-500">
-                    FINGERPRINT {simData.target.id} • {simData.target.model_version}
+                  <div className="text-[11px] font-mono-tech text-[#78838A]">
+                    {simData.target.model_version} · {simData.target.embedding_dim}-D descriptor
                   </div>
-                  <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
+                  <h3 className="text-sm font-semibold text-[#29343A] mt-0.5">
                     {simData.target.product_code} —{" "}
                     <span className="capitalize">{simData.target.defect_category.replace("_", " ")}</span>
                   </h3>
@@ -198,66 +196,59 @@ export function DefectDnaTab() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div className="bg-[#f8fafc] border border-slate-200 p-2 rounded-sm">
-                  <div className="text-[10px] text-slate-500 uppercase">Center Loc</div>
-                  <div className="font-mono-tech font-semibold text-slate-900">
+                <div className="qg-surface p-2">
+                  <div className="text-[10px] text-[#78838A] uppercase">Center Loc</div>
+                  <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.location_x_pct !== null
                       ? `${simData.target.location_x_pct}%, ${simData.target.location_y_pct}%`
                       : "Full Frame"}
                   </div>
                 </div>
-                <div className="bg-[#f8fafc] border border-slate-200 p-2 rounded-sm">
-                  <div className="text-[10px] text-slate-500 uppercase">Relative Area</div>
-                  <div className="font-mono-tech font-semibold text-slate-900">
+                <div className="qg-surface p-2">
+                  <div className="text-[10px] text-[#78838A] uppercase">Relative Area</div>
+                  <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.defect_area_pct}%
                   </div>
                 </div>
-                <div className="bg-[#f8fafc] border border-slate-200 p-2 rounded-sm">
-                  <div className="text-[10px] text-slate-500 uppercase">Aspect / Elong.</div>
-                  <div className="font-mono-tech font-semibold text-slate-900">
+                <div className="qg-surface p-2">
+                  <div className="text-[10px] text-[#78838A] uppercase">Aspect / Elong.</div>
+                  <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.aspect_ratio} / {simData.target.elongation}
                   </div>
                 </div>
-                <div className="bg-[#f8fafc] border border-slate-200 p-2 rounded-sm">
-                  <div className="text-[10px] text-slate-500 uppercase">Edge / Anisotropy</div>
-                  <div className="font-mono-tech font-semibold text-slate-900">
+                <div className="qg-surface p-2">
+                  <div className="text-[10px] text-[#78838A] uppercase">Edge / Anisotropy</div>
+                  <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.edge_sharpness} / {simData.target.directional_anisotropy}
                   </div>
                 </div>
               </div>
 
-              <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+              <div className="text-[11px] text-[#78838A] flex flex-wrap gap-x-4 gap-y-1">
                 <span>
-                  <strong className="text-slate-800">Embedding:</strong> {simData.target.embedding_dim}-D descriptor vector
-                </span>
-                <span>
-                  <strong className="text-slate-800">Timestamp:</strong>{" "}
+                  <strong className="text-[#29343A]">Timestamp:</strong>{" "}
                   <span className="font-mono-tech">{simData.target.inspection_timestamp}</span>
                 </span>
                 <span>
-                  <strong className="text-slate-800">Lineage:</strong> {simData.target.lineage?.batch_code} •{" "}
-                  {simData.target.lineage?.material_lot_code} • {simData.target.lineage?.machine_code}
+                  <strong className="text-[#29343A]">Lineage:</strong> {simData.target.lineage?.batch_code} ·{" "}
+                  {simData.target.lineage?.material_lot_code} · {simData.target.lineage?.machine_code}
                 </span>
               </div>
             </div>
 
-            {/* Side-by-Side Visual & Lineage Comparison */}
-            <div className="bg-white border border-[#dde2e8] rounded-sm p-4 space-y-3">
+            <div className="qg-panel p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Side-by-Side Defect Comparison
-                </h3>
+                <h3 className="text-sm font-semibold text-[#29343A]">Side-by-Side Defect Comparison</h3>
                 {compareMatch && (
-                  <span className="font-mono-tech text-xs font-semibold text-[#0e6ba8]">
+                  <span className="font-mono-tech text-xs font-semibold text-[#2E6F56]">
                     Visual Similarity: {compareMatch.similarity_pct}%
                   </span>
                 )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Target */}
-                <div className="border border-slate-200 rounded-sm p-2.5 bg-[#f8fafc] space-y-2">
-                  <div className="text-[11px] font-mono-tech font-semibold text-slate-900">
+                <div className="qg-surface p-2.5 space-y-2">
+                  <div className="text-[11px] font-mono-tech font-semibold text-[#29343A]">
                     TARGET: {simData.target.product_code}
                   </div>
                   {(simData.target.overlay_path || simData.target.image_path) && (
@@ -268,24 +259,23 @@ export function DefectDnaTab() {
                           : simData.target.image_path
                       )}
                       alt={simData.target.product_code}
-                      className="w-full h-44 object-contain bg-slate-900 rounded-sm"
+                      className="w-full h-44 object-contain bg-[#29343A] rounded"
                     />
                   )}
-                  <div className="text-[11px] text-slate-700 space-y-0.5">
-                    <div>Batch: <span className="font-mono-tech">{simData.target.lineage?.batch_code}</span></div>
-                    <div>Lot: <span className="font-mono-tech">{simData.target.lineage?.material_lot_code}</span></div>
-                    <div>Machine: <span className="font-mono-tech">{simData.target.lineage?.machine_code}</span> ({simData.target.lineage?.shift})</div>
+                  <div className="text-[11px] text-[#4B5860] space-y-0.5">
+                    <div>Batch: <span className="font-mono-tech text-[#29343A] font-medium">{simData.target.lineage?.batch_code}</span></div>
+                    <div>Lot: <span className="font-mono-tech text-[#29343A]">{simData.target.lineage?.material_lot_code}</span></div>
+                    <div>Machine: <span className="font-mono-tech text-[#29343A]">{simData.target.lineage?.machine_code}</span> ({simData.target.lineage?.shift})</div>
                   </div>
                 </div>
 
-                {/* Compared Match */}
                 {compareMatch ? (
-                  <div className="border border-[#0e6ba8]/40 rounded-sm p-2.5 bg-sky-50/40 space-y-2">
+                  <div className="border border-[#E9A184] rounded-lg p-2.5 bg-[#FFF4EF]/65 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono-tech font-semibold text-slate-900">
+                      <span className="text-[11px] font-mono-tech font-semibold text-[#29343A]">
                         MATCH: {compareMatch.fingerprint.product_code}
                       </span>
-                      <span className="text-[10px] font-mono-tech px-1.5 py-0.5 bg-white border border-slate-300 rounded-sm">
+                      <span className="text-[10px] font-mono-tech px-1.5 py-0.5 bg-white border border-[#E8E3DF] rounded text-[#29343A]">
                         {compareMatch.same_batch ? "Same Batch" : "Other Batch"}
                       </span>
                     </div>
@@ -297,25 +287,25 @@ export function DefectDnaTab() {
                             : compareMatch.fingerprint.image_path
                         )}
                         alt={compareMatch.fingerprint.product_code}
-                        className="w-full h-44 object-contain bg-slate-900 rounded-sm"
+                        className="w-full h-44 object-contain bg-[#29343A] rounded"
                       />
                     )}
-                    <div className="text-[11px] text-slate-700 space-y-0.5">
+                    <div className="text-[11px] text-[#4B5860] space-y-0.5">
                       <div>
-                        Batch: <span className="font-mono-tech">{compareMatch.fingerprint.lineage?.batch_code}</span>{" "}
+                        Batch: <span className="font-mono-tech text-[#29343A] font-medium">{compareMatch.fingerprint.lineage?.batch_code}</span>{" "}
                         {compareMatch.same_material_lot && (
-                          <span className="text-amber-800 font-semibold">(Shared Lot)</span>
+                          <span className="text-[#B9684D] font-semibold">(Shared Lot)</span>
                         )}
                       </div>
-                      <div>Lot: <span className="font-mono-tech">{compareMatch.fingerprint.lineage?.material_lot_code}</span></div>
+                      <div>Lot: <span className="font-mono-tech text-[#29343A]">{compareMatch.fingerprint.lineage?.material_lot_code}</span></div>
                       <div>
-                        Machine: <span className="font-mono-tech">{compareMatch.fingerprint.lineage?.machine_code}</span>{" "}
+                        Machine: <span className="font-mono-tech text-[#29343A]">{compareMatch.fingerprint.lineage?.machine_code}</span>{" "}
                         ({compareMatch.fingerprint.lineage?.shift})
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="border border-slate-200 rounded-sm p-4 text-xs text-slate-500 flex items-center justify-center">
+                  <div className="qg-surface p-4 text-xs text-[#78838A] flex items-center justify-center">
                     No similar captures available for comparison.
                   </div>
                 )}
@@ -323,15 +313,14 @@ export function DefectDnaTab() {
             </div>
           </div>
 
-          {/* Similar Defects Ranked Table */}
-          <div className="lg:col-span-5 bg-white border border-[#dde2e8] rounded-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#dde2e8] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#0e6ba8]" /> Visually Similar Inspections
+          <div className="lg:col-span-5 qg-panel overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-[#B9684D]" /> Visually Similar Inspections
               </h3>
-              <span className="text-[11px] text-slate-500">Click row to compare</span>
+              <span className="text-[11px] font-mono-tech text-[#78838A]">Click row to compare</span>
             </div>
-            <div className="divide-y divide-slate-200 max-h-[540px] overflow-y-auto">
+            <div className="divide-y divide-[#EFECE8] max-h-[540px] overflow-y-auto">
               {simData.similar_defects.map((m) => {
                 const active = compareMatch?.fingerprint.inspection_id === m.fingerprint.inspection_id;
                 return (
@@ -339,46 +328,46 @@ export function DefectDnaTab() {
                     key={m.fingerprint.inspection_id}
                     type="button"
                     onClick={() => setCompareMatch(m)}
-                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                      active ? "bg-sky-50" : "hover:bg-slate-50"
+                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                      active ? "bg-[#FFE5D9]/65 border-l-2 border-l-[#B9684D]" : "hover:bg-[#FFF4EF]/65"
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-tech text-xs font-semibold text-slate-900">
+                        <span className="font-mono-tech text-xs font-semibold text-[#29343A]">
                           {m.fingerprint.product_code}
                         </span>
-                        <span className="text-[11px] capitalize text-slate-600">
+                        <span className="text-[11px] capitalize text-[#78838A]">
                           {m.fingerprint.defect_category.replace("_", " ")}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                        {m.fingerprint.lineage?.batch_code} • {m.fingerprint.lineage?.material_lot_code} •{" "}
+                      <div className="text-[11px] text-[#78838A] mt-0.5 truncate">
+                        {m.fingerprint.lineage?.batch_code} · {m.fingerprint.lineage?.material_lot_code} ·{" "}
                         {m.fingerprint.lineage?.machine_code}
                       </div>
                       <div className="flex flex-wrap gap-1.5 mt-1">
                         {!m.same_batch && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-sm">
+                          <span className="text-[10px] px-1.5 py-0.5 bg-[#EEF3F6] text-[#426B82] border border-[#D4DFE6] rounded">
                             Cross-Batch
                           </span>
                         )}
                         {m.same_material_lot && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-sm">
+                          <span className="text-[10px] px-1.5 py-0.5 bg-[#FFF4EF] text-[#9A4E36] border border-[#FFE5D9] rounded">
                             Shared Lot
                           </span>
                         )}
                         {m.same_machine && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-sky-50 text-sky-800 border border-sky-200 rounded-sm">
+                          <span className="text-[10px] px-1.5 py-0.5 bg-[#EDF6F2] text-[#2E6F56] border border-[#C6E3D7] rounded">
                             Shared Machine
                           </span>
                         )}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono-tech text-sm font-semibold text-[#0e6ba8]">
+                      <div className="font-mono-tech text-sm font-semibold text-[#2E6F56]">
                         {m.similarity_pct}%
                       </div>
-                      <div className="text-[10px] text-slate-500">visual match</div>
+                      <div className="text-[10px] text-[#78838A]">visual match</div>
                     </div>
                   </button>
                 );

@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from datetime import datetime, timezone
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
+
+
+def utc_now() -> datetime:
+    """Return timezone-naive UTC timestamp without deprecated datetime.utcnow()."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Factory(Base):
@@ -17,11 +22,12 @@ class Factory(Base):
     industry = Column(String(120), nullable=False)
     location = Column(String(120), nullable=False)
     is_demo = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class Supplier(Base):
     __tablename__ = "suppliers"
+    __table_args__ = (Index("ix_suppliers_factory_code", "factory_id", "supplier_code"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -34,6 +40,7 @@ class Supplier(Base):
 
 class MaterialLot(Base):
     __tablename__ = "material_lots"
+    __table_args__ = (Index("ix_material_lots_factory_code", "factory_id", "lot_code"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -50,6 +57,7 @@ class MaterialLot(Base):
 
 class Machine(Base):
     __tablename__ = "machines"
+    __table_args__ = (Index("ix_machines_factory_code", "factory_id", "machine_code"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -76,6 +84,10 @@ class MaintenanceRecord(Base):
 
 class ProductionBatch(Base):
     __tablename__ = "production_batches"
+    __table_args__ = (
+        Index("ix_batches_factory_code", "factory_id", "batch_code"),
+        Index("ix_batches_factory_status", "factory_id", "investigation_status"),
+    )
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -97,6 +109,10 @@ class ProductionBatch(Base):
 
 class InspectionRecord(Base):
     __tablename__ = "inspection_records"
+    __table_args__ = (
+        Index("ix_inspections_factory_date", "factory_id", "inspection_date"),
+        Index("ix_inspections_batch_defective", "batch_id", "is_defective"),
+    )
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -131,8 +147,8 @@ class Investigation(Base):
     suspected_factor_type = Column(String(64), nullable=False)
     suspected_factor_id = Column(String(64), nullable=False)
     summary = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    updated_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class ExperimentPlan(Base):
@@ -155,7 +171,7 @@ class ExperimentPlan(Base):
     group_b_tested = Column(Integer, nullable=True)
     group_b_defects = Column(Integer, nullable=True)
     conclusion = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
     completed_at = Column(DateTime, nullable=True)
 
 
@@ -195,7 +211,7 @@ class DefectFingerprint(Base):
     feature_vector_json = Column(Text, nullable=False, default="[]")
     model_version = Column(String(80), nullable=False, default="SurfaceRF-v1.0-synthetic")
     inspection_timestamp = Column(String(64), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     inspection = relationship("InspectionRecord")
     batch = relationship("ProductionBatch")
@@ -212,7 +228,7 @@ class InvestigationScenario(Base):
     target_id = Column(String(64), nullable=False)
     target_label = Column(String(200), nullable=False)
     parameters_json = Column(Text, nullable=False, default="{}")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class ScenarioResult(Base):
@@ -234,6 +250,6 @@ class ScenarioResult(Base):
     batch_breakdown_json = Column(Text, nullable=False, default="[]")
     assumptions_json = Column(Text, nullable=False, default="[]")
     methodology_note = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     scenario = relationship("InvestigationScenario")

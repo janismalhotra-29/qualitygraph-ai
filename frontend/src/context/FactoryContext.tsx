@@ -101,6 +101,8 @@ interface FactoryContextValue {
   setDemoTourOpen: (open: boolean) => void;
   currentDemoStep: number;
   setCurrentDemoStep: (step: number) => void;
+  introCompleted: boolean;
+  setIntroCompleted: (completed: boolean) => void;
 }
 
 const FactoryContext = createContext<FactoryContextValue | undefined>(undefined);
@@ -113,6 +115,7 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
   const [refreshTick, setRefreshTick] = useState<number>(0);
   const [demoTourOpen, setDemoTourOpen] = useState<boolean>(false);
   const [currentDemoStep, setCurrentDemoStep] = useState<number>(1);
+  const [introCompleted, setIntroCompleted] = useState<boolean>(false);
 
   const loadFactories = useCallback(async () => {
     setLoadingFactories(true);
@@ -167,6 +170,8 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
         setDemoTourOpen,
         currentDemoStep,
         setCurrentDemoStep,
+        introCompleted,
+        setIntroCompleted,
       }}
     >
       {children}

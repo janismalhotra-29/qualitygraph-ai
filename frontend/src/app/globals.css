@@ -1,16 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f4f6f8;
-  --bg-surface: #ffffff;
-  --bg-graphite: #161b22;
-  --bg-graphite-elevated: #1f2630;
-  --border-subtle: #dde2e8;
-  --border-strong: #c4ccd4;
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --accent-industrial: #0e6ba8;
-  --accent-teal: #0b7a75;
+  /* Core Peach Industrial Design System */
+  --peach-primary: #FFE5D9;
+  --peach-soft: #FFF4EF;
+  --peach-accent: #E9A184;
+  --peach-terracotta: #B9684D;
+
+  --bg-canvas: #F8F7F5;
+  --bg-panel: #FFFFFF;
+  --bg-surface: #FAF9F7;
+  --bg-ink: #29343A;
+
+  --text-primary: #29343A;
+  --text-secondary: #78838A;
+  --border-subtle: #E8E3DF;
+  --border-strong: #D5CECA;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 html,
@@ -23,13 +33,128 @@ body {
 
 .font-mono-tech {
   font-family: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.qg-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(41, 52, 58, 0.04);
+}
+
+.qg-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.qg-page-header {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 2px rgba(41, 52, 58, 0.04);
+}
+
+.qg-graphite {
+  background-color: #29343A;
+  color: #FFFFFF;
+  border: 1px solid #1F282D;
+  border-radius: 8px;
+}
+
+.qg-btn-peach {
+  background-color: #FFE5D9;
+  border: 1px solid #E9A184;
+  color: #29343A;
+  font-weight: 600;
+  border-radius: 6px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.qg-btn-peach:hover {
+  background-color: #FBD7C7;
+  border-color: #B9684D;
+}
+
+.qg-btn-primary {
+  background-color: #B9684D;
+  border: 1px solid #A4573E;
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 6px;
+  transition: background-color 150ms ease;
+}
+.qg-btn-primary:hover {
+  background-color: #A4573E;
+}
+
+.qg-input {
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: 6px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.qg-input:focus {
+  outline: none;
+  border-color: #B9684D;
+  box-shadow: 0 0 0 3px rgba(255, 229, 217, 0.85);
+}
+
+/* Table standards */
+.qg-table-head {
+  background-color: #FAF9F7;
+  border-bottom: 1px solid #E8E3DF;
+  color: #78838A;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.qg-table-row {
+  transition: background-color 120ms ease;
+}
+.qg-table-row:hover {
+  background-color: #FFF4EF;
+}
+.qg-table-row-selected {
+  background-color: #FFE5D9;
+}
+
+/* React Flow crisp light industrial overrides */
+.react-flow__controls-button {
+  background-color: #FFFFFF !important;
+  border-bottom: 1px solid #E8E3DF !important;
+  color: #29343A !important;
+  fill: #29343A !important;
+}
+.react-flow__controls-button:hover {
+  background-color: #FFF4EF !important;
+}
+.react-flow__attribution {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #78838A !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 @media print {
   .no-print {
     display: none !important;
   }
+  html,
   body {
-    background: #ffffff !important;
+    background: #FFFFFF !important;
+    color: #29343A !important;
+  }
+  .qg-panel,
+  .qg-surface {
+    background: #FFFFFF !important;
+    border-color: #E8E3DF !important;
+    box-shadow: none !important;
   }
 }

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import gc
+import importlib.util
 import json
 import os
 import time
@@ -23,16 +25,44 @@ from app.ml.neu_det_dataset import (
 from app.ml.neu_det_evaluator import evaluate_detections
 
 
-def check_training_readiness(dataset_dir: Path | None = None) -> dict[str, Any]:
-    """Check whether NEU-DET images/annotations and PyTorch/Ultralytics runtime are available."""
+def check_training_readiness(dataset_dir: Path | None = None, quick: bool = False) -> dict[str, Any]:
+    """Check whether NEU-DET training is enabled and local prerequisites are available."""
     target_dir = dataset_dir or settings.NEU_DET_DIR
-    audit = inspect_neu_det_directory(target_dir)
+    vm = psutil.virtual_memory()
+    hardware = {
+        "cpu_cores": os.cpu_count(),
+        "total_ram_gb": round(vm.total / (1024**3), 2),
+        "available_ram_gb": round(vm.available / (1024**3), 2),
+    }
+
+    if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+        return {
+            "laptop_safe_mode": settings.LAPTOP_SAFE_MODE,
+            "training_enabled": settings.TRAINING_ENABLED,
+            "training_disabled": True,
+            "dataset_available": False,
+            "dataset_dir": str(target_dir),
+            "dataset_summary": {
+                "available": False,
+                "dataset_dir": str(target_dir),
+                "reason": "Model training is disabled in Laptop Safe Mode (LAPTOP_SAFE_MODE=true, TRAINING_ENABLED=false).",
+                "classes": list(NEU_DET_CLASSES),
+            },
+            "missing_training_packages": [],
+            "hardware": hardware,
+            "onnx_model_ready": False,
+            "onnx_model_path": str(settings.NEU_DET_ONNX_PATH),
+            "ready_to_train": False,
+            "blockers": [
+                "All model training is disabled in Laptop Safe Mode (LAPTOP_SAFE_MODE=true, TRAINING_ENABLED=false)."
+            ],
+        }
+
+    audit = inspect_neu_det_directory(target_dir, quick=quick)
 
     missing_packages = []
     for pkg in ("torch", "ultralytics"):
-        try:
-            __import__(pkg)
-        except ImportError:
+        if importlib.util.find_spec(pkg) is None:
             missing_packages.append(pkg)
 
     blockers = []
@@ -44,17 +74,15 @@ def check_training_readiness(dataset_dir: Path | None = None) -> dict[str, Any]:
         )
 
     onnx_ready = settings.NEU_DET_ONNX_PATH.exists() and settings.NEU_DET_META_PATH.exists()
-    vm = psutil.virtual_memory()
     return {
+        "laptop_safe_mode": settings.LAPTOP_SAFE_MODE,
+        "training_enabled": settings.TRAINING_ENABLED,
+        "training_disabled": False,
         "dataset_available": audit["available"],
         "dataset_dir": str(target_dir),
         "dataset_summary": {k: v for k, v in audit.items() if k != "records"},
         "missing_training_packages": missing_packages,
-        "hardware": {
-            "cpu_cores": os.cpu_count(),
-            "total_ram_gb": round(vm.total / (1024**3), 2),
-            "available_ram_gb": round(vm.available / (1024**3), 2),
-        },
+        "hardware": hardware,
         "onnx_model_ready": onnx_ready,
         "onnx_model_path": str(settings.NEU_DET_ONNX_PATH),
         "ready_to_train": len(blockers) == 0,
@@ -98,35 +126,61 @@ def _save_eval_sample_previews(
 def train_neu_det_detector(
     dataset_dir: Path,
     output_dir: Path,
-    epochs: int = 40,
-    imgsz: int = 320,
-    batch: int = 4,
-    workers: int = 2,
-    patience: int = 8,
+    epochs: int = 10,
+    imgsz: int = 224,
+    batch: int = 2,
+    workers: int = 0,
+    patience: int = 4,
     seed: int = 42,
     device: str = "cpu",
     cache: bool = False,
     resume: bool = False,
     smoke_test: bool = False,
     run_name: str = "neu_det_yolov8n",
+    max_per_class: int | None = 30,
+    threads: int = 2,
 ) -> dict[str, Any]:
-    """Train YOLOv8n safely on CPU, export ONNX, evaluate held-out test set, and save provenance."""
+    """Train YOLOv8n gently on low-data subsets for CPU laptops without hanging the OS."""
+    if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+        raise RuntimeError(
+            "Model training is disabled in Laptop Safe Mode (LAPTOP_SAFE_MODE=true, TRAINING_ENABLED=false). "
+            "PyTorch/Ultralytics training will not execute."
+        )
     readiness = check_training_readiness(dataset_dir)
     if not readiness["ready_to_train"]:
         raise RuntimeError("Cannot train NEU-DET detector: " + " | ".join(readiness["blockers"]))
 
+    # Cap BLAS/OpenMP/PyTorch threads BEFORE importing torch/ultralytics so 12-core laptops stay responsive
+    safe_threads = max(1, min(threads, os.cpu_count() or 2))
+    for env_var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ[env_var] = str(safe_threads)
+    yolo_cfg_dir = output_dir / ".ultralytics"
+    yolo_cfg_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("YOLO_CONFIG_DIR", str(yolo_cfg_dir.resolve()))
+
+    proc = psutil.Process(os.getpid())
+    if os.name == "nt" and hasattr(psutil, "BELOW_NORMAL_PRIORITY_CLASS"):
+        try:
+            proc.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+        except Exception:
+            pass
+
     from ultralytics import YOLO  # type: ignore
     import torch  # type: ignore
 
-    # Constrain CPU thread oversubscription on 12-core laptops
-    torch.set_num_threads(min(6, os.cpu_count() or 4))
+    torch.set_num_threads(safe_threads)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        pass
 
+    eff_max_per_class = max_per_class if (max_per_class is not None and max_per_class > 0) else None
     splits_dir = output_dir / "neu_det_yolo_splits"
     manifest_path = splits_dir / "split_manifest.json"
     if resume and manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     else:
-        manifest = prepare_yolo_splits(dataset_dir, splits_dir, seed=seed)
+        manifest = prepare_yolo_splits(dataset_dir, splits_dir, seed=seed, max_per_class=eff_max_per_class)
 
     effective_epochs = 2 if smoke_test else epochs
     run_dir = output_dir / "runs" / run_name
@@ -138,7 +192,6 @@ def train_neu_det_detector(
         model = YOLO("yolov8n.pt")
 
     t0 = time.perf_counter()
-    proc = psutil.Process(os.getpid())
     ram_before_mb = round(proc.memory_info().rss / (1024**2), 1)
 
     model.train(
@@ -158,7 +211,9 @@ def train_neu_det_detector(
         name=run_name,
         exist_ok=True,
         amp=False,
+        plots=False,
     )
+    gc.collect()
 
     duration_sec = round(time.perf_counter() - t0, 2)
     ram_after_mb = round(proc.memory_info().rss / (1024**2), 1)
@@ -173,6 +228,8 @@ def train_neu_det_detector(
             "batch": batch,
             "imgsz": imgsz,
             "workers": workers,
+            "threads": safe_threads,
+            "max_per_class": eff_max_per_class,
             "cache": cache,
             "process_rss_before_mb": ram_before_mb,
             "process_rss_after_mb": ram_after_mb,
@@ -241,6 +298,8 @@ def train_neu_det_detector(
             "imgsz": imgsz,
             "batch": batch,
             "workers": workers,
+            "threads": safe_threads,
+            "max_per_class": eff_max_per_class,
             "cache": cache,
             "patience": patience,
             "device": device,
@@ -263,22 +322,40 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train and evaluate QUALITYGRAPH AI NEU-DET detector")
     parser.add_argument("--data-dir", type=Path, default=settings.NEU_DET_DIR)
     parser.add_argument("--out-dir", type=Path, default=settings.DATA_DIR / "neu_det_artifacts")
-    parser.add_argument("--epochs", type=int, default=40)
-    parser.add_argument("--imgsz", type=int, default=320)
-    parser.add_argument("--batch", type=int, default=4)
-    parser.add_argument("--workers", type=int, default=2)
-    parser.add_argument("--patience", type=int, default=8)
+    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--imgsz", type=int, default=224)
+    parser.add_argument("--batch", type=int, default=2)
+    parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--patience", type=int, default=4)
+    parser.add_argument("--max-per-class", type=int, default=30, help="Max samples per class (0 = full dataset)")
+    parser.add_argument("--full-dataset", action="store_true", help="Override --max-per-class to train on full dataset")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="cpu")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--smoke-test", action="store_true")
     args = parser.parse_args()
 
-    status = check_training_readiness(args.data_dir)
+    if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
+        print(
+            json.dumps(
+                {
+                    "status": "disabled",
+                    "laptop_safe_mode": settings.LAPTOP_SAFE_MODE,
+                    "training_enabled": settings.TRAINING_ENABLED,
+                    "message": "Model training is disabled in Laptop Safe Mode. Use pre-saved synthetic inference only.",
+                },
+                indent=2,
+            )
+        )
+        raise SystemExit(1)
+
+    status = check_training_readiness(args.data_dir, quick=True)
     if not status["ready_to_train"]:
         print(json.dumps(status, indent=2))
         raise SystemExit(1)
 
+    max_pc = None if (args.full_dataset or args.max_per_class <= 0) else args.max_per_class
     result = train_neu_det_detector(
         args.data_dir,
         args.out_dir,
@@ -292,5 +369,7 @@ if __name__ == "__main__":
         cache=False,
         resume=args.resume,
         smoke_test=args.smoke_test,
+        max_per_class=max_pc,
+        threads=args.threads,
     )
     print(json.dumps(result, indent=2))
