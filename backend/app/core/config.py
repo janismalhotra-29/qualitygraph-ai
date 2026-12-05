@@ -54,7 +54,12 @@ class Settings:
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     CORS_ORIGINS: list[str] = [
-        o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if o.strip()
+        o.strip().rstrip("/")
+        for o in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:3000,http://127.0.0.1:3000,https://qualitygraph-ai.vercel.app",
+        ).split(",")
+        if o.strip() and o.strip() != "*"
     ]
     MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024  # 10 MB
     MAX_TABULAR_UPLOAD_BYTES: int = 15 * 1024 * 1024  # 15 MB

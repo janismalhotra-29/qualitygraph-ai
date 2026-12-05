@@ -1,5 +1,26 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+const PRODUCTION_API_URL = "https://qualitygraph-ai.onrender.com";
+const LOCAL_API_URL = "http://127.0.0.1:8000";
+
+function normalizeApiBaseUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/+$/, "").replace(/\/api$/, "");
+}
+
+function resolveApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (configured && configured.trim()) {
+    return normalizeApiBaseUrl(configured);
+  }
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") {
+      return LOCAL_API_URL;
+    }
+    return PRODUCTION_API_URL;
+  }
+  return process.env.NODE_ENV === "production" ? PRODUCTION_API_URL : LOCAL_API_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export function mediaUrl(path?: string | null): string {
   if (!path) return "";
