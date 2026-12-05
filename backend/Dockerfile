@@ -11,6 +11,7 @@ COPY app ./app
 COPY data/demo_images ./data/demo_images
 COPY data/surface_defect_rf.joblib ./data/surface_defect_rf.joblib
 COPY data/neu_det_yolov8n.onnx ./data/neu_det_yolov8n.onnx
+COPY data/neu_det_model_meta.json ./data/neu_det_model_meta.json
 RUN mkdir -p /app/data/uploads
 
 EXPOSE 8080
