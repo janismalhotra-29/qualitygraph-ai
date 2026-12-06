@@ -165,9 +165,9 @@ export function BulkExternalTestingPanel() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E8E3DF] pb-3.5">
         <div>
           <h2 className="text-sm font-semibold text-[#29343A] flex items-center gap-2">
-            <FileArchive className="w-4 h-4 text-[#B9684D]" /> Bulk External Testing (ZIP Batch ONNX)
+            <FileArchive className="w-4 h-4 text-[#9E4F36]" /> Bulk External Testing (ZIP Batch ONNX)
           </h2>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Upload a `.zip` archive of JPG/JPEG/PNG steel surface images for sequential `NEU-DET-YOLOv8n-ONNX` evaluation and CSV export.
           </p>
         </div>
@@ -178,7 +178,7 @@ export function BulkExternalTestingPanel() {
             onClick={() => void downloadCsv()}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] cursor-pointer disabled:opacity-50 self-start"
           >
-            <Download className="w-3.5 h-3.5 text-[#B9684D]" />
+            <Download className="w-3.5 h-3.5 text-[#9E4F36]" />
             {exporting ? "Exporting CSV..." : "Download CSV Report"}
           </button>
         )}
@@ -186,12 +186,12 @@ export function BulkExternalTestingPanel() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
         <label className="lg:col-span-6 flex items-center gap-3 border border-dashed border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md px-4 py-3 cursor-pointer transition-colors">
-          <Upload className="w-4 h-4 text-[#B9684D] shrink-0" />
+          <Upload className="w-4 h-4 text-[#9E4F36] shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-[#29343A] truncate">
               {zipFile ? zipFile.name : "Select ZIP archive of JPG / JPEG / PNG images"}
             </div>
-            <div className="text-[11px] text-[#78838A]">
+            <div className="text-[11px] text-[#556068]">
               {validatedCount !== null
                 ? `${validatedCount} valid image${validatedCount === 1 ? "" : "s"} ready`
                 : "Max 50 MB ZIP · Path-traversal & corruption checked"}
@@ -212,8 +212,8 @@ export function BulkExternalTestingPanel() {
           </button>
 
           {busy && (
-            <div className="flex-1 min-w-[160px] space-y-1">
-              <div className="text-[11px] text-[#78838A]">{phaseLabel}</div>
+            <div className="flex-1 min-w-[160px] space-y-1" role="status" aria-live="polite">
+              <div className="text-[11px] text-[#556068]">{phaseLabel}</div>
               <div className="h-1.5 w-full bg-[#F1EEEB] rounded-full overflow-hidden">
                 <div className="h-full w-2/3 bg-[#E9A184] animate-pulse rounded-full" />
               </div>
@@ -223,7 +223,7 @@ export function BulkExternalTestingPanel() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-3.5 py-2.5 text-xs">
+        <div role="alert" className="rounded-md border border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-3.5 py-2.5 text-xs">
           {error}
         </div>
       )}
@@ -232,25 +232,25 @@ export function BulkExternalTestingPanel() {
         <div className="space-y-4 pt-1">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="qg-surface p-3">
-              <div className="text-[10px] font-mono-tech uppercase text-[#78838A]">Processed Images</div>
+              <div className="text-[10px] font-mono-tech uppercase text-[#556068]">Processed Images</div>
               <div className="text-lg font-semibold font-mono-tech text-[#29343A] mt-0.5">
                 {bulkData.summary.total_images}
               </div>
             </div>
             <div className="qg-surface p-3">
-              <div className="text-[10px] font-mono-tech uppercase text-[#78838A]">Total Detections</div>
-              <div className="text-lg font-semibold font-mono-tech text-[#B9684D] mt-0.5">
+              <div className="text-[10px] font-mono-tech uppercase text-[#556068]">Total Detections</div>
+              <div className="text-lg font-semibold font-mono-tech text-[#9E4F36] mt-0.5">
                 {bulkData.summary.total_detections}
               </div>
             </div>
             <div className="qg-surface p-3">
-              <div className="text-[10px] font-mono-tech uppercase text-[#78838A]">No Detection</div>
+              <div className="text-[10px] font-mono-tech uppercase text-[#556068]">No Detection</div>
               <div className="text-lg font-semibold font-mono-tech text-[#29343A] mt-0.5">
                 {bulkData.summary.no_detection_count}
               </div>
             </div>
             <div className="qg-surface p-3">
-              <div className="text-[10px] font-mono-tech uppercase text-[#78838A]">
+              <div className="text-[10px] font-mono-tech uppercase text-[#556068]">
                 {bulkData.summary.accuracy_pct !== null ? "Folder GT Accuracy" : "Skipped Entries"}
               </div>
               <div className="text-lg font-semibold font-mono-tech text-[#2E6F56] mt-0.5">
@@ -291,7 +291,7 @@ export function BulkExternalTestingPanel() {
                         <td className="py-2 px-3 font-mono-tech text-[#29343A]">
                           {(item.confidence * 100).toFixed(1)}%
                         </td>
-                        <td className="py-2 px-3 font-mono-tech text-[#78838A]">{item.detection_count}</td>
+                        <td className="py-2 px-3 font-mono-tech text-[#556068]">{item.detection_count}</td>
                         <td className="py-2 px-3">
                           {item.ground_truth ? (
                             <StatusBadge
@@ -299,14 +299,14 @@ export function BulkExternalTestingPanel() {
                               label={`${item.ground_truth} (${item.evaluation_status})`}
                             />
                           ) : (
-                            <span className="text-[#78838A]">—</span>
+                            <span className="text-[#556068]">—</span>
                           )}
                         </td>
                         <td className="py-2 px-3 text-right">
                           <button
                             type="button"
                             onClick={() => setSelectedItem(item)}
-                            className="inline-flex items-center gap-1 text-[#B9684D] hover:underline font-medium cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[#9E4F36] hover:underline font-medium cursor-pointer"
                           >
                             <Eye className="w-3 h-3" /> View
                           </button>
@@ -325,14 +325,14 @@ export function BulkExternalTestingPanel() {
                     <span className="text-xs font-semibold text-[#29343A] truncate">
                       {selectedItem.filename}
                     </span>
-                    <span className="text-[11px] font-mono-tech text-[#78838A]">
+                    <span className="text-[11px] font-mono-tech text-[#556068]">
                       {selectedItem.width}×{selectedItem.height}
                     </span>
                   </div>
                   {selectedItem.overlay_image_url && (
                     <img
                       src={mediaUrl(selectedItem.overlay_image_url)}
-                      alt={selectedItem.filename}
+                      alt={`Defect detection overlay for ${selectedItem.filename}`}
                       className="w-full max-h-48 object-contain bg-[#29343A] rounded"
                     />
                   )}
@@ -347,14 +347,14 @@ export function BulkExternalTestingPanel() {
                         </span>
                       ))
                     ) : (
-                      <span className="text-[11px] text-[#78838A]">
+                      <span className="text-[11px] text-[#556068]">
                         No defect boxes detected above 25% confidence (no normal class in NEU-DET).
                       </span>
                     )}
                   </div>
                 </>
               ) : (
-                <div className="text-xs text-[#78838A] py-8 text-center">
+                <div className="text-xs text-[#556068] py-8 text-center">
                   Select any row to inspect its overlay and bounding boxes.
                 </div>
               )}

@@ -14,6 +14,7 @@ from typing import Any
 from PIL import Image
 
 from app.ml.neu_det_dataset import NEU_DET_CLASSES
+from app.services.utils import sanitize_csv_cell
 from app.services.vision_service import vision_service
 
 ALLOWED_BULK_EXTENSIONS = {".jpg", ".jpeg", ".png"}
@@ -42,13 +43,28 @@ def _is_unsafe_zip_member(raw_name: str, external_attr: int) -> bool:
     if normalized.startswith("/") or (len(normalized) >= 2 and normalized[1] == ":"):
         return True
     parts = PurePosixPath(normalized).parts
-    if any(p in {"..", ""} for p in parts if p != "."):
-        if ".." in parts:
-            return True
+    if ".." in parts:
+        return True
     mode = (external_attr >> 16) & 0o170000
     if mode == stat.S_IFLNK:
         return True
     return False
+
+
+def _read_zip_member_bounded(zf: zipfile.ZipFile, info: zipfile.ZipInfo, remaining_budget: int) -> bytes:
+    """Read a ZIP entry in chunks while enforcing actual decompressed byte limits."""
+    chunks: list[bytes] = []
+    read_total = 0
+    with zf.open(info, "r") as member_fp:
+        while True:
+            chunk = member_fp.read(65536)
+            if not chunk:
+                break
+            read_total += len(chunk)
+            if read_total > remaining_budget:
+                raise ValueError("ZIP uncompressed contents exceed 150 MB safety limit.")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _infer_optional_ground_truth(rel_path: str) -> str | None:
@@ -93,8 +109,7 @@ def extract_validated_zip_images(zip_bytes: bytes, archive_name: str = "upload.z
                 raise ValueError(f"Unsafe ZIP entry path rejected: '{raw_name}'.")
 
             total_entries_scanned += 1
-            total_uncompressed += max(0, int(info.file_size))
-            if total_uncompressed > MAX_BULK_UNCOMPRESSED_BYTES:
+            if info.file_size > MAX_BULK_UNCOMPRESSED_BYTES - total_uncompressed:
                 raise ValueError("ZIP uncompressed contents exceed 150 MB safety limit.")
 
             if len(valid_images) >= MAX_BULK_FILES:
@@ -106,7 +121,8 @@ def extract_validated_zip_images(zip_bytes: bytes, archive_name: str = "upload.z
                 skipped_files.append({"filename": norm_name, "reason": f"unsupported_format ({ext or 'none'})"})
                 continue
 
-            raw_img = zf.read(info)
+            raw_img = _read_zip_member_bounded(zf, info, MAX_BULK_UNCOMPRESSED_BYTES - total_uncompressed)
+            total_uncompressed += len(raw_img)
             try:
                 pil_img = vision_service.validate_image_bytes(raw_img, Path(norm_name).name)
             except ValueError as exc:
@@ -151,7 +167,12 @@ def run_bulk_onnx_inference(zip_bytes: bytes, archive_name: str = "upload.zip") 
     exact_matches = 0
 
     for item in parsed["valid_images"]:
-        pred = vision_service.analyze_image(item.image, detector="neu_det_onnx")
+        try:
+            pred = vision_service.analyze_image(
+                item.image, detector="neu_det_onnx", include_surface_signals=False
+            )
+        finally:
+            item.image.close()
         boxes = pred.get("highlighted_regions", [])
         det_count = len(boxes)
         total_detections += det_count
@@ -247,13 +268,13 @@ def build_bulk_results_csv(results: list[dict[str, Any]]) -> str:
         )
         writer.writerow(
             [
-                row.get("filename", ""),
-                gt or "",
-                row.get("predicted_class", ""),
+                sanitize_csv_cell(row.get("filename", "")),
+                sanitize_csv_cell(gt or ""),
+                sanitize_csv_cell(row.get("predicted_class", "")),
                 row.get("confidence", 0.0),
                 row.get("detection_count", 0),
                 coords,
-                eval_status or "",
+                sanitize_csv_cell(eval_status or ""),
             ]
         )
     return output.getvalue()

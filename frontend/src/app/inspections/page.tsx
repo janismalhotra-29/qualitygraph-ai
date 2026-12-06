@@ -149,7 +149,7 @@ function InspectionHistoryContent() {
               Import CSV
             </Link>
             <Link href="/studio" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Camera className="w-3.5 h-3.5 text-[#B9684D]" /> Defect Studio
+              <Camera className="w-3.5 h-3.5 text-[#9E4F36]" /> Defect Studio
             </Link>
           </div>
         }
@@ -203,7 +203,7 @@ function InspectionHistoryContent() {
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Inspection Overview</h1>
-            <p className="text-xs text-[#78838A] mt-0.5">
+            <p className="text-xs text-[#556068] mt-0.5">
               Component optical quality yield and defect mode overview at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
@@ -214,25 +214,25 @@ function InspectionHistoryContent() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Total Inspected</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Inspected</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
               {overviewStats?.total_inspected ?? data?.total ?? "—"}
             </div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Confirmed Defects</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#B9684D]">
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Confirmed Defects</div>
+            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">
               {overviewStats?.defective_products ?? "—"}
             </div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Defect Rate</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Defect Rate</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
               {overviewStats ? `${overviewStats.defect_rate_pct}%` : "—"}
             </div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Leading Defect Mode</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Leading Defect Mode</div>
             <div className="mt-1.5 text-sm font-semibold text-[#29343A] capitalize">
               {topCat ? `${topCat.category.replace(/_/g, " ")} (${topCat.count})` : "—"}
             </div>
@@ -270,7 +270,7 @@ function InspectionHistoryContent() {
         recordCountLabel={data ? `${data.total} records` : "Loading"}
         primaryAction={
           <Link href="/studio" className="qg-btn-peach inline-flex items-center gap-1.5 px-3.5 py-2 text-xs">
-            <Camera className="w-3.5 h-3.5 text-[#B9684D]" />
+            <Camera className="w-3.5 h-3.5 text-[#9E4F36]" />
             Inspect Component
           </Link>
         }
@@ -348,11 +348,12 @@ function InspectionHistoryContent() {
                 <button
                   key={pill.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setDefectCategory(pill.value)}
                   className={`px-3 py-1 rounded-full text-xs border transition-colors cursor-pointer ${
                     active
                       ? "bg-[#FFE5D9] border-[#E9A184] text-[#29343A] font-semibold"
-                      : "bg-white border-[#E8E3DF] text-[#78838A] hover:bg-[#FFF4EF]"
+                      : "bg-white border-[#E8E3DF] text-[#556068] hover:bg-[#FFF4EF]"
                   }`}
                 >
                   {pill.label}
@@ -402,13 +403,13 @@ function InspectionHistoryContent() {
             <tbody className="divide-y divide-[#E8E3DF]">
               {loading && !data ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-[#78838A]">
+                  <td colSpan={6} className="py-10 text-center text-[#556068]">
                     Loading inspection records...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-[#78838A]">
+                  <td colSpan={6} className="py-10 text-center text-[#556068]">
                     No inspection records match your current filters.
                   </td>
                 </tr>
@@ -432,7 +433,7 @@ function InspectionHistoryContent() {
                           ) : null}
                           <div>
                             <div className="font-mono-tech font-semibold text-[#29343A]">{r.product_code}</div>
-                            <div className="text-[11px] text-[#78838A]">{r.product_category}</div>
+                            <div className="text-[11px] text-[#556068]">{r.product_category}</div>
                           </div>
                         </div>
                       </td>
@@ -446,7 +447,7 @@ function InspectionHistoryContent() {
                           label={r.is_defective ? "Defective" : "Cleared"}
                         />
                       </td>
-                      <td className="py-2.5 px-4 font-mono-tech text-[#78838A]">{r.inspection_date}</td>
+                      <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{r.inspection_date}</td>
                       <td className="py-2.5 px-4 text-right">
                         <button
                           type="button"
@@ -468,7 +469,7 @@ function InspectionHistoryContent() {
         </div>
 
         {data && data.total > 0 && (
-          <div className="px-4 py-3 border-t border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#78838A]">
+          <div className="px-4 py-3 border-t border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#556068]">
             <span className="font-mono-tech">
               Showing {rows.length} of {data.total} records · Page {data.page} of {data.total_pages}
             </span>
@@ -606,7 +607,7 @@ function InspectionHistoryContent() {
 
 export default function InspectionHistoryPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#78838A]">Loading inspection records...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading inspection records...</div>}>
       <InspectionHistoryContent />
     </Suspense>
   );

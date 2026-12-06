@@ -174,13 +174,13 @@ export default function ExperimentPlannerPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
             Controlled Verification · 2×2 Factorial Protocols
           </div>
           <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <FlaskConical className="w-5 h-5 text-[#B9684D]" /> Experiment Planner
+            <FlaskConical className="w-5 h-5 text-[#9E4F36]" /> Experiment Planner
           </h1>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Design controlled shop-floor verification tests to isolate competing causes and record verified outcomes.
           </p>
         </div>
@@ -193,7 +193,7 @@ export default function ExperimentPlannerPage() {
       </div>
 
       <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E4F36]" />
         <div>
           <span className="font-semibold">Evidence Integrity Rule: </span>
           Proposed tests are hypotheses and verification protocols ONLY. An experiment is never treated as verified
@@ -209,7 +209,7 @@ export default function ExperimentPlannerPage() {
 
       <form onSubmit={handleGenerate} className="qg-panel p-4 space-y-3">
         <div className="text-sm font-semibold text-[#29343A] flex items-center gap-2">
-          <Plus className="w-4 h-4 text-[#B9684D]" /> Generate Controlled Verification Experiment
+          <Plus className="w-4 h-4 text-[#9E4F36]" /> Generate Controlled Verification Experiment
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
@@ -301,7 +301,7 @@ export default function ExperimentPlannerPage() {
             <section key={exp.id} className="qg-panel p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8E3DF] pb-3">
                 <div>
-                  <div className="text-[11px] font-mono-tech text-[#78838A]">EXPERIMENT PROTOCOL</div>
+                  <div className="text-[11px] font-mono-tech text-[#556068]">EXPERIMENT PROTOCOL</div>
                   <h2 className="text-base font-semibold text-[#29343A] mt-0.5">{exp.title}</h2>
                 </div>
                 <StatusBadge
@@ -324,15 +324,15 @@ export default function ExperimentPlannerPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div>
                   <div className="font-semibold text-[#29343A] mb-1">Purpose</div>
-                  <p className="text-[#78838A] leading-relaxed">{exp.purpose}</p>
+                  <p className="text-[#556068] leading-relaxed">{exp.purpose}</p>
                 </div>
                 <div>
                   <div className="font-semibold text-[#29343A] mb-1">Required Resources</div>
-                  <p className="text-[#78838A] leading-relaxed">{exp.required_resources}</p>
+                  <p className="text-[#556068] leading-relaxed">{exp.required_resources}</p>
                 </div>
                 <div>
                   <div className="font-semibold text-[#29343A] mb-1">Expected Observation</div>
-                  <p className="text-[#78838A] leading-relaxed">{exp.expected_observation}</p>
+                  <p className="text-[#556068] leading-relaxed">{exp.expected_observation}</p>
                 </div>
               </div>
 
@@ -360,11 +360,11 @@ export default function ExperimentPlannerPage() {
               ) : (
                 <div className="border-t border-[#E8E3DF] pt-3 space-y-3">
                   <div className="text-xs font-semibold text-[#29343A] flex items-center gap-1.5">
-                    <ClipboardCheck className="w-4 h-4 text-[#B9684D]" /> Log Shop-Floor Test Outcomes
+                    <ClipboardCheck className="w-4 h-4 text-[#9E4F36]" /> Log Shop-Floor Test Outcomes
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     <div>
-                      <label className="block text-[11px] text-[#78838A] mb-1">Group A Tested</label>
+                      <label className="block text-[11px] text-[#556068] mb-1">Group A Tested</label>
                       <input
                         type="number"
                         min={1}
@@ -376,7 +376,7 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#78838A] mb-1">Group A Defects</label>
+                      <label className="block text-[11px] text-[#556068] mb-1">Group A Defects</label>
                       <input
                         type="number"
                         min={0}
@@ -388,7 +388,7 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#78838A] mb-1">Group B Tested</label>
+                      <label className="block text-[11px] text-[#556068] mb-1">Group B Tested</label>
                       <input
                         type="number"
                         min={1}
@@ -400,7 +400,7 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#78838A] mb-1">Group B Defects</label>
+                      <label className="block text-[11px] text-[#556068] mb-1">Group B Defects</label>
                       <input
                         type="number"
                         min={0}

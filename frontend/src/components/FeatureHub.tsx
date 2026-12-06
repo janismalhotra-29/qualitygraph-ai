@@ -31,11 +31,11 @@ export function FeatureBreadcrumb({
 }: FeatureBreadcrumbProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[#78838A]">
-        <Link href={sectionHref} className="font-medium text-[#B9684D] hover:underline">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[#556068]">
+        <Link href={sectionHref} className="font-medium text-[#9E4F36] hover:underline">
           {sectionLabel}
         </Link>
-        <ChevronRight className="w-3.5 h-3.5 text-[#78838A]" />
+        <ChevronRight className="w-3.5 h-3.5 text-[#556068]" />
         <span className="font-semibold text-[#29343A]">{currentLabel}</span>
       </nav>
 
@@ -43,7 +43,7 @@ export function FeatureBreadcrumb({
         href={sectionHref}
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-[#E8E3DF] hover:bg-[#FFF4EF] text-[#29343A] font-medium transition-colors"
       >
-        <ArrowLeft className="w-3.5 h-3.5 text-[#B9684D]" />
+        <ArrowLeft className="w-3.5 h-3.5 text-[#9E4F36]" />
         {backLabel || `Back to ${sectionLabel}`}
       </Link>
     </div>
@@ -75,7 +75,7 @@ export function FeatureOptionHub({
       <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           {categoryTag && (
-            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
               {categoryTag}
             </div>
           )}
@@ -87,7 +87,7 @@ export function FeatureOptionHub({
               </span>
             )}
           </div>
-          <p className="text-xs text-[#78838A] mt-1">{description}</p>
+          <p className="text-xs text-[#556068] mt-1">{description}</p>
         </div>
         {footerNote && <div className="shrink-0">{footerNote}</div>}
       </div>
@@ -103,26 +103,26 @@ export function FeatureOptionHub({
             >
               <div className="flex items-start gap-3.5">
                 <div className="w-9 h-9 rounded-lg bg-[#FFF4EF] border border-[#FFE5D9] flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-[#B9684D]" />
+                  <Icon className="w-4 h-4 text-[#9E4F36]" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-[#29343A] group-hover:text-[#B9684D] transition-colors">
+                    <h2 className="text-sm font-semibold text-[#29343A] group-hover:text-[#9E4F36] transition-colors">
                       {opt.title}
                     </h2>
                     {opt.meta && (
-                      <span className="text-[11px] font-mono-tech text-[#78838A] bg-[#FAF9F7] border border-[#E8E3DF] px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-mono-tech text-[#556068] bg-[#FAF9F7] border border-[#E8E3DF] px-2 py-0.5 rounded">
                         {opt.meta}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#78838A] mt-1.5 leading-relaxed">{opt.description}</p>
+                  <p className="text-xs text-[#556068] mt-1.5 leading-relaxed">{opt.description}</p>
                 </div>
               </div>
 
               <div className="flex items-center justify-end border-t border-[#EFECE8] pt-3">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-[#FFE5D9] text-[#29343A] border border-[#E9A184] group-hover:bg-[#FBD7C7] transition-colors">
-                  Explore <ArrowRight className="w-3.5 h-3.5 text-[#B9684D]" />
+                  Explore <ArrowRight className="w-3.5 h-3.5 text-[#9E4F36]" />
                 </span>
               </div>
             </Link>

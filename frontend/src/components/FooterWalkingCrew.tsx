@@ -290,9 +290,9 @@ export function FooterWalkingCrew() {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      currentParallax += (targetParallax - currentParallax) * Math.min(1, dt * 6);
+      if (!document.hidden) {
+        currentParallax += (targetParallax - currentParallax) * Math.min(1, dt * 6);
 
-      if (!prefersReduced) {
         for (let i = 0; i < WORKER_SPECS.length; i += 1) {
           const spec = WORKER_SPECS[i];
           const rt = runtimes[i];
@@ -306,8 +306,6 @@ export function FooterWalkingCrew() {
           }
         }
         applyTransforms(true);
-      } else {
-        applyTransforms(false);
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -339,6 +337,11 @@ export function FooterWalkingCrew() {
     const handleMotionChange = (e: MediaQueryListEvent) => {
       prefersReduced = e.matches;
       applyTransforms(!prefersReduced);
+      window.cancelAnimationFrame(rafId);
+      if (!prefersReduced) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
     const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
@@ -349,8 +352,10 @@ export function FooterWalkingCrew() {
     reducedMotionQuery.addEventListener("change", handleMotionChange);
 
     applyTransforms(!prefersReduced);
-    lastTime = performance.now();
-    rafId = window.requestAnimationFrame(tick);
+    if (!prefersReduced) {
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);

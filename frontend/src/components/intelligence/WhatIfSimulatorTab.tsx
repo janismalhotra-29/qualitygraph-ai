@@ -176,7 +176,7 @@ export function WhatIfSimulatorTab() {
   return (
     <div className="space-y-4">
       <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E4F36]" />
         <div>
           <span className="font-semibold">Deterministic Simulation Discipline: </span>
           All quantities are computed deterministically from recorded batch lineage, inspections, and dispatch states.
@@ -193,14 +193,14 @@ export function WhatIfSimulatorTab() {
       <form onSubmit={handleRun} className="qg-panel p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-[#29343A] flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#B9684D]" /> Configure Intervention Scenario
+            <Sliders className="w-4 h-4 text-[#9E4F36]" /> Configure Intervention Scenario
           </div>
           <div className="flex flex-wrap gap-2">
             <a
               href={`${API_BASE_URL}/api/scenarios/export/pdf?factory_id=${encodeURIComponent(factoryId)}`}
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md"
             >
-              <Download className="w-3.5 h-3.5 text-[#B9684D]" /> Export Scenario PDF
+              <Download className="w-3.5 h-3.5 text-[#9E4F36]" /> Export Scenario PDF
             </a>
             <a
               href={`${API_BASE_URL}/api/scenarios/export/csv?factory_id=${encodeURIComponent(factoryId)}`}
@@ -264,6 +264,7 @@ export function WhatIfSimulatorTab() {
                 type="number"
                 step="0.5"
                 min={0.5}
+                aria-label="Minutes per unit inspection"
                 value={minutesPerUnit}
                 onChange={(e) => setMinutesPerUnit(Number(e.target.value))}
                 className="qg-input font-mono-tech px-2 py-1.5"
@@ -273,6 +274,7 @@ export function WhatIfSimulatorTab() {
                 type="number"
                 step="0.5"
                 min={0}
+                aria-label="Inspection cost per unit in USD"
                 value={inspCostPerUnit}
                 onChange={(e) => setInspCostPerUnit(e.target.value)}
                 className="qg-input font-mono-tech px-2 py-1.5"
@@ -300,7 +302,7 @@ export function WhatIfSimulatorTab() {
           disabled={running || !targetId}
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
         >
-          <Play className="w-3.5 h-3.5 text-[#B9684D]" />
+          <Play className="w-3.5 h-3.5 text-[#9E4F36]" />
           {running ? "Running Deterministic Simulation..." : "Run What-If Scenario"}
         </button>
       </form>
@@ -312,7 +314,7 @@ export function WhatIfSimulatorTab() {
               <h3 className="text-sm font-semibold text-[#29343A]">
                 Side-by-Side Scenario Comparison ({scenarios.length})
               </h3>
-              <span className="text-xs font-mono-tech text-[#78838A]">Click row for breakdown</span>
+              <span className="text-xs font-mono-tech text-[#556068]">Click row for breakdown</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -333,7 +335,15 @@ export function WhatIfSimulatorTab() {
                     return (
                       <tr
                         key={s.scenario_id}
+                        tabIndex={0}
+                        aria-selected={active}
                         onClick={() => setSelectedScenario(s)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedScenario(s);
+                          }
+                        }}
                         className={`cursor-pointer ${active ? "qg-table-row-selected" : "qg-table-row"}`}
                       >
                         <td className="py-2 px-3 font-medium text-[#29343A]">{s.name}</td>
@@ -344,7 +354,7 @@ export function WhatIfSimulatorTab() {
                         <td className="py-2 px-3 font-mono-tech text-[#2E6F56]">
                           {s.metrics.units_already_cleared}
                         </td>
-                        <td className="py-2 px-3 font-mono-tech text-[#B9684D]">
+                        <td className="py-2 px-3 font-mono-tech text-[#9E4F36]">
                           {s.metrics.products_already_dispatched}
                         </td>
                         <td className="py-2 px-3 font-mono-tech text-[#29343A]">{s.metrics.estimated_workload_hours}h</td>
@@ -394,7 +404,7 @@ export function WhatIfSimulatorTab() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E3DF] pb-2">
             <div>
               <h3 className="text-sm font-semibold text-[#29343A]">{selectedScenario.name}</h3>
-              <p className="text-xs text-[#78838A]">{selectedScenario.methodology_note}</p>
+              <p className="text-xs text-[#556068]">{selectedScenario.methodology_note}</p>
             </div>
             <span className="font-mono-tech text-xs bg-[#EDF6F2] border border-[#C6E3D7] text-[#2E6F56] font-semibold px-2.5 py-1 rounded">
               Workload: {selectedScenario.metrics.estimated_workload_hours} hrs
@@ -404,7 +414,7 @@ export function WhatIfSimulatorTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
               <div className="font-semibold text-[#29343A] mb-1">Deterministic Assumptions</div>
-              <ul className="list-disc pl-4 space-y-1 text-[#78838A]">
+              <ul className="list-disc pl-4 space-y-1 text-[#556068]">
                 {selectedScenario.assumptions.map((a, i) => (
                   <li key={i}>{a}</li>
                 ))}
@@ -427,7 +437,7 @@ export function WhatIfSimulatorTab() {
                       <td className="py-1.5 px-2.5 font-mono-tech font-semibold text-[#29343A]">{b.batch_code}</td>
                       <td className="py-1.5 px-2.5 text-[#4B5860]">{b.explicit_status}</td>
                       <td className="py-1.5 px-2.5 font-mono-tech text-[#426B82]">{b.units_to_inspect}</td>
-                      <td className="py-1.5 px-2.5 font-mono-tech text-[#B9684D]">{b.dispatched_units}</td>
+                      <td className="py-1.5 px-2.5 font-mono-tech text-[#9E4F36]">{b.dispatched_units}</td>
                     </tr>
                   ))}
                 </tbody>

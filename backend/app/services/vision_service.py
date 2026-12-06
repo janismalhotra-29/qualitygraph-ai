@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
+import httpx
 import joblib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -18,6 +21,9 @@ from sklearn.model_selection import cross_val_score
 from app.core.config import settings
 from app.ml.neu_det_dataset import NEU_DET_CLASSES, NEU_DET_TO_APP_MAPPING
 from app.ml.neu_det_evaluator import compute_iou
+from app.services.utils import sanitize_file_stem
+
+Image.MAX_IMAGE_PIXELS = settings.MAX_IMAGE_PIXELS
 
 DEFECT_CLASSES = [
     "normal",
@@ -246,14 +252,69 @@ class SurfaceVisionService:
         self.model: RandomForestClassifier | None = None
         self.cv_accuracy: float = 0.0
         self.model_version = "SurfaceRF-v1.0-synthetic"
-        self.onnx_session = None
+        self.onnx_session: Any = None
+        self._onnx_input_name: str = "images"
+        self._onnx_imgsz: int = 320
         self.neu_det_meta: dict[str, Any] | None = None
         self.neu_det_load_error: str | None = None
         self._load_or_train()
         self._try_load_neu_det_onnx()
 
+    def _ensure_neu_det_onnx_present(self) -> None:
+        """Download the external NEU-DET ONNX model when configured via NEU_DET_ONNX_URL and verify SHA-256."""
+        target = settings.NEU_DET_ONNX_PATH
+        if target.exists():
+            return
+        url = settings.NEU_DET_ONNX_URL
+        if not url:
+            return
+
+        parsed = urlparse(url)
+        is_local_http = parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"}
+        if parsed.scheme != "https" and not is_local_http:
+            raise ValueError("NEU_DET_ONNX_URL must use https:// (or localhost http:// for local testing).")
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = target.with_suffix(".onnx.part")
+        max_model_bytes = 50 * 1024 * 1024  # 50 MB safety cap
+        hasher = hashlib.sha256()
+        total_bytes = 0
+
+        try:
+            with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as resp:
+                resp.raise_for_status()
+                with tmp_path.open("wb") as fh:
+                    for chunk in resp.iter_bytes(chunk_size=65536):
+                        if not chunk:
+                            continue
+                        total_bytes += len(chunk)
+                        if total_bytes > max_model_bytes:
+                            raise ValueError("Downloaded ONNX model exceeds 50 MB safety limit.")
+                        hasher.update(chunk)
+                        fh.write(chunk)
+
+            expected_sha = settings.NEU_DET_ONNX_SHA256
+            actual_sha = hasher.hexdigest().lower()
+            if expected_sha and actual_sha != expected_sha:
+                raise ValueError(
+                    f"Downloaded ONNX model SHA-256 mismatch (expected {expected_sha[:12]}..., got {actual_sha[:12]}...)."
+                )
+            tmp_path.replace(target)
+        except Exception:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            raise
+
     def _try_load_neu_det_onnx(self) -> None:
         """Load pre-exported NEU-DET ONNX detector via lightweight CPU ONNX Runtime (no training)."""
+        try:
+            self._ensure_neu_det_onnx_present()
+        except Exception as exc:
+            self.onnx_session = None
+            self.neu_det_meta = None
+            self.neu_det_load_error = f"ONNX download/verification failed: {exc}"
+            return
+
         if not (settings.NEU_DET_ONNX_PATH.exists() and settings.NEU_DET_META_PATH.exists()):
             return
         try:
@@ -273,6 +334,13 @@ class SurfaceVisionService:
             meta_classes = meta.get("classes")
             if meta_classes and list(meta_classes) != list(NEU_DET_CLASSES):
                 raise ValueError(f"ONNX metadata classes {meta_classes} do not match expected {list(NEU_DET_CLASSES)}.")
+            input_meta = self.onnx_session.get_inputs()[0]
+            self._onnx_input_name = input_meta.name
+            self._onnx_imgsz = (
+                int(input_meta.shape[2])
+                if len(input_meta.shape) >= 4 and isinstance(input_meta.shape[2], int)
+                else 320
+            )
             self.neu_det_meta = meta
             self.neu_det_load_error = None
         except Exception as exc:
@@ -307,6 +375,8 @@ class SurfaceVisionService:
             },
             "neu_det_detector": {
                 "ready": self.onnx_session is not None,
+                "onnx_download_configured": bool(settings.NEU_DET_ONNX_URL),
+                "load_error": self.neu_det_load_error,
                 "classes": list(NEU_DET_CLASSES),
                 "contains_normal_class": False,
                 "note_on_normal_class": "NEU-DET contains 6 steel defect categories only and zero normal/defect-free images.",
@@ -458,38 +528,57 @@ class SurfaceVisionService:
         combined = Image.alpha_composite(overlay, heat_layer).convert("RGB")
         return boxes, combined
 
+    def _save_inspection_images(
+        self, image: Image.Image, overlay_img: Image.Image, save_stem: str | None
+    ) -> tuple[str, str]:
+        """Persist original and overlay PNGs safely inside UPLOAD_DIR."""
+        stem = sanitize_file_stem(save_stem, prefix="insp")
+        upload_root = settings.UPLOAD_DIR.resolve()
+        orig_path = (upload_root / f"{stem}_orig.png").resolve()
+        over_path = (upload_root / f"{stem}_overlay.png").resolve()
+        if not (orig_path.is_relative_to(upload_root) and over_path.is_relative_to(upload_root)):
+            raise ValueError("Unsafe inspection image output path rejected.")
+        image.save(orig_path, format="PNG")
+        overlay_img.save(over_path, format="PNG")
+        return f"/api/media/uploads/{stem}_orig.png", f"/api/media/uploads/{stem}_overlay.png"
+
     def _analyze_with_neu_det_onnx(
-        self, image: Image.Image, save_stem: str | None = None
+        self,
+        image: Image.Image,
+        save_stem: str | None = None,
+        include_surface_signals: bool = True,
     ) -> dict[str, Any]:
         """Run real NEU-DET YOLOv8 ONNX object detector when trained weights are present."""
         assert self.onnx_session is not None
-        input_meta = self.onnx_session.get_inputs()[0]
-        imgsz = int(input_meta.shape[2]) if len(input_meta.shape) >= 4 and isinstance(input_meta.shape[2], int) else 320
+        imgsz = self._onnx_imgsz
 
         resized = image.resize((imgsz, imgsz), Image.Resampling.BILINEAR)
         arr = np.asarray(resized, dtype=np.float32) / 255.0
         inp = np.transpose(arr, (2, 0, 1))[None, ...]
-        raw_out = self.onnx_session.run(None, {input_meta.name: inp})[0]
+        raw_out = self.onnx_session.run(None, {self._onnx_input_name: inp})[0]
         # YOLOv8 ONNX output shape: [1, 4 + nc, num_anchors]
         preds = np.squeeze(raw_out, axis=0).T
         nc = len(NEU_DET_CLASSES)
 
+        scores = preds[:, 4 : 4 + nc]
+        best_cls = np.argmax(scores, axis=1)
+        best_conf = scores[np.arange(len(preds)), best_cls]
+        valid_idx = np.flatnonzero(best_conf >= 0.25)
+
         candidates: list[dict[str, Any]] = []
         scale_x = image.width / imgsz
         scale_y = image.height / imgsz
-        for row in preds:
-            cls_scores = row[4 : 4 + nc]
-            cid = int(np.argmax(cls_scores))
-            conf = float(cls_scores[cid])
-            if conf < 0.25:
-                continue
+        for idx in valid_idx:
+            row = preds[idx]
             cx, cy, bw, bh = float(row[0]), float(row[1]), float(row[2]), float(row[3])
             x1 = max(0.0, (cx - bw / 2.0) * scale_x)
             y1 = max(0.0, (cy - bh / 2.0) * scale_y)
             x2 = min(float(image.width), (cx + bw / 2.0) * scale_x)
             y2 = min(float(image.height), (cy + bh / 2.0) * scale_y)
             if x2 > x1 and y2 > y1:
-                candidates.append({"class_id": cid, "confidence": conf, "bbox_xyxy": [x1, y1, x2, y2]})
+                candidates.append(
+                    {"class_id": int(best_cls[idx]), "confidence": float(best_conf[idx]), "bbox_xyxy": [x1, y1, x2, y2]}
+                )
 
         # Non-Maximum Suppression
         candidates.sort(key=lambda d: d["confidence"], reverse=True)
@@ -503,7 +592,7 @@ class SurfaceVisionService:
             if len(kept) >= 5:
                 break
 
-        _, signals, _ = extract_surface_features(image)
+        signals = extract_surface_features(image)[1] if include_surface_signals else {}
         overlay = image.copy().convert("RGBA")
         heat_layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(heat_layer)
@@ -529,11 +618,7 @@ class SurfaceVisionService:
             draw.text((int(x1) + 3, text_y + 1), label_text, fill=(255, 229, 217, 255))
         overlay_img = Image.alpha_composite(overlay, heat_layer).convert("RGB")
 
-        stem = save_stem or f"insp_{uuid.uuid4().hex[:10]}"
-        orig_rel = f"/api/media/uploads/{stem}_orig.png"
-        over_rel = f"/api/media/uploads/{stem}_overlay.png"
-        image.save(settings.UPLOAD_DIR / f"{stem}_orig.png", format="PNG")
-        overlay_img.save(settings.UPLOAD_DIR / f"{stem}_overlay.png", format="PNG")
+        orig_rel, over_rel = self._save_inspection_images(image, overlay_img, save_stem)
 
         meta = self.neu_det_meta or {}
         mver = meta.get("model_version", "NEU-DET-YOLOv8n-ONNX-v1.0")
@@ -590,6 +675,7 @@ class SurfaceVisionService:
         image: Image.Image,
         save_stem: str | None = None,
         detector: str = "auto",
+        include_surface_signals: bool = True,
     ) -> dict[str, Any]:
         """Run CV pipeline: NEU-DET ONNX (auto/neu_det_onnx) or preserved synthetic RF fallback."""
         mode = (detector or "auto").strip().lower()
@@ -600,7 +686,9 @@ class SurfaceVisionService:
                     "refusing to silently fall back to synthetic predictions."
                 )
             if self.onnx_session is not None:
-                return self._analyze_with_neu_det_onnx(image, save_stem=save_stem)
+                return self._analyze_with_neu_det_onnx(
+                    image, save_stem=save_stem, include_surface_signals=include_surface_signals
+                )
             if mode == "neu_det_onnx":
                 raise RuntimeError("NEU-DET ONNX detector is not loaded in this environment.")
 
@@ -616,12 +704,7 @@ class SurfaceVisionService:
         confidence = round(float(probs[best_idx]), 4)
 
         boxes, overlay_img = self._localize_defects(image, abs_res, predicted_class)
-
-        stem = save_stem or f"insp_{uuid.uuid4().hex[:10]}"
-        orig_rel = f"/api/media/uploads/{stem}_orig.png"
-        over_rel = f"/api/media/uploads/{stem}_overlay.png"
-        image.save(settings.UPLOAD_DIR / f"{stem}_orig.png", format="PNG")
-        overlay_img.save(settings.UPLOAD_DIR / f"{stem}_overlay.png", format="PNG")
+        orig_rel, over_rel = self._save_inspection_images(image, overlay_img, save_stem)
 
         return {
             "predicted_defect_category": predicted_class,

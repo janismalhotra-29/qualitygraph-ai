@@ -125,7 +125,7 @@ function SuppliersContent() {
         summaryBadge={`${rows.length} suppliers`}
         footerNote={
           <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-[#B9684D]" /> Import Suppliers
+            <Truck className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Suppliers
           </Link>
         }
         options={[
@@ -179,7 +179,7 @@ function SuppliersContent() {
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Supplier Overview</h1>
-            <p className="text-xs text-[#78838A] mt-0.5">
+            <p className="text-xs text-[#556068] mt-0.5">
               Vendor quality tier readiness and primary quality concentration at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
@@ -190,19 +190,19 @@ function SuppliersContent() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Total Suppliers</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Suppliers</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">High-Risk Vendors</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">High-Risk Vendors</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E3A33]">{highRiskCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Elevated Watch</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#B9684D]">{elevatedCount}</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Elevated Watch</div>
+            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{elevatedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Highest Defect Vendor</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Highest Defect Vendor</div>
             <div className="mt-1.5 text-sm font-semibold text-[#29343A] truncate">
               {topVendor ? `${topVendor.name} (${topVendor.defectRatePct}%)` : "—"}
             </div>
@@ -271,7 +271,7 @@ function SuppliersContent() {
         }}
         primaryAction={
           <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-[#B9684D]" /> Import Suppliers
+            <Truck className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Suppliers
           </Link>
         }
         filters={
@@ -340,13 +340,13 @@ function SuppliersContent() {
             <tbody className="divide-y divide-[#E8E3DF]">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={6} className="py-8 text-center text-[#556068]">
                     Loading supplier records...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={6} className="py-8 text-center text-[#556068]">
                     No suppliers match your filter settings.
                   </td>
                 </tr>
@@ -359,21 +359,21 @@ function SuppliersContent() {
                   >
                     <td className="py-2.5 px-4">
                       <div className="font-semibold text-[#29343A]">{s.name}</div>
-                      <div className="text-[11px] font-mono-tech text-[#78838A]">
+                      <div className="text-[11px] font-mono-tech text-[#556068]">
                         {s.supplier_code} · {s.material_specialty || "Industrial Metals"}
                       </div>
                     </td>
                     {viewMode === "performance" || viewMode === "risk" ? (
                       <>
                         <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">{s.inspected}</td>
-                        <td className="py-2.5 px-4 font-mono-tech text-[#B9684D] font-semibold">{s.defective}</td>
+                        <td className="py-2.5 px-4 font-mono-tech text-[#9E4F36] font-semibold">{s.defective}</td>
                         <td className="py-2.5 px-4 font-mono-tech font-semibold text-[#29343A]">
                           {s.defectRatePct}%
                         </td>
                       </>
                     ) : (
                       <>
-                        <td className="py-2.5 px-4 text-[#78838A]">{s.region || "Domestic"}</td>
+                        <td className="py-2.5 px-4 text-[#556068]">{s.region || "Domestic"}</td>
                         <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
                           {s.lotsCount} {s.lotsCount === 1 ? "lot" : "lots"}
                         </td>
@@ -456,7 +456,7 @@ function SuppliersContent() {
             </DetailSection>
             <DetailSection title="Supplied Material Lots">
               {selected.lotCodes.length === 0 ? (
-                <p className="text-xs text-[#78838A]">No linked material lots recorded.</p>
+                <p className="text-xs text-[#556068]">No linked material lots recorded.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {selected.lotCodes.map((code) => (
@@ -479,7 +479,7 @@ function SuppliersContent() {
 
 export default function SuppliersPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#78838A]">Loading suppliers...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading suppliers...</div>}>
       <SuppliersContent />
     </Suspense>
   );

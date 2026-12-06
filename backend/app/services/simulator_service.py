@@ -301,13 +301,16 @@ def list_factory_scenarios(db: Session, factory_id: str) -> list[dict[str, Any]]
     return out
 
 
+from app.services.utils import PdfLineWriter, sanitize_csv_cell
+
+
 def export_scenarios_csv(db: Session, factory_id: str) -> bytes:
     factory = db.query(Factory).filter(Factory.id == factory_id).first()
     scenarios = list_factory_scenarios(db, factory_id)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["QUALITYGRAPH AI — WHAT-IF SCENARIO COMPARISON REPORT"])
-    w.writerow(["Factory", factory.name if factory else factory_id, "Synthetic Demo", str(factory.is_demo if factory else True)])
+    w.writerow(["Factory", sanitize_csv_cell(factory.name if factory else factory_id), "Synthetic Demo", str(factory.is_demo if factory else True)])
     w.writerow([])
     w.writerow([
         "Scenario Name", "Action Type", "Target", "Affected Batches", "Connected Units",
@@ -317,12 +320,19 @@ def export_scenarios_csv(db: Session, factory_id: str) -> bytes:
     for s in scenarios:
         m = s["metrics"]
         w.writerow([
-            s["name"], s["action_type"], s["target_label"], m["affected_batches_count"],
-            m["connected_products_count"], m["units_requiring_inspection"], m["units_already_cleared"],
-            m["inventory_awaiting_inspection"], m["products_already_dispatched"],
-            m["confirmed_defects_count"], m["estimated_workload_hours"],
+            sanitize_csv_cell(s["name"]),
+            sanitize_csv_cell(s["action_type"]),
+            sanitize_csv_cell(s["target_label"]),
+            m["affected_batches_count"],
+            m["connected_products_count"],
+            m["units_requiring_inspection"],
+            m["units_already_cleared"],
+            m["inventory_awaiting_inspection"],
+            m["products_already_dispatched"],
+            m["confirmed_defects_count"],
+            m["estimated_workload_hours"],
             m["estimated_cost_usd"] if m["estimated_cost_usd"] is not None else "N/A",
-            s["methodology_note"],
+            sanitize_csv_cell(s["methodology_note"]),
         ])
     return buf.getvalue().encode("utf-8")
 
@@ -331,32 +341,16 @@ def export_scenarios_pdf(db: Session, factory_id: str) -> bytes:
     factory = db.query(Factory).filter(Factory.id == factory_id).first()
     scenarios = list_factory_scenarios(db, factory_id)
     doc = fitz.open()
-    page = doc.new_page(width=595, height=842)
-    y = 48
+    pdf = PdfLineWriter(doc)
 
-    def add_line(text: str, size: float = 9.5, bold: bool = False, color=(0.12, 0.16, 0.22), gap: float = 14) -> None:
-        nonlocal page, y
-        if y > 785:
-            page = doc.new_page(width=595, height=842)
-            y = 48
-        fontname = "hebo" if bold else "helv"
-        max_chars = int(500 / (size * 0.52))
-        words = text.split(" ")
-        lines, curr = [], ""
-        for word in words:
-            if len(curr) + len(word) + 1 <= max_chars:
-                curr = f"{curr} {word}".strip()
-            else:
-                lines.append(curr)
-                curr = word
-        if curr:
-            lines.append(curr)
-        for ln in lines:
-            if y > 785:
-                page = doc.new_page(width=595, height=842)
-                y = 48
-            page.insert_text((44, y), ln, fontsize=size, fontname=fontname, color=color)
-            y += gap
+    def add_line(
+        text: str,
+        size: float = 9.5,
+        bold: bool = False,
+        color: tuple[float, float, float] = (0.12, 0.16, 0.22),
+        gap: float = 14,
+    ) -> None:
+        pdf.add_line(text, size=size, bold=bold, color=color, spacing=max(2.0, gap - size))
 
     add_line("QUALITYGRAPH AI — WHAT-IF SCENARIO INVESTIGATION REPORT", size=14, bold=True, color=(0.06, 0.28, 0.44), gap=20)
     add_line(

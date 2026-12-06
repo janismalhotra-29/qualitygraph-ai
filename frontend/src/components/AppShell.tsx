@@ -372,7 +372,7 @@ function DesktopAndMobileNavItems({
               >
                 <span>{group.label}</span>
                 <ChevronDown
-                  className={`w-3 h-3 text-[#78838A] transition-transform duration-150 ${
+                  className={`w-3 h-3 text-[#556068] transition-transform duration-150 ${
                     isOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -380,7 +380,7 @@ function DesktopAndMobileNavItems({
 
               {isOpen && (
                 <div className="absolute left-0 top-full mt-2 w-72 bg-white text-[#29343A] border border-[#E8E3DF] rounded-lg shadow-xl p-1.5 space-y-0.5 z-50">
-                  <div className="px-2.5 py-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#78838A] border-b border-[#E8E3DF] mb-1">
+                  <div className="px-2.5 py-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#556068] border-b border-[#E8E3DF] mb-1">
                     {group.label}
                   </div>
                   {group.items.map((item) => {
@@ -397,10 +397,10 @@ function DesktopAndMobileNavItems({
                             : "border-transparent hover:bg-[#FFF4EF] text-[#29343A]"
                         }`}
                       >
-                        <Icon className="w-4 h-4 text-[#B9684D] shrink-0 mt-0.5" />
+                        <Icon className="w-4 h-4 text-[#9E4F36] shrink-0 mt-0.5" />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold leading-none">{item.label}</div>
-                          <div className="text-[11px] text-[#78838A] mt-1 leading-snug">
+                          <div className="text-[11px] text-[#556068] mt-1 leading-snug">
                             {item.description}
                           </div>
                         </div>
@@ -416,11 +416,16 @@ function DesktopAndMobileNavItems({
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-x-0 top-14 bg-white border-t border-b border-[#E8E3DF] px-4 py-4 shadow-xl max-h-[80vh] overflow-y-auto z-50">
+        <nav
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+          className="lg:hidden fixed inset-x-0 top-14 bg-white border-t border-b border-[#E8E3DF] px-4 py-4 shadow-xl max-h-[80vh] overflow-y-auto z-50"
+        >
           <div className="space-y-4">
             {NAV_GROUPS.map((group) => (
               <div key={group.id}>
-                <div className="text-[10px] font-mono-tech uppercase tracking-wider text-[#78838A] mb-1.5">
+                <div className="text-[10px] font-mono-tech uppercase tracking-wider text-[#556068] mb-1.5">
                   {group.label}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -438,7 +443,7 @@ function DesktopAndMobileNavItems({
                             : "bg-[#FAF9F7] border-[#E8E3DF] text-[#29343A] hover:bg-[#FFF4EF]"
                         }`}
                       >
-                        <Icon className="w-4 h-4 text-[#B9684D] shrink-0" />
+                        <Icon className="w-4 h-4 text-[#9E4F36] shrink-0" />
                         <span>{item.label}</span>
                       </Link>
                     );
@@ -447,7 +452,7 @@ function DesktopAndMobileNavItems({
               </div>
             ))}
           </div>
-        </div>
+        </nav>
       )}
     </>
   );
@@ -459,7 +464,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     factories,
     factoryId,
-    activeFactory,
     setFactoryId,
     resettingDemo,
     resetDemoData,
@@ -494,6 +498,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (e.key === "Escape") {
         setOpenMenu(null);
         setMobileOpen(false);
+        setDemoTourOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
@@ -502,7 +507,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, []);
+  }, [setDemoTourOpen]);
 
   const activeStepObj =
     HACKATHON_DEMO_STEPS.find((s) => s.step === currentDemoStep) || HACKATHON_DEMO_STEPS[0];
@@ -518,10 +523,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F5] text-[#29343A] overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-3 focus:py-2 focus:rounded-md focus:bg-[#29343A] focus:text-white focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       {/* Clean White Top Navigation — Hidden cleanly during Homepage Cinematic Intro */}
       <header
         ref={navRef}
         aria-hidden={!showNav}
+        inert={!showNav}
         className={`no-print h-14 bg-white border-b border-[#E8E3DF] z-40 transition-all duration-300 ${
           isHome
             ? showNav
@@ -536,6 +548,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
+              aria-expanded={mobileOpen}
               className="lg:hidden p-1.5 text-[#29343A] hover:bg-[#FFF4EF] rounded cursor-pointer"
               aria-label="Toggle navigation menu"
             >
@@ -565,7 +578,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right Controls: Plant Selector, Safe Mode, Tour, Reset */}
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="flex items-center gap-1.5 bg-[#FAF9F7] border border-[#E8E3DF] rounded-md px-2 py-1">
-              <FactoryIcon className="w-3.5 h-3.5 text-[#B9684D] shrink-0 hidden sm:block" />
+              <FactoryIcon className="w-3.5 h-3.5 text-[#9E4F36] shrink-0 hidden sm:block" />
               <label htmlFor="factory-select" className="sr-only">
                 Select Factory
               </label>
@@ -573,7 +586,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 id="factory-select"
                 value={factoryId}
                 onChange={(e) => setFactoryId(e.target.value)}
-                className="text-xs font-medium bg-transparent text-[#29343A] focus:outline-none max-w-[125px] sm:max-w-[155px] truncate cursor-pointer"
+                className="text-xs font-medium bg-transparent text-[#29343A] focus-visible:ring-2 focus-visible:ring-[#9E4F36] rounded max-w-[125px] sm:max-w-[155px] truncate cursor-pointer"
               >
                 {factories.length === 0 ? (
                   <option value="fac_precision_forge">PrecisionForge MSME — Plant A</option>
@@ -604,7 +617,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : "bg-white text-[#29343A] border-[#E8E3DF] hover:bg-[#FFF4EF]"
               }`}
             >
-              <PlayCircle className="w-3.5 h-3.5 text-[#B9684D]" />
+              <PlayCircle className="w-3.5 h-3.5 text-[#9E4F36]" />
               <span className="hidden xl:inline">Tour</span>
             </button>
 
@@ -615,7 +628,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] text-[#29343A] border border-[#E8E3DF] rounded-md disabled:opacity-60 transition-colors cursor-pointer"
               title="Reload demo dataset"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#78838A] ${resettingDemo ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#556068] ${resettingDemo ? "animate-spin" : ""}`} />
               <span className="hidden 2xl:inline">{resettingDemo ? "Resetting..." : "Reset"}</span>
             </button>
           </div>
@@ -624,6 +637,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main
+        id="main-content"
+        tabIndex={-1}
         className={`flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 ${
           isHome ? "pt-0 pb-5" : "py-5"
         }`}
@@ -687,9 +702,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 },
               ].map((col) => (
                 <div key={col.heading} className="space-y-4">
-                  <h4 className="text-[11px] font-mono-tech font-semibold uppercase tracking-[0.14em] text-[#E5E7EB]/90">
+                  <h2 className="text-[11px] font-mono-tech font-semibold uppercase tracking-[0.14em] text-[#E5E7EB]/90">
                     {col.heading}
-                  </h4>
+                  </h2>
                   <ul className="space-y-2.5">
                     {col.links.map((item) => (
                       <li key={item.href}>
@@ -716,9 +731,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="relative max-w-[1440px] mx-auto px-6 lg:px-8 pt-6 pb-8">
           {/* Bottom Copyright Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#6E7685]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#9CA4B0]">
             <span>© 2026 QUALITYGRAPH AI. All rights reserved.</span>
-            <span className="inline-flex items-center gap-2 text-[#8E96A4]">
+            <span className="inline-flex items-center gap-2 text-[#A7B0BC]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E9A184]/90 shadow-[0_0_8px_rgba(233,161,132,0.45)]" />
               <span>Built for Smarter Manufacturing</span>
             </span>
@@ -728,7 +743,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Guided Tour Drawer */}
       {demoTourOpen && (
-        <div className="no-print fixed bottom-4 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] bg-[#29343A] text-white border border-[#1F282D] rounded-lg shadow-2xl p-4 space-y-2.5">
+        <div
+          role="dialog"
+          aria-modal="false"
+          aria-label="Workflow Guide"
+          className="no-print fixed bottom-4 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] bg-[#29343A] text-white border border-[#1F282D] rounded-lg shadow-2xl p-4 space-y-2.5"
+        >
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono-tech uppercase tracking-wider text-[#FFE5D9]">
               Workflow Guide · Step {activeStepObj.step} / {HACKATHON_DEMO_STEPS.length}
@@ -736,7 +756,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setDemoTourOpen(false)}
-              className="text-xs text-[#9AA4AA] hover:text-white cursor-pointer"
+              aria-label="Close workflow guide"
+              className="text-xs text-[#D1D7DB] hover:text-white cursor-pointer"
             >
               Close
             </button>

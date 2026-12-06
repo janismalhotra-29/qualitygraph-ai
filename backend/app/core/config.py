@@ -27,12 +27,6 @@ def _resolve_database_url() -> str:
         rel = raw.removeprefix("sqlite:///./")
         return f"sqlite:///{(BASE_DIR / rel).resolve().as_posix()}"
     return raw
-    """Resolve configured paths relative to backend/ so fresh clones work from any working directory."""
-    raw = os.getenv(env_key, "").strip()
-    if not raw:
-        return default_rel
-    p = Path(raw)
-    return p if p.is_absolute() else (BASE_DIR / p).resolve()
 
 
 class Settings:
@@ -49,6 +43,11 @@ class Settings:
     MODEL_PATH: Path = _resolve_backend_path("MODEL_PATH", BASE_DIR / "data" / "surface_defect_rf.joblib")
     NEU_DET_DIR: Path = _resolve_backend_path("NEU_DET_DIR", BASE_DIR / "data" / "neu_det")
     NEU_DET_ONNX_PATH: Path = _resolve_backend_path("NEU_DET_ONNX_PATH", BASE_DIR / "data" / "neu_det_yolov8n.onnx")
+    NEU_DET_ONNX_URL: str = os.getenv("NEU_DET_ONNX_URL", "").strip()
+    NEU_DET_ONNX_SHA256: str = os.getenv(
+        "NEU_DET_ONNX_SHA256",
+        "207f6ce6c291720e4a66d46e83cba707f8f90d9c6ba32c2a7cfb4d0fab197605",
+    ).strip().lower()
     NEU_DET_META_PATH: Path = _resolve_backend_path("NEU_DET_META_PATH", BASE_DIR / "data" / "neu_det_model_meta.json")
     DATABASE_URL: str = _resolve_database_url()
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()

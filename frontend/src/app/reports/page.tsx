@@ -128,12 +128,16 @@ export default function ReportsAndActionsPage() {
 
   const toggleAction = async (id: string, current: string) => {
     const next = current === "pending" ? "in_progress" : current === "in_progress" ? "verified" : "pending";
-    await apiFetch(`/api/actions/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next }),
-    });
-    triggerRefresh();
+    try {
+      await apiFetch(`/api/actions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      });
+      triggerRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update action status.");
+    }
   };
 
   const addAction = async (e: React.FormEvent) => {
@@ -185,13 +189,13 @@ export default function ReportsAndActionsPage() {
       </div>
       <div className="no-print qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
             Audit Dossier · Corrective Actions · Exports
           </div>
           <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <FileText className="w-5 h-5 text-[#B9684D]" /> Corrective Actions &amp; Investigation Report
+            <FileText className="w-5 h-5 text-[#9E4F36]" /> Corrective Actions &amp; Investigation Report
           </h1>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Audit-ready investigation dossier with evidence, batch traceability, and exportable PDF/CSV outputs.
           </p>
         </div>
@@ -217,7 +221,7 @@ export default function ReportsAndActionsPage() {
             }`}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md"
           >
-            <Download className="w-3.5 h-3.5 text-[#B9684D]" /> Export PDF
+            <Download className="w-3.5 h-3.5 text-[#9E4F36]" /> Export PDF
           </a>
           <a
             href={`${API_BASE_URL}/api/reports/export/csv?factory_id=${encodeURIComponent(factoryId)}${
@@ -241,11 +245,11 @@ export default function ReportsAndActionsPage() {
       <div className="qg-panel p-6 space-y-6">
         <div className="border-b border-[#E8E3DF] pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#B9684D]">
+            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#9E4F36]">
               QUALITYGRAPH AI · INVESTIGATION DOSSIER
             </div>
             <h2 className="text-xl font-semibold text-[#29343A] mt-1">{report.investigation.title}</h2>
-            <p className="text-xs text-[#78838A] mt-1">
+            <p className="text-xs text-[#556068] mt-1">
               {report.factory.name} · {report.factory.location} ·{" "}
               {report.factory.is_demo ? "Synthetic Demonstration Environment" : "Live Facility"}
             </p>
@@ -263,15 +267,15 @@ export default function ReportsAndActionsPage() {
             <div className="text-xs font-semibold text-[#29343A] mb-2">1. Scope &amp; Inventory Exposure</div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <span className="text-[#78838A] block">Inspected / Defective</span>
+                <span className="text-[#556068] block">Inspected / Defective</span>
                 <span className="font-mono-tech font-semibold text-[#29343A]">
                   {report.metrics_summary.total_inspected} / {report.metrics_summary.total_defects} (
                   {report.metrics_summary.baseline_defect_rate_pct}%)
                 </span>
               </div>
               <div>
-                <span className="text-[#78838A] block">Potentially Affected Inventory</span>
-                <span className="font-mono-tech font-semibold text-[#B9684D]">
+                <span className="text-[#556068] block">Potentially Affected Inventory</span>
+                <span className="font-mono-tech font-semibold text-[#9E4F36]">
                   {report.metrics_summary.potentially_affected_units} units ($
                   {report.metrics_summary.estimated_exposure_usd.toLocaleString()})
                 </span>
@@ -305,7 +309,7 @@ export default function ReportsAndActionsPage() {
                 <div className="text-[10px] font-mono-tech font-semibold text-[#29343A] mt-1 truncate">
                   {img.product_code}
                 </div>
-                <div className="text-[10px] text-[#78838A] capitalize">
+                <div className="text-[10px] text-[#556068] capitalize">
                   {img.defect_category.replace("_", " ")} · {img.batch_code}
                 </div>
               </div>
@@ -332,9 +336,9 @@ export default function ReportsAndActionsPage() {
               <tbody>
                 {report.suspected_factors.map((f, idx) => (
                   <tr key={idx} className="qg-table-row">
-                    <td className="py-2 px-3 font-mono-tech text-[11px] text-[#78838A]">{f.dimension}</td>
+                    <td className="py-2 px-3 font-mono-tech text-[11px] text-[#556068]">{f.dimension}</td>
                     <td className="py-2 px-3 font-medium text-[#29343A]">{f.factor_label}</td>
-                    <td className="py-2 px-3 font-mono-tech text-[#B9684D]">
+                    <td className="py-2 px-3 font-mono-tech text-[#9E4F36]">
                       {f.defect_rate_pct}% ({f.defective_count}/{f.sample_size})
                     </td>
                     <td className="py-2 px-3 font-mono-tech text-[#29343A]">{f.relative_risk}×</td>
@@ -375,7 +379,7 @@ export default function ReportsAndActionsPage() {
                       <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
                     </td>
                     <td className="py-2 px-3 font-medium text-[#29343A]">{b.recommended_priority}</td>
-                    <td className="py-2 px-3 text-[#78838A]">{b.inclusion_reasons.join("; ")}</td>
+                    <td className="py-2 px-3 text-[#556068]">{b.inclusion_reasons.join("; ")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -396,7 +400,7 @@ export default function ReportsAndActionsPage() {
                       label={e.is_verified_evidence ? "Verified" : "Unverified"}
                     />
                   </div>
-                  <p className="text-[#78838A] mt-1">
+                  <p className="text-[#556068] mt-1">
                     {e.conclusion || "Pending physical execution — not yet counted as verified evidence."}
                   </p>
                 </div>
@@ -411,7 +415,7 @@ export default function ReportsAndActionsPage() {
                 <div key={a.id} className="qg-surface p-3 text-xs flex items-start justify-between gap-3">
                   <div>
                     <div className="font-semibold text-[#29343A]">{a.title}</div>
-                    <div className="text-[11px] text-[#78838A] mt-0.5">
+                    <div className="text-[11px] text-[#556068] mt-0.5">
                       {a.action_type} · Owner: {a.owner} · Due: {a.due_date}
                     </div>
                     <p className="text-[#4B5860] mt-1">{a.notes}</p>
@@ -422,7 +426,7 @@ export default function ReportsAndActionsPage() {
                     className="no-print shrink-0 flex flex-col items-end gap-1 cursor-pointer"
                   >
                     <StatusBadge value={a.status} />
-                    <span className="text-[10px] font-mono-tech text-[#B9684D] hover:underline flex items-center gap-0.5">
+                    <span className="text-[10px] font-mono-tech text-[#9E4F36] hover:underline flex items-center gap-0.5">
                       <CheckCircle2 className="w-3 h-3" /> Cycle
                     </span>
                   </button>
@@ -435,12 +439,13 @@ export default function ReportsAndActionsPage() {
 
       <form onSubmit={addAction} className="no-print qg-panel p-4 space-y-3">
         <div className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
-          <Plus className="w-4 h-4 text-[#B9684D]" /> Assign New Corrective Action
+          <Plus className="w-4 h-4 text-[#9E4F36]" /> Assign New Corrective Action
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <input
             type="text"
             required
+            aria-label="Action title"
             placeholder="Action title (e.g., Inspect Lot B hardness)..."
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -449,6 +454,7 @@ export default function ReportsAndActionsPage() {
           <input
             type="text"
             required
+            aria-label="Action owner"
             placeholder="Owner"
             value={newOwner}
             onChange={(e) => setNewOwner(e.target.value)}
@@ -457,13 +463,14 @@ export default function ReportsAndActionsPage() {
           <input
             type="date"
             required
+            aria-label="Due date"
             value={newDue}
             onChange={(e) => setNewDue(e.target.value)}
             className="qg-input px-2.5 py-1.5 font-mono-tech"
           />
         </div>
         <div className="flex flex-col sm:flex-row gap-2 text-xs">
-          <select value={newType} onChange={(e) => setNewType(e.target.value)} className="qg-input px-2.5 py-1.5">
+          <select aria-label="Action type" value={newType} onChange={(e) => setNewType(e.target.value)} className="qg-input px-2.5 py-1.5">
             <option value="Containment & Inspection">Containment &amp; Inspection</option>
             <option value="Machine Maintenance">Machine Maintenance</option>
             <option value="Supplier Corrective Action (SCAR)">Supplier Corrective Action (SCAR)</option>
@@ -472,6 +479,7 @@ export default function ReportsAndActionsPage() {
           <input
             type="text"
             required
+            aria-label="Action instructions and verification criteria"
             placeholder="Action instructions / verification criteria..."
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}

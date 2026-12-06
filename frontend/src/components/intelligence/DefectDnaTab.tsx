@@ -132,7 +132,7 @@ export function DefectDnaTab() {
   return (
     <div className="space-y-4">
       <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
+        <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E4F36]" />
         <div>
           <span className="font-semibold">Visual Similarity ≠ Root Cause: </span>
           {simData?.epistemic_notice ||
@@ -148,7 +148,7 @@ export function DefectDnaTab() {
 
       <div className="qg-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-1">
-          <Fingerprint className="w-4 h-4 text-[#B9684D] shrink-0" />
+          <Fingerprint className="w-4 h-4 text-[#9E4F36] shrink-0" />
           <label htmlFor="dna-select" className="text-xs font-semibold text-[#29343A] shrink-0">
             Select Inspected Defect:
           </label>
@@ -181,7 +181,7 @@ export function DefectDnaTab() {
             <div className="qg-panel p-4 space-y-3">
               <div className="flex items-start justify-between gap-2 border-b border-[#E8E3DF] pb-2.5">
                 <div>
-                  <div className="text-[11px] font-mono-tech text-[#78838A]">
+                  <div className="text-[11px] font-mono-tech text-[#556068]">
                     {simData.target.model_version} · {simData.target.embedding_dim}-D descriptor
                   </div>
                   <h3 className="text-sm font-semibold text-[#29343A] mt-0.5">
@@ -197,7 +197,7 @@ export function DefectDnaTab() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="qg-surface p-2">
-                  <div className="text-[10px] text-[#78838A] uppercase">Center Loc</div>
+                  <div className="text-[10px] text-[#556068] uppercase">Center Loc</div>
                   <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.location_x_pct !== null
                       ? `${simData.target.location_x_pct}%, ${simData.target.location_y_pct}%`
@@ -205,26 +205,26 @@ export function DefectDnaTab() {
                   </div>
                 </div>
                 <div className="qg-surface p-2">
-                  <div className="text-[10px] text-[#78838A] uppercase">Relative Area</div>
+                  <div className="text-[10px] text-[#556068] uppercase">Relative Area</div>
                   <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.defect_area_pct}%
                   </div>
                 </div>
                 <div className="qg-surface p-2">
-                  <div className="text-[10px] text-[#78838A] uppercase">Aspect / Elong.</div>
+                  <div className="text-[10px] text-[#556068] uppercase">Aspect / Elong.</div>
                   <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.aspect_ratio} / {simData.target.elongation}
                   </div>
                 </div>
                 <div className="qg-surface p-2">
-                  <div className="text-[10px] text-[#78838A] uppercase">Edge / Anisotropy</div>
+                  <div className="text-[10px] text-[#556068] uppercase">Edge / Anisotropy</div>
                   <div className="font-mono-tech font-semibold text-[#29343A]">
                     {simData.target.edge_sharpness} / {simData.target.directional_anisotropy}
                   </div>
                 </div>
               </div>
 
-              <div className="text-[11px] text-[#78838A] flex flex-wrap gap-x-4 gap-y-1">
+              <div className="text-[11px] text-[#556068] flex flex-wrap gap-x-4 gap-y-1">
                 <span>
                   <strong className="text-[#29343A]">Timestamp:</strong>{" "}
                   <span className="font-mono-tech">{simData.target.inspection_timestamp}</span>
@@ -294,7 +294,7 @@ export function DefectDnaTab() {
                       <div>
                         Batch: <span className="font-mono-tech text-[#29343A] font-medium">{compareMatch.fingerprint.lineage?.batch_code}</span>{" "}
                         {compareMatch.same_material_lot && (
-                          <span className="text-[#B9684D] font-semibold">(Shared Lot)</span>
+                          <span className="text-[#9E4F36] font-semibold">(Shared Lot)</span>
                         )}
                       </div>
                       <div>Lot: <span className="font-mono-tech text-[#29343A]">{compareMatch.fingerprint.lineage?.material_lot_code}</span></div>
@@ -305,7 +305,7 @@ export function DefectDnaTab() {
                     </div>
                   </div>
                 ) : (
-                  <div className="qg-surface p-4 text-xs text-[#78838A] flex items-center justify-center">
+                  <div className="qg-surface p-4 text-xs text-[#556068] flex items-center justify-center">
                     No similar captures available for comparison.
                   </div>
                 )}
@@ -316,9 +316,9 @@ export function DefectDnaTab() {
           <div className="lg:col-span-5 qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#B9684D]" /> Visually Similar Inspections
+                <Layers className="w-4 h-4 text-[#9E4F36]" /> Visually Similar Inspections
               </h3>
-              <span className="text-[11px] font-mono-tech text-[#78838A]">Click row to compare</span>
+              <span className="text-[11px] font-mono-tech text-[#556068]">Click row to compare</span>
             </div>
             <div className="divide-y divide-[#EFECE8] max-h-[540px] overflow-y-auto">
               {simData.similar_defects.map((m) => {
@@ -337,11 +337,11 @@ export function DefectDnaTab() {
                         <span className="font-mono-tech text-xs font-semibold text-[#29343A]">
                           {m.fingerprint.product_code}
                         </span>
-                        <span className="text-[11px] capitalize text-[#78838A]">
+                        <span className="text-[11px] capitalize text-[#556068]">
                           {m.fingerprint.defect_category.replace("_", " ")}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#78838A] mt-0.5 truncate">
+                      <div className="text-[11px] text-[#556068] mt-0.5 truncate">
                         {m.fingerprint.lineage?.batch_code} · {m.fingerprint.lineage?.material_lot_code} ·{" "}
                         {m.fingerprint.lineage?.machine_code}
                       </div>
@@ -367,7 +367,7 @@ export function DefectDnaTab() {
                       <div className="font-mono-tech text-sm font-semibold text-[#2E6F56]">
                         {m.similarity_pct}%
                       </div>
-                      <div className="text-[10px] text-[#78838A]">visual match</div>
+                      <div className="text-[10px] text-[#556068]">visual match</div>
                     </div>
                   </button>
                 );

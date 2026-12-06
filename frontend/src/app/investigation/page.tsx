@@ -46,7 +46,7 @@ export default function InvestigationHubPage() {
       summaryBadge={counts ? `${counts.investigations} investigations` : undefined}
       footerNote={
         <Link href="/graph" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-          <GitFork className="w-3.5 h-3.5 text-[#B9684D]" /> Production Graph
+          <GitFork className="w-3.5 h-3.5 text-[#9E4F36]" /> Production Graph
         </Link>
       }
       options={[

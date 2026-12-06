@@ -5,7 +5,7 @@
   --peach-primary: #FFE5D9;
   --peach-soft: #FFF4EF;
   --peach-accent: #E9A184;
-  --peach-terracotta: #B9684D;
+  --peach-terracotta: #9E4F36;
 
   --bg-canvas: #F8F7F5;
   --bg-panel: #FFFFFF;
@@ -13,7 +13,7 @@
   --bg-ink: #29343A;
 
   --text-primary: #29343A;
-  --text-secondary: #78838A;
+  --text-secondary: #556068;
   --border-subtle: #E8E3DF;
   --border-strong: #D5CECA;
 }
@@ -78,15 +78,15 @@ body {
 }
 
 .qg-btn-primary {
-  background-color: #B9684D;
-  border: 1px solid #A4573E;
+  background-color: #9E4F36;
+  border: 1px solid #8A422B;
   color: #FFFFFF;
   font-weight: 600;
   border-radius: 6px;
   transition: background-color 150ms ease;
 }
 .qg-btn-primary:hover {
-  background-color: #A4573E;
+  background-color: #8A422B;
 }
 
 .qg-input {
@@ -97,16 +97,26 @@ body {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .qg-input:focus {
-  outline: none;
-  border-color: #B9684D;
-  box-shadow: 0 0 0 3px rgba(255, 229, 217, 0.85);
+  outline: 2px solid #9E4F36;
+  outline-offset: 1px;
+  border-color: #9E4F36;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #9E4F36;
+  outline-offset: 2px;
 }
 
 /* Table standards */
 .qg-table-head {
   background-color: #FAF9F7;
   border-bottom: 1px solid #E8E3DF;
-  color: #78838A;
+  color: #556068;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;

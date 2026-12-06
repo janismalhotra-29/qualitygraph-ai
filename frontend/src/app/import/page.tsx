@@ -142,13 +142,13 @@ export default function ProductionDataImportPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
             Schema Mapping · Foreign-Key Validation
           </div>
           <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <FileSpreadsheet className="w-5 h-5 text-[#B9684D]" /> Production Data Import Centre
+            <FileSpreadsheet className="w-5 h-5 text-[#9E4F36]" /> Production Data Import Centre
           </h1>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Ingest factory CSV/Excel registers with automated column mapping and relational integrity validation.
           </p>
         </div>
@@ -208,7 +208,7 @@ export default function ProductionDataImportPage() {
             Upload CSV or Excel File (.csv, .xlsx)
           </label>
           <label className="flex items-center gap-2 border border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md px-3 py-2 cursor-pointer text-xs text-[#29343A] transition-colors">
-            <Upload className="w-4 h-4 text-[#B9684D] shrink-0" />
+            <Upload className="w-4 h-4 text-[#9E4F36] shrink-0" />
             <span className="truncate">{file ? file.name : "Choose production register file..."}</span>
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="hidden" />
           </label>
@@ -238,7 +238,7 @@ export default function ProductionDataImportPage() {
                 <button
                   type="button"
                   onClick={() => void runPreview(file, mapping)}
-                  className="text-xs font-mono-tech text-[#B9684D] hover:underline cursor-pointer"
+                  className="text-xs font-mono-tech text-[#9E4F36] hover:underline cursor-pointer"
                 >
                   Re-Validate Mapping
                 </button>
@@ -254,6 +254,7 @@ export default function ProductionDataImportPage() {
                       {isReq && <span className="ml-1.5 text-[10px] text-[#9C5E14] font-semibold">REQUIRED</span>}
                     </div>
                     <select
+                      aria-label={`Map source column for ${tf}`}
                       value={mapping[tf] || ""}
                       onChange={(e) => setMapping({ ...mapping, [tf]: e.target.value })}
                       className="qg-input text-xs px-2 py-1 min-w-[170px]"
@@ -275,7 +276,7 @@ export default function ProductionDataImportPage() {
             <h2 className="text-sm font-semibold text-[#29343A]">Relational &amp; Data Validation</h2>
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="qg-surface p-2.5">
-                <div className="text-[11px] text-[#78838A]">Total Rows</div>
+                <div className="text-[11px] text-[#556068]">Total Rows</div>
                 <div className="text-lg font-mono-tech font-semibold text-[#29343A]">{preview.total_rows}</div>
               </div>
               <div className="bg-[#EDF6F2] border border-[#C6E3D7] p-2.5 rounded-md">
@@ -284,7 +285,7 @@ export default function ProductionDataImportPage() {
               </div>
               <div className="bg-[#FFF4EF] border border-[#FFE5D9] p-2.5 rounded-md">
                 <div className="text-[11px] text-[#9A4E36]">Flagged Rows</div>
-                <div className="text-lg font-mono-tech font-semibold text-[#B9684D]">{preview.error_rows}</div>
+                <div className="text-lg font-mono-tech font-semibold text-[#9E4F36]">{preview.error_rows}</div>
               </div>
             </div>
 
@@ -300,7 +301,7 @@ export default function ProductionDataImportPage() {
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9C5E14]" />
                     <div>
                       <span className="font-mono-tech font-semibold text-[#29343A]">Row {iss.row}</span>{" "}
-                      <span className="text-[#78838A]">({iss.field}):</span>{" "}
+                      <span className="text-[#556068]">({iss.field}):</span>{" "}
                       <span className="text-[#4B5860]">{iss.message}</span>
                     </div>
                   </div>

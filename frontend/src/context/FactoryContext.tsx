@@ -122,15 +122,15 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
     try {
       const list = await apiFetch<FactoryInfo[]>("/api/factories");
       setFactories(list);
-      if (list.length > 0 && !list.some((f) => f.id === factoryId)) {
-        setFactoryId(list[0].id);
+      if (list.length > 0) {
+        setFactoryId((prev) => (list.some((f) => f.id === prev) ? prev : list[0].id));
       }
     } catch {
       // handled in page views
     } finally {
       setLoadingFactories(false);
     }
-  }, [factoryId]);
+  }, []);
 
   useEffect(() => {
     void loadFactories();

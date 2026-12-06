@@ -162,22 +162,33 @@ export default function DefectDetectionStudioPage() {
       if (!onnxReady) {
         setDetector("synthetic_rf");
       }
-      if (ctx.batches.length > 0 && (!batchId || !ctx.batches.some((b) => b.id === batchId))) {
+      if (ctx.batches.length > 0) {
         const flagged = ctx.batches.find((b) => b.batch_code === "BTH-2026-118") || ctx.batches[0];
-        setBatchId(flagged.id);
+        setBatchId((prev) => (prev && ctx.batches.some((b) => b.id === prev) ? prev : flagged.id));
       }
-      if (sampList.length > 0 && !selectedFile && !selectedSample) {
+      if (sampList.length > 0) {
         const preferred = onnxReady
           ? sampList.find((s) => s.dataset === "neu_det") || sampList[0]
           : sampList.find((s) => s.dataset !== "neu_det") || sampList[0];
-        setSelectedSample(preferred.filename);
-        setProductCategory(preferred.suggested_category);
-        setPreviewUrl(mediaUrl(preferred.image_url));
+        setSelectedSample((prev) => {
+          if (prev) return prev;
+          setProductCategory(preferred.suggested_category);
+          setPreviewUrl((curr) => curr || mediaUrl(preferred.image_url));
+          return preferred.filename;
+        });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load studio context.");
     }
-  }, [factoryId, batchId, selectedFile, selectedSample]);
+  }, [factoryId]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     setResult(null);
@@ -263,13 +274,13 @@ export default function DefectDetectionStudioPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
             Optical Inspection · Laptop Safe Mode Inference
           </div>
           <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <Camera className="w-5 h-5 text-[#B9684D]" /> Defect Detection Studio
+            <Camera className="w-5 h-5 text-[#9E4F36]" /> Defect Detection Studio
           </h1>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Run surface CV classification on machined component photos and bind findings to batch lineage.
           </p>
         </div>
@@ -289,7 +300,7 @@ export default function DefectDetectionStudioPage() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#9E3A33]" />
           <span>{error}</span>
         </div>
@@ -298,12 +309,13 @@ export default function DefectDetectionStudioPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form onSubmit={runAnalysis} className="lg:col-span-5 qg-panel p-4 space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#29343A]">
+            <span className="block text-xs font-semibold text-[#29343A]">
               Active Vision Detector
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="Active Vision Detector">
               <button
                 type="button"
+                aria-pressed={detector === "neu_det_onnx"}
                 disabled={!modelStatus?.neu_det_detector?.ready}
                 onClick={() => {
                   setDetector("neu_det_onnx");
@@ -319,10 +331,11 @@ export default function DefectDetectionStudioPage() {
                 }`}
               >
                 <div className="font-semibold">NEU-DET YOLOv8n (ONNX)</div>
-                <div className="text-[10px] text-[#78838A]">6 steel defect classes · No normal class</div>
+                <div className="text-[10px] text-[#556068]">6 steel defect classes · No normal class</div>
               </button>
               <button
                 type="button"
+                aria-pressed={detector === "synthetic_rf"}
                 onClick={() => {
                   setDetector("synthetic_rf");
                   const synSample = samples.find((s) => s.dataset !== "neu_det");
@@ -337,7 +350,7 @@ export default function DefectDetectionStudioPage() {
                 }`}
               >
                 <div className="font-semibold">SurfaceRF Fallback (RF)</div>
-                <div className="text-[10px] text-[#78838A]">6 synthetic classes · Baseline</div>
+                <div className="text-[10px] text-[#556068]">6 synthetic classes · Baseline</div>
               </button>
             </div>
           </div>
@@ -347,11 +360,11 @@ export default function DefectDetectionStudioPage() {
               1. Upload Component Image (PNG / JPG / WEBP, max 10 MB)
             </label>
             <label className="flex flex-col items-center justify-center border border-dashed border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md p-4 cursor-pointer transition-colors">
-              <Upload className="w-5 h-5 text-[#B9684D] mb-1.5" />
+              <Upload className="w-5 h-5 text-[#9E4F36] mb-1.5" />
               <span className="text-xs font-medium text-[#29343A]">
                 {selectedFile ? selectedFile.name : "Click to upload inspection photograph"}
               </span>
-              <span className="text-[11px] text-[#78838A] mt-0.5 text-center">
+              <span className="text-[11px] text-[#556068] mt-0.5 text-center">
                 {detector === "neu_det_onnx"
                   ? "NEU-DET classes: crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches"
                   : "Synthetic RF classes: normal, scratches, cracks, pitting, surface_defect, dents"}
@@ -394,7 +407,7 @@ export default function DefectDetectionStudioPage() {
 
           {previewUrl && (
             <div className="qg-surface p-2.5">
-              <div className="text-[11px] font-medium text-[#78838A] mb-1.5 flex items-center justify-between">
+              <div className="text-[11px] font-medium text-[#556068] mb-1.5 flex items-center justify-between">
                 <span>Selected Input Preview</span>
                 <span className="font-mono-tech text-[10px] text-[#4B5860]">
                   {selectedFile ? "Uploaded File" : selectedSample}
@@ -474,7 +487,7 @@ export default function DefectDetectionStudioPage() {
             disabled={analyzing}
             className="w-full py-2.5 px-4 bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] text-xs font-semibold rounded-md flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer transition-colors"
           >
-            <ScanSearch className="w-4 h-4 text-[#B9684D]" />
+            <ScanSearch className="w-4 h-4 text-[#9E4F36]" />
             {analyzing
               ? detector === "neu_det_onnx"
                 ? "Running YOLOv8n ONNX Inference..."
@@ -486,11 +499,11 @@ export default function DefectDetectionStudioPage() {
         <div className="lg:col-span-7 space-y-4">
           {!result ? (
             <div className="qg-panel p-10 text-center">
-              <Eye className="w-8 h-8 text-[#B9684D] mx-auto mb-2" />
+              <Eye className="w-8 h-8 text-[#9E4F36] mx-auto mb-2" />
               <h2 className="text-sm font-semibold text-[#29343A]">
                 Ready for Surface Defect Inspection
               </h2>
-              <p className="text-xs text-[#78838A] mt-1 max-w-md mx-auto">
+              <p className="text-xs text-[#556068] mt-1 max-w-md mx-auto">
                 Upload a metallic component image or select a reference sample on the left and click
                 &ldquo;Analyze Component Image&rdquo; to inspect predicted defect class, localized anomaly overlay,
                 and linked production batch lineage.
@@ -501,7 +514,7 @@ export default function DefectDetectionStudioPage() {
               <div className="qg-panel p-4 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E8E3DF] pb-3">
                   <div>
-                    <div className="text-[11px] font-mono-tech text-[#78838A] uppercase">
+                    <div className="text-[11px] font-mono-tech text-[#556068] uppercase">
                       Part: {result.product_code} · Batch {result.batch_code || "Unlinked"}
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 mt-1">
@@ -526,13 +539,13 @@ export default function DefectDetectionStudioPage() {
                       />
                     </div>
                     {result.dataset_label && (
-                      <div className="text-[11px] text-[#78838A] mt-1">
+                      <div className="text-[11px] text-[#556068] mt-1">
                         App Mapping: <span className="font-mono-tech text-[#29343A]">{result.predicted_defect_category}</span>
                       </div>
                     )}
                   </div>
                   <div className="text-right">
-                    <div className="text-[11px] text-[#78838A]">Model Confidence</div>
+                    <div className="text-[11px] text-[#556068]">Model Confidence</div>
                     <div className="text-xl font-semibold font-mono-tech text-[#2E6F56]">
                       {result.confidence !== null ? `${(result.confidence * 100).toFixed(1)}%` : "N/A"}
                     </div>
@@ -540,7 +553,7 @@ export default function DefectDetectionStudioPage() {
                 </div>
 
                 <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-md px-3 py-2 text-[11px] text-[#29343A] flex items-start gap-2">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
+                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E4F36]" />
                   <div>
                     <span className="font-semibold">Model Provenance ({result.model_version}): </span>
                     {result.model_disclaimer}
@@ -553,11 +566,12 @@ export default function DefectDetectionStudioPage() {
                       Surface Inspection Comparison ({result.highlighted_regions.length} localized region
                       {result.highlighted_regions.length === 1 ? "" : "s"})
                     </span>
-                    <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden text-[11px]">
+                    <div role="group" aria-label="Image comparison view mode" className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden text-[11px]">
                       {(["split", "overlay", "original"] as const).map((m) => (
                         <button
                           key={m}
                           type="button"
+                          aria-pressed={viewMode === m}
                           onClick={() => setViewMode(m)}
                           className={`px-2.5 py-1 capitalize cursor-pointer ${
                             viewMode === m ? "bg-[#FFE5D9] text-[#29343A] font-semibold" : "bg-white text-[#4B5860] hover:bg-[#FFF4EF]"
@@ -572,7 +586,7 @@ export default function DefectDetectionStudioPage() {
                   <div className={`grid gap-3 ${viewMode === "split" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
                     {(viewMode === "split" || viewMode === "original") && (
                       <div className="qg-surface p-2">
-                        <div className="text-[10px] font-mono-tech uppercase text-[#78838A] mb-1">
+                        <div className="text-[10px] font-mono-tech uppercase text-[#556068] mb-1">
                           Original Capture ({result.image_dimensions.width}×{result.image_dimensions.height})
                         </div>
                         <img
@@ -584,7 +598,7 @@ export default function DefectDetectionStudioPage() {
                     )}
                     {(viewMode === "split" || viewMode === "overlay") && (
                       <div className="qg-surface p-2">
-                        <div className="text-[10px] font-mono-tech uppercase text-[#78838A] mb-1">
+                        <div className="text-[10px] font-mono-tech uppercase text-[#556068] mb-1">
                           Localized Anomaly Overlay
                         </div>
                         <img
@@ -602,9 +616,9 @@ export default function DefectDetectionStudioPage() {
                           key={`${box.label}-${idx}`}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#FAF9F7] border border-[#E8E3DF] text-[11px] text-[#29343A]"
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#B9684D]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#9E4F36]" />
                           <span className="font-semibold">{box.label}</span>
-                          <span className="font-mono-tech text-[#78838A]">
+                          <span className="font-mono-tech text-[#556068]">
                             {((box.confidence ?? box.severity_score) * 100).toFixed(1)}% · ({box.x},{box.y}) {box.width}×{box.height}
                           </span>
                         </span>
@@ -651,7 +665,7 @@ export default function DefectDetectionStudioPage() {
                     <div className="qg-surface p-2.5 space-y-1.5 text-[11px]">
                       {Object.entries(result.feature_signals).map(([k, v]) => (
                         <div key={k} className="flex justify-between">
-                          <span className="text-[#78838A] capitalize">{k.replace(/_/g, " ")}</span>
+                          <span className="text-[#556068] capitalize">{k.replace(/_/g, " ")}</span>
                           <span className="font-mono-tech font-medium text-[#29343A]">{v}</span>
                         </div>
                       ))}
@@ -666,31 +680,31 @@ export default function DefectDetectionStudioPage() {
                     <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-[#2E6F56]" /> Reconstructed Batch Lineage
                     </h3>
-                    <span className="font-mono-tech text-xs font-semibold text-[#B9684D]">
+                    <span className="font-mono-tech text-xs font-semibold text-[#9E4F36]">
                       {result.linked_batch_context.batch_code}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="qg-surface p-2.5">
-                      <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Material Lot</div>
+                      <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Material Lot</div>
                       <div className="font-mono-tech font-semibold text-[#29343A] mt-0.5">
                         {result.linked_batch_context.material_lot_code}
                       </div>
                     </div>
                     <div className="qg-surface p-2.5">
-                      <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Supplier</div>
+                      <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Supplier</div>
                       <div className="font-medium text-[#29343A] mt-0.5">
                         {result.linked_batch_context.supplier_name}
                       </div>
                     </div>
                     <div className="qg-surface p-2.5">
-                      <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Machine</div>
+                      <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Machine</div>
                       <div className="font-mono-tech font-semibold text-[#29343A] mt-0.5">
                         {result.linked_batch_context.machine_code}
                       </div>
                     </div>
                     <div className="qg-surface p-2.5">
-                      <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Shift &amp; Date</div>
+                      <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Shift &amp; Date</div>
                       <div className="font-medium text-[#29343A] mt-0.5">
                         {result.linked_batch_context.shift} · {result.linked_batch_context.production_date}
                       </div>
@@ -730,20 +744,20 @@ export default function DefectDetectionStudioPage() {
         <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-[#29343A]">Recent Studio Captures</h2>
-            <span className="text-[11px] text-[#78838A]">
+            <span className="text-[11px] text-[#556068]">
               Latest {recentRuns.length} runs of {history.length} total inspection records
             </span>
           </div>
           <Link
             href="/inspections"
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] text-[#B9684D] border border-[#E8E3DF] rounded-md"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] text-[#9E4F36] border border-[#E8E3DF] rounded-md"
           >
             Open Full Inspection History <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
         <div className="overflow-x-auto">
           {recentRuns.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[#78838A]">
+            <div className="p-6 text-center text-xs text-[#556068]">
               No inspection history logged yet for this facility.
             </div>
           ) : (
@@ -784,8 +798,8 @@ export default function DefectDetectionStudioPage() {
                     <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
                       {h.confidence !== null ? `${(h.confidence * 100).toFixed(1)}%` : "—"}
                     </td>
-                    <td className="py-2.5 px-4 text-[#78838A] text-[11px]">{h.model_version}</td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[#78838A]">{h.inspection_date}</td>
+                    <td className="py-2.5 px-4 text-[#556068] text-[11px]">{h.model_version}</td>
+                    <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{h.inspection_date}</td>
                   </tr>
                 ))}
               </tbody>

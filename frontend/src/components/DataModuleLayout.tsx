@@ -55,7 +55,7 @@ export function DataModuleLayout({
               {recordCountLabel}
             </span>
           </div>
-          <p className="text-xs text-[#78838A] mt-1">{description}</p>
+          <p className="text-xs text-[#556068] mt-1">{description}</p>
         </div>
 
         {(primaryAction || secondaryAction) && (
@@ -67,7 +67,7 @@ export function DataModuleLayout({
       </div>
 
       {error && (
-        <div className="qg-panel border-[#E6BDB9] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#E6BDB9] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
@@ -79,7 +79,7 @@ export function DataModuleLayout({
             <div className="flex flex-wrap items-center gap-2.5 flex-1">
               {onSearchChange && (
                 <div className="relative flex-1 min-w-[210px] max-w-sm">
-                  <Search className="w-3.5 h-3.5 text-[#78838A] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#556068] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchValue ?? ""}
@@ -95,7 +95,7 @@ export function DataModuleLayout({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="px-2.5 py-1.5 text-xs font-medium text-[#B9684D] hover:bg-[#FFF4EF] rounded transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#9E4F36] hover:bg-[#FFF4EF] rounded transition-colors cursor-pointer"
                 >
                   Clear Filters
                 </button>

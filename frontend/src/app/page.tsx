@@ -272,7 +272,7 @@ export default function ExecutiveOverviewPage() {
     return (
       <div className="qg-panel border-[#E9A184] p-6 text-[#29343A] mt-6">
         <h2 className="text-sm font-semibold">Unable to connect to QUALITYGRAPH AI backend</h2>
-        <p className="text-xs mt-1 text-[#78838A]">{error}</p>
+        <p className="text-xs mt-1 text-[#556068]">{error}</p>
         <button
           type="button"
           onClick={() => void fetchOverview()}
@@ -364,12 +364,12 @@ export default function ExecutiveOverviewPage() {
                   : `${health ? health.machines_total - health.machines_operational : 1} Machine on Hold`}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#78838A]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#556068]">
               <span>
                 {data.factory.industry} · {data.factory.location}
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono-tech">
-                <Calendar className="w-3.5 h-3.5 text-[#B9684D]" />
+                <Calendar className="w-3.5 h-3.5 text-[#9E4F36]" />
                 Latest Inspection: {health?.latest_inspection_date || "Live"}
               </span>
             </div>
@@ -377,7 +377,7 @@ export default function ExecutiveOverviewPage() {
 
           {/* Date Range Filter Control */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono-tech uppercase text-[#78838A]">Window:</span>
+            <span className="text-[11px] font-mono-tech uppercase text-[#556068]">Window:</span>
             <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs">
               {(
                 [
@@ -393,7 +393,7 @@ export default function ExecutiveOverviewPage() {
                   className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                     dateWindow === opt.id
                       ? "bg-[#FFE5D9] text-[#29343A] font-semibold"
-                      : "text-[#78838A] hover:bg-[#FFF4EF]"
+                      : "text-[#556068] hover:bg-[#FFF4EF]"
                   }`}
                 >
                   {opt.label}
@@ -408,7 +408,7 @@ export default function ExecutiveOverviewPage() {
           {/* 1. Total Inspections */}
           <div className="qg-panel p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
                 <ClipboardCheck className="w-3.5 h-3.5 text-[#2E6F56]" />
                 Total Inspections
               </div>
@@ -416,7 +416,7 @@ export default function ExecutiveOverviewPage() {
                 {windowSummary.inspected}
               </div>
               {periodDelta && (
-                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                <div className="mt-1 text-[11px] text-[#556068] inline-flex items-center gap-1">
                   {periodDelta.inspDelta >= 0 ? (
                     <TrendingUp className="w-3 h-3 text-[#2E6F56]" />
                   ) : (
@@ -443,15 +443,15 @@ export default function ExecutiveOverviewPage() {
           {/* 2. Defect Rate */}
           <div className="qg-panel p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
-                <Activity className="w-3.5 h-3.5 text-[#B9684D]" />
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
+                <Activity className="w-3.5 h-3.5 text-[#9E4F36]" />
                 Defect Rate
               </div>
               <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#29343A]">
                 {windowSummary.ratePct}%
               </div>
               {periodDelta && (
-                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                <div className="mt-1 text-[11px] text-[#556068] inline-flex items-center gap-1">
                   {periodDelta.rateDeltaPts > 0 ? (
                     <TrendingUp className="w-3 h-3 text-[#9E3A33]" />
                   ) : (
@@ -478,7 +478,7 @@ export default function ExecutiveOverviewPage() {
           {/* 3. Total Defects */}
           <div className="qg-panel p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
                 <AlertTriangle className="w-3.5 h-3.5 text-[#9E3A33]" />
                 Total Defects
               </div>
@@ -486,7 +486,7 @@ export default function ExecutiveOverviewPage() {
                 {windowSummary.defective}
               </div>
               {periodDelta && (
-                <div className="mt-1 text-[11px] text-[#78838A] inline-flex items-center gap-1">
+                <div className="mt-1 text-[11px] text-[#556068] inline-flex items-center gap-1">
                   {periodDelta.defDelta > 0 ? (
                     <TrendingUp className="w-3 h-3 text-[#9E3A33]" />
                   ) : (
@@ -513,20 +513,20 @@ export default function ExecutiveOverviewPage() {
           {/* 4. High-Risk Batches */}
           <div className="qg-panel p-4 border-l-4 border-l-[#E9A184] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#B9684D]">
-                <ShieldAlert className="w-3.5 h-3.5 text-[#B9684D]" />
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider text-[#9E4F36]">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#9E4F36]" />
                 High-Risk Batches
               </div>
               <div className="mt-1.5 text-2xl font-semibold font-mono-tech text-[#29343A]">
                 {kpis.batches_under_investigation}
               </div>
-              <div className="mt-1 text-[11px] text-[#78838A]">
+              <div className="mt-1 text-[11px] text-[#556068]">
                 {kpis.high_priority_alerts} active investigation alert(s)
               </div>
             </div>
             <Link
               href="/batches?view=batches"
-              className="px-2.5 py-1 text-[11px] font-semibold rounded bg-[#FFF4EF] text-[#B9684D] border border-[#FFE5D9] hover:bg-[#FFE5D9] shrink-0"
+              className="px-2.5 py-1 text-[11px] font-semibold rounded bg-[#FFF4EF] text-[#9E4F36] border border-[#FFE5D9] hover:bg-[#FFE5D9] shrink-0"
             >
               Inspect
             </Link>
@@ -538,7 +538,7 @@ export default function ExecutiveOverviewPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-[#29343A]">Production &amp; Quality Trends</h3>
-              <p className="text-xs text-[#78838A] mt-0.5">
+              <p className="text-xs text-[#556068] mt-0.5">
                 Interactive daily trajectory across {visibleTrend.length} production day(s) — hover points for inspection and defect totals.
               </p>
             </div>
@@ -559,7 +559,7 @@ export default function ExecutiveOverviewPage() {
                   className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                     trendMetric === m.id
                       ? "bg-[#FFE5D9] text-[#29343A] font-semibold"
-                      : "text-[#78838A] hover:bg-[#FFF4EF]"
+                      : "text-[#556068] hover:bg-[#FFF4EF]"
                   }`}
                 >
                   {m.label}
@@ -614,7 +614,7 @@ export default function ExecutiveOverviewPage() {
             </ResponsiveContainer>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE8] text-xs text-[#78838A]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE8] text-xs text-[#556068]">
             <div className="flex items-center gap-2">
               <span className="w-3 h-1.5 rounded-full inline-block" style={{ backgroundColor: metricColor }} />
               <span>
@@ -623,7 +623,7 @@ export default function ExecutiveOverviewPage() {
             </div>
             <Link
               href="/inspections?view=history"
-              className="text-[#B9684D] font-medium hover:underline inline-flex items-center gap-1"
+              className="text-[#9E4F36] font-medium hover:underline inline-flex items-center gap-1"
             >
               Open Inspection History <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -635,17 +635,17 @@ export default function ExecutiveOverviewPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-[#29343A]">Quality Distribution</h3>
-              <p className="text-xs text-[#78838A] mt-0.5">
+              <p className="text-xs text-[#556068] mt-0.5">
                 Click any defect class to inspect its share and jump directly to filtered inspection records.
               </p>
             </div>
-            <span className="text-xs font-mono-tech text-[#78838A]">
+            <span className="text-xs font-mono-tech text-[#556068]">
               {kpis.defective_products} confirmed surface defects
             </span>
           </div>
 
           {distribution.length === 0 ? (
-            <p className="text-xs text-[#78838A] py-6 text-center">No defective records logged for this facility.</p>
+            <p className="text-xs text-[#556068] py-6 text-center">No defective records logged for this facility.</p>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               {/* Donut Visualization */}
@@ -710,7 +710,7 @@ export default function ExecutiveOverviewPage() {
                             />
                             {item.category.replace(/_/g, " ")}
                           </span>
-                          <span className="font-mono-tech text-[#78838A]">
+                          <span className="font-mono-tech text-[#556068]">
                             {item.count} ({item.pct}%)
                           </span>
                         </div>
@@ -734,7 +734,7 @@ export default function ExecutiveOverviewPage() {
                       <span className="font-semibold text-[#29343A] capitalize">
                         {activeCategoryObj.category.replace(/_/g, " ")}:
                       </span>{" "}
-                      <span className="text-[#78838A]">
+                      <span className="text-[#556068]">
                         {activeCategoryObj.count} recorded cases representing {activeCategoryObj.pct}% of plant surface defects.
                       </span>
                     </div>
@@ -756,9 +756,9 @@ export default function ExecutiveOverviewPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-[#29343A] flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#B9684D]" /> Factory Health
+                <Cpu className="w-4 h-4 text-[#9E4F36]" /> Factory Health
               </h3>
-              <p className="text-xs text-[#78838A] mt-0.5">
+              <p className="text-xs text-[#556068] mt-0.5">
                 Equipment operational readiness, batch clearance, and machine-level defect telemetry.
               </p>
             </div>
@@ -766,14 +766,14 @@ export default function ExecutiveOverviewPage() {
               href="/machines?view=registry"
               className="qg-btn-peach px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 self-start"
             >
-              View Machines <ArrowRight className="w-3.5 h-3.5 text-[#B9684D]" />
+              View Machines <ArrowRight className="w-3.5 h-3.5 text-[#9E4F36]" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
             <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
               <div className="qg-surface p-3.5">
-                <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Machines Operational</div>
+                <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Machines Operational</div>
                 <div className="mt-1 flex items-baseline justify-between">
                   <span className="text-2xl font-mono-tech font-semibold text-[#2E6F56]">
                     {health ? `${health.machines_operational} / ${health.machines_total}` : "—"}
@@ -786,12 +786,12 @@ export default function ExecutiveOverviewPage() {
               </div>
 
               <div className="qg-surface p-3.5">
-                <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Batches Cleared</div>
+                <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Batches Cleared</div>
                 <div className="mt-1 flex items-baseline justify-between">
                   <span className="text-2xl font-mono-tech font-semibold text-[#29343A]">
                     {health ? `${health.batches_cleared} / ${health.batches_total}` : "—"}
                   </span>
-                  <span className="text-[11px] font-mono-tech text-[#78838A]">
+                  <span className="text-[11px] font-mono-tech text-[#556068]">
                     {health ? `${health.batches_flagged} flagged` : ""}
                   </span>
                 </div>
@@ -834,7 +834,7 @@ export default function ExecutiveOverviewPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-[#29343A] tracking-tight">Risk &amp; Intelligence</h3>
-              <p className="text-xs text-[#78838A]">
+              <p className="text-xs text-[#556068]">
                 Priority quality signals across root causes, material lots, machines, and downstream batch exposure.
               </p>
             </div>
@@ -855,7 +855,7 @@ export default function ExecutiveOverviewPage() {
                   className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     intelTab === tab.id
                       ? "bg-[#FFE5D9] text-[#29343A] font-semibold shadow-2xs"
-                      : "text-[#78838A] hover:text-[#29343A] hover:bg-white/60"
+                      : "text-[#556068] hover:text-[#29343A] hover:bg-white/60"
                   }`}
                 >
                   {tab.label}
@@ -948,7 +948,7 @@ export default function ExecutiveOverviewPage() {
                       className="rounded-lg bg-[#FAF9F7] border border-[#E8E3DF]/70 p-5 sm:p-6 flex flex-col justify-between gap-3.5 hover:border-[#E9A184]/70 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[11px] font-medium capitalize text-[#78838A] flex items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-medium capitalize text-[#556068] flex items-center gap-2 min-w-0">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#E9A184] shrink-0" />
                           <span className="truncate">{card.tag}</span>
                         </span>
@@ -961,7 +961,7 @@ export default function ExecutiveOverviewPage() {
                         <div className="text-[15px] font-semibold text-[#29343A] leading-snug tracking-tight">
                           {card.title}
                         </div>
-                        <p className="text-xs text-[#78838A] leading-relaxed">{card.summary}</p>
+                        <p className="text-xs text-[#556068] leading-relaxed">{card.summary}</p>
                       </div>
                     </div>
                   ))}
@@ -973,7 +973,7 @@ export default function ExecutiveOverviewPage() {
                       key={l.href}
                       href={l.href}
                       className={`text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                        l.primary ? "text-[#B9684D] hover:text-[#9A4E36] hover:underline" : "text-[#78838A] hover:text-[#29343A]"
+                        l.primary ? "text-[#9E4F36] hover:text-[#9A4E36] hover:underline" : "text-[#556068] hover:text-[#29343A]"
                       }`}
                     >
                       {l.primary ? <LinkIcon className="w-3.5 h-3.5" /> : <GitFork className="w-3.5 h-3.5" />}
@@ -992,9 +992,9 @@ export default function ExecutiveOverviewPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
               <h3 className="text-base font-semibold text-[#29343A] flex items-center gap-2 tracking-tight">
-                <AlertTriangle className="w-4 h-4 text-[#B9684D]" /> Actions Requiring Attention
+                <AlertTriangle className="w-4 h-4 text-[#9E4F36]" /> Actions Requiring Attention
               </h3>
-              <p className="text-xs text-[#78838A]">
+              <p className="text-xs text-[#556068]">
                 Priority containment and engineering actions queued for verification.
               </p>
             </div>
@@ -1002,7 +1002,7 @@ export default function ExecutiveOverviewPage() {
               href="/actions?view=register"
               className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#FFF4EF] hover:bg-[#FFE5D9] text-[#29343A] border border-[#E8E3DF] inline-flex items-center gap-1.5 self-start transition-colors"
             >
-              View All Actions <ArrowRight className="w-3.5 h-3.5 text-[#B9684D]" />
+              View All Actions <ArrowRight className="w-3.5 h-3.5 text-[#9E4F36]" />
             </Link>
           </div>
 
@@ -1022,7 +1022,7 @@ export default function ExecutiveOverviewPage() {
                   className="rounded-lg bg-[#FAF9F7] border border-[#E8E3DF]/70 p-5 sm:p-6 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-medium capitalize text-[#78838A]">{a.action_type}</span>
+                    <span className="text-[11px] font-medium capitalize text-[#556068]">{a.action_type}</span>
                     <span className={`text-[11px] font-medium capitalize px-2.5 py-0.5 rounded-full ${statusPillClass}`}>
                       {a.status.replace(/_/g, " ")}
                     </span>
@@ -1030,7 +1030,7 @@ export default function ExecutiveOverviewPage() {
 
                   <div className="text-sm font-semibold text-[#29343A] leading-relaxed">{a.title}</div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E8E3DF]/70 text-xs text-[#78838A]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E8E3DF]/70 text-xs text-[#556068]">
                     <div className="flex flex-wrap items-center gap-3">
                       <span>Owner: {a.owner}</span>
                       <span className="text-[#C7CFD5]">•</span>

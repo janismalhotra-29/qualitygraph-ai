@@ -111,6 +111,8 @@ class InspectionRecord(Base):
     __tablename__ = "inspection_records"
     __table_args__ = (
         Index("ix_inspections_factory_date", "factory_id", "inspection_date"),
+        Index("ix_inspections_factory_defective", "factory_id", "is_defective"),
+        Index("ix_inspections_factory_product", "factory_id", "product_code"),
         Index("ix_inspections_batch_defective", "batch_id", "is_defective"),
     )
 
@@ -137,6 +139,7 @@ class InspectionRecord(Base):
 
 class Investigation(Base):
     __tablename__ = "investigations"
+    __table_args__ = (Index("ix_investigations_factory_created", "factory_id", "created_at"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -153,6 +156,7 @@ class Investigation(Base):
 
 class ExperimentPlan(Base):
     __tablename__ = "experiment_plans"
+    __table_args__ = (Index("ix_experiments_factory_created", "factory_id", "created_at"),)
 
     id = Column(String(64), primary_key=True)
     investigation_id = Column(String(64), ForeignKey("investigations.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -191,6 +195,7 @@ class CorrectiveAction(Base):
 
 class DefectFingerprint(Base):
     __tablename__ = "defect_fingerprints"
+    __table_args__ = (Index("ix_fingerprints_factory_ts", "factory_id", "inspection_timestamp"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -219,6 +224,7 @@ class DefectFingerprint(Base):
 
 class InvestigationScenario(Base):
     __tablename__ = "investigation_scenarios"
+    __table_args__ = (Index("ix_scenarios_factory_created", "factory_id", "created_at"),)
 
     id = Column(String(64), primary_key=True)
     factory_id = Column(String(64), ForeignKey("factories.id", ondelete="CASCADE"), nullable=False, index=True)

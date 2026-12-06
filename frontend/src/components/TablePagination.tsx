@@ -28,7 +28,7 @@ export function TablePagination({
   const end = Math.min(total, safePage * pageSize);
 
   return (
-    <div className="px-4 py-3 border-t border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#78838A]">
+    <div className="px-4 py-3 border-t border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#556068]">
       <span className="font-mono-tech">
         Showing {start}–{end} of {total} {itemLabel} · Page {safePage} of {totalPages}
       </span>

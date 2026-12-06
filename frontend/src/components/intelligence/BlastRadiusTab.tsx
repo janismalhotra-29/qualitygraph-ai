@@ -44,7 +44,7 @@ function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) 
         selected ? "ring-2 ring-[#B9684D]" : ""
       }`}
     >
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#B9684D]" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#9E4F36]" />
       <div className="flex items-center justify-between gap-1 mb-1">
         <span className="px-1.5 py-0.5 text-[9px] font-mono-tech uppercase bg-[#29343A] text-white rounded">
           {data.kind.replace("_", " ")}
@@ -54,8 +54,8 @@ function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) 
         </span>
       </div>
       <div className="text-xs font-semibold text-[#29343A] truncate">{data.title}</div>
-      <div className="text-[10px] text-[#78838A] truncate mt-0.5">{data.subtitle}</div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#B9684D]" />
+      <div className="text-[10px] text-[#556068] truncate mt-0.5">{data.subtitle}</div>
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#9E4F36]" />
     </div>
   );
 }
@@ -220,7 +220,7 @@ export function BlastRadiusTab() {
   return (
     <div className="space-y-4">
       <div className="qg-panel p-4 flex flex-wrap items-center gap-3">
-        <Network className="w-4 h-4 text-[#B9684D]" />
+        <Network className="w-4 h-4 text-[#9E4F36]" />
         <label className="text-xs font-semibold text-[#29343A]">Suspected Source Type:</label>
         <select
           value={sourceType}
@@ -260,7 +260,7 @@ export function BlastRadiusTab() {
       {data && (
         <>
           <div className="bg-[#FFF4EF] border border-[#E9A184]/60 rounded-lg px-4 py-2.5 text-xs text-[#29343A] flex items-start gap-2">
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#B9684D]" />
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#9E4F36]" />
             <div>
               <span className="font-semibold">Exposure &amp; Uncertainty Audit: </span>
               {data.uncertainty_report.note} Uninspected units in scope:{" "}
@@ -268,7 +268,7 @@ export function BlastRadiusTab() {
                 {data.uncertainty_report.uninspected_units_total}
               </span>
               {data.uncertainty_report.missing_links.length > 0 && (
-                <span className="block mt-1 text-[#B9684D] font-medium">
+                <span className="block mt-1 text-[#9E4F36] font-medium">
                   Missing lineage links detected: {data.uncertainty_report.missing_links.join(" | ")}
                 </span>
               )}
@@ -277,20 +277,20 @@ export function BlastRadiusTab() {
 
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
             <div className="qg-panel p-3">
-              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Affected Batches</div>
+              <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Affected Batches</div>
               <div className="text-xl font-mono-tech font-semibold text-[#29343A] mt-1">
                 {data.summary.affected_batches_count}
               </div>
             </div>
             <div className="qg-panel p-3">
-              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Linked Products</div>
+              <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Linked Products</div>
               <div className="text-xl font-mono-tech font-semibold text-[#29343A] mt-1">
                 {data.summary.linked_products_count}
               </div>
             </div>
             <div className="qg-panel border-l-4 border-l-[#E9A184] p-3">
-              <div className="text-[10px] font-mono-tech text-[#B9684D] uppercase">Confirmed Defects</div>
-              <div className="text-xl font-mono-tech font-semibold text-[#B9684D] mt-1">
+              <div className="text-[10px] font-mono-tech text-[#9E4F36] uppercase">Confirmed Defects</div>
+              <div className="text-xl font-mono-tech font-semibold text-[#9E4F36] mt-1">
                 {data.summary.confirmed_defective_count}
               </div>
             </div>
@@ -307,7 +307,7 @@ export function BlastRadiusTab() {
               </div>
             </div>
             <div className="qg-panel p-3">
-              <div className="text-[10px] font-mono-tech text-[#78838A] uppercase">Dispatched Qty</div>
+              <div className="text-[10px] font-mono-tech text-[#556068] uppercase">Dispatched Qty</div>
               <div className="text-xl font-mono-tech font-semibold text-[#9C5E14] mt-1">
                 {data.summary.dispatched_quantity}
               </div>
@@ -345,20 +345,20 @@ export function BlastRadiusTab() {
                 Node Production Record &amp; Evidence
               </h3>
               {!selectedNode ? (
-                <p className="text-xs text-[#78838A]">
+                <p className="text-xs text-[#556068]">
                   Click any node in the Blast Radius graph to open its corresponding production record and relationship
                   evidence.
                 </p>
               ) : (
                 <div className="space-y-3 text-xs">
                   <div>
-                    <div className="text-[10px] font-mono-tech uppercase text-[#B9684D]">
+                    <div className="text-[10px] font-mono-tech uppercase text-[#9E4F36]">
                       {selectedNode.data.kind.replace("_", " ")} · {selectedNode.data.code}
                     </div>
                     <div className="text-sm font-semibold text-[#29343A] mt-0.5">
                       {selectedNode.data.title}
                     </div>
-                    <div className="text-[11px] text-[#78838A]">{selectedNode.data.subtitle}</div>
+                    <div className="text-[11px] text-[#556068]">{selectedNode.data.subtitle}</div>
                   </div>
 
                   <div className="bg-[#FFF4EF] border border-[#FFE5D9] rounded-md p-2.5 text-[11px] text-[#29343A]">
@@ -369,7 +369,7 @@ export function BlastRadiusTab() {
                   <div className="qg-surface p-2.5 space-y-1 max-h-56 overflow-y-auto">
                     {Object.entries(selectedNode.data.record || {}).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-2 text-[11px]">
-                        <span className="text-[#78838A] capitalize">{k.replace(/_/g, " ")}</span>
+                        <span className="text-[#556068] capitalize">{k.replace(/_/g, " ")}</span>
                         <span className="font-mono-tech text-[#29343A] text-right truncate max-w-[170px]">
                           {Array.isArray(v) ? v.join(" → ") : String(v)}
                         </span>
@@ -384,9 +384,9 @@ export function BlastRadiusTab() {
           <div className="qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-[#B9684D]" /> Downstream Affected Batch Traceability
+                <AlertTriangle className="w-4 h-4 text-[#9E4F36]" /> Downstream Affected Batch Traceability
               </h3>
-              <span className="text-xs font-mono-tech text-[#78838A]">Source: {data.source.code}</span>
+              <span className="text-xs font-mono-tech text-[#556068]">Source: {data.source.code}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -408,13 +408,13 @@ export function BlastRadiusTab() {
                     <tr key={b.batch_id} className="qg-table-row">
                       <td className="py-2.5 px-3 font-mono-tech font-semibold text-[#29343A]">
                         {b.batch_code}
-                        <div className="text-[10px] font-normal text-[#78838A]">
+                        <div className="text-[10px] font-normal text-[#556068]">
                           {b.material_lot_code} · {b.machine_code}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-[11px] text-[#4B5860]">{b.connected_suspected_source}</td>
                       <td className="py-2.5 px-3 font-mono-tech text-[#29343A]">{b.linked_products_count}</td>
-                      <td className="py-2.5 px-3 font-mono-tech text-[#B9684D] font-semibold">
+                      <td className="py-2.5 px-3 font-mono-tech text-[#9E4F36] font-semibold">
                         {b.confirmed_defective_product_count}
                       </td>
                       <td className="py-2.5 px-3 font-mono-tech text-[#2E6F56]">
@@ -431,7 +431,7 @@ export function BlastRadiusTab() {
                           {b.explicit_status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-[11px] text-[#78838A] max-w-xs">
+                      <td className="py-2.5 px-3 text-[11px] text-[#556068] max-w-xs">
                         {b.evidence_reasons[0]}
                       </td>
                     </tr>

@@ -108,7 +108,7 @@ function ProductionBatchesContent() {
         summaryBadge={`${rows.length} batches`}
         footerNote={
           <Link href="/impact" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#B9684D]" /> Affected Batch Impact
+            <Layers className="w-3.5 h-3.5 text-[#9E4F36]" /> Affected Batch Impact
           </Link>
         }
         options={[
@@ -161,7 +161,7 @@ function ProductionBatchesContent() {
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Production Overview</h1>
-            <p className="text-xs text-[#78838A] mt-0.5">
+            <p className="text-xs text-[#556068] mt-0.5">
               Batch disposition and produced unit summary at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
@@ -172,19 +172,19 @@ function ProductionBatchesContent() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Total Batches</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Batches</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Cleared Batches</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Cleared Batches</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{clearedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Flagged / Review</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#B9684D]">{flaggedCount}</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Flagged / Review</div>
+            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{flaggedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Total Units</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Units</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
               {totalUnits.toLocaleString()}
             </div>
@@ -248,7 +248,7 @@ function ProductionBatchesContent() {
         }}
         primaryAction={
           <Link href="/impact" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#B9684D]" /> Affected Batch Impact
+            <Layers className="w-3.5 h-3.5 text-[#9E4F36]" /> Affected Batch Impact
           </Link>
         }
         filters={
@@ -311,13 +311,13 @@ function ProductionBatchesContent() {
             <tbody className="divide-y divide-[#E8E3DF]">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={7} className="py-8 text-center text-[#556068]">
                     Loading production batches...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={7} className="py-8 text-center text-[#556068]">
                     No production batches match your filters.
                   </td>
                 </tr>
@@ -330,15 +330,15 @@ function ProductionBatchesContent() {
                   >
                     <td className="py-2.5 px-4">
                       <div className="font-mono-tech font-semibold text-[#29343A]">{b.batch_code}</div>
-                      <div className="text-[11px] font-mono-tech text-[#78838A]">{b.production_date}</div>
+                      <div className="text-[11px] font-mono-tech text-[#556068]">{b.production_date}</div>
                     </td>
                     <td className="py-2.5 px-4">
                       <div className="font-medium text-[#29343A]">{b.product_name}</div>
-                      <div className="text-[11px] text-[#78838A]">{b.product_category}</div>
+                      <div className="text-[11px] text-[#556068]">{b.product_category}</div>
                     </td>
                     <td className="py-2.5 px-4 font-mono-tech text-[11px] text-[#29343A]">
                       <div>{b.material_lot_code}</div>
-                      <div className="text-[#78838A]">
+                      <div className="text-[#556068]">
                         {b.machine_code} · {b.shift}
                       </div>
                     </td>
@@ -446,7 +446,7 @@ function ProductionBatchesContent() {
 
 export default function ProductionBatchesPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#78838A]">Loading production batches...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading production batches...</div>}>
       <ProductionBatchesContent />
     </Suspense>
   );

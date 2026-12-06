@@ -125,7 +125,7 @@ export default function FactoriesPage() {
         }
         primaryAction={
           <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-[#B9684D]" /> Import Plant Data
+            <Building2 className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Plant Data
           </Link>
         }
       >
@@ -144,7 +144,7 @@ export default function FactoriesPage() {
             <tbody className="divide-y divide-[#E8E3DF]">
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={6} className="py-8 text-center text-[#556068]">
                     No facilities match your search query.
                   </td>
                 </tr>
@@ -159,7 +159,7 @@ export default function FactoriesPage() {
                     >
                       <td className="py-3 px-4 font-semibold text-[#29343A]">{f.name}</td>
                       <td className="py-3 px-4 text-[#29343A]">{f.industry}</td>
-                      <td className="py-3 px-4 text-[#78838A]">{f.location}</td>
+                      <td className="py-3 px-4 text-[#556068]">{f.location}</td>
                       <td className="py-3 px-4">
                         <StatusBadge
                           value={f.is_demo ? "medium" : "operational"}
@@ -172,7 +172,7 @@ export default function FactoriesPage() {
                             <Check className="w-3.5 h-3.5" /> Active
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#78838A]">Standby</span>
+                          <span className="text-[11px] text-[#556068]">Standby</span>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right space-x-2">
@@ -267,7 +267,7 @@ export default function FactoriesPage() {
                   />
                 </>
               ) : (
-                <p className="text-xs text-[#78838A]">Loading plant snapshot...</p>
+                <p className="text-xs text-[#556068]">Loading plant snapshot...</p>
               )}
             </DetailSection>
             <DetailSection title="Related Modules">

@@ -238,16 +238,18 @@ def validate_and_preview(
             cost_raw = get_val("unit_cost_usd")
             if qty_raw:
                 try:
-                    if float(qty_raw) <= 0:
-                        issues.append({"row": idx, "severity": "error", "field": "quantity_produced", "message": "Quantity must be positive."})
+                    qty_val = float(qty_raw)
+                    if not (qty_val > 0 and qty_val < float("inf")):
+                        issues.append({"row": idx, "severity": "error", "field": "quantity_produced", "message": "Quantity must be a finite positive number."})
                         row_has_error = True
                 except ValueError:
                     issues.append({"row": idx, "severity": "error", "field": "quantity_produced", "message": f"Invalid numeric quantity '{qty_raw}'."})
                     row_has_error = True
             if cost_raw:
                 try:
-                    if float(cost_raw) < 0:
-                        issues.append({"row": idx, "severity": "error", "field": "unit_cost_usd", "message": "Unit cost cannot be negative."})
+                    cost_val = float(cost_raw)
+                    if not (cost_val >= 0 and cost_val < float("inf")):
+                        issues.append({"row": idx, "severity": "error", "field": "unit_cost_usd", "message": "Unit cost must be a finite non-negative number."})
                         row_has_error = True
                 except ValueError:
                     issues.append({"row": idx, "severity": "error", "field": "unit_cost_usd", "message": f"Invalid numeric cost '{cost_raw}'."})

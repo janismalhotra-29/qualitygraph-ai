@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import uuid
 from pathlib import Path
 from typing import Any
@@ -86,9 +85,10 @@ def generate_or_get_fingerprint(db: Session, inspection: InspectionRecord) -> De
 
     img_path = _resolve_image_path(inspection.image_path)
     if img_path is not None:
-        img = Image.open(img_path).convert("RGB")
-        img_w, img_h = img.size
-        feats, signals, _ = extract_surface_features(img)
+        with Image.open(img_path) as raw_img:
+            img = raw_img.convert("RGB")
+            img_w, img_h = img.size
+            feats, signals, _ = extract_surface_features(img)
         feat_vec = [round(float(v), 5) for v in feats.tolist()]
         defect_area_ratio = round(float(signals["surface_anomaly_area_pct"]) / 100.0, 4)
         elongation = float(signals["max_elongation_ratio"])

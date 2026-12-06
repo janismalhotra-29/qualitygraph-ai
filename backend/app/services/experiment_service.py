@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from typing import Any
 
@@ -13,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.models import ExperimentPlan, Investigation, Machine, MaterialLot, utc_now
 
+logger = logging.getLogger(__name__)
+
 
 def _optional_gemini_enrichment(context_prompt: str) -> str | None:
     """Optionally enrich experiment rationale via Gemini API when GEMINI_API_KEY is configured."""
@@ -20,19 +23,21 @@ def _optional_gemini_enrichment(context_prompt: str) -> str | None:
         return None
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+        f"{settings.GEMINI_MODEL}:generateContent"
     )
+    headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
     payload = {
-        "contents": [{"parts": [{"text": context_prompt}]}],
+        "contents": [{"parts": [{"text": context_prompt[:4000]}]}],
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 320},
     }
     try:
-        resp = httpx.post(url, json=payload, timeout=8.0)
+        resp = httpx.post(url, headers=headers, json=payload, timeout=8.0)
         if resp.status_code == 200:
             data = resp.json()
             return data["candidates"][0]["content"]["parts"][0]["text"].strip()
-    except Exception:
-        return None
+        logger.warning("Gemini enrichment returned status %s", resp.status_code)
+    except Exception as exc:
+        logger.warning("Gemini enrichment failed: %s", type(exc).__name__)
     return None
 
 
@@ -46,7 +51,9 @@ def generate_experiment_plan(
     focus_machine_id: str | None = None,
 ) -> ExperimentPlan:
     inv = (
-        db.query(Investigation).filter(Investigation.id == investigation_id).first()
+        db.query(Investigation)
+        .filter(Investigation.id == investigation_id, Investigation.factory_id == factory_id)
+        .first()
         if investigation_id
         else db.query(Investigation)
         .filter(Investigation.factory_id == factory_id)
@@ -137,6 +144,10 @@ def record_experiment_outcome(
     plan = db.query(ExperimentPlan).filter(ExperimentPlan.id == experiment_id).first()
     if not plan:
         raise ValueError(f"Experiment '{experiment_id}' not found.")
+    if group_a_tested <= 0 or group_b_tested <= 0:
+        raise ValueError("Tested sample count must be at least 1 for both groups.")
+    if group_a_defects < 0 or group_b_defects < 0:
+        raise ValueError("Defect count cannot be negative.")
     if group_a_defects > group_a_tested or group_b_defects > group_b_tested:
         raise ValueError("Defect count cannot exceed tested sample count.")
 

@@ -58,7 +58,7 @@ function ProductionNodeComponent({ data, selected }: NodeProps<Node<GraphNodeDat
         selected ? "ring-2 ring-[#B9684D]" : ""
       } ${data.dimmed ? "opacity-25" : "opacity-100"}`}
     >
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#B9684D]" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#9E4F36]" />
       <div className="flex items-center justify-between gap-1 mb-1">
         <span
           className={`px-1.5 py-0.5 text-[9px] font-mono-tech uppercase rounded ${
@@ -76,8 +76,8 @@ function ProductionNodeComponent({ data, selected }: NodeProps<Node<GraphNodeDat
         </span>
       </div>
       <div className="text-xs font-semibold text-[#29343A] truncate">{data.label}</div>
-      <div className="text-[10px] text-[#78838A] truncate mt-0.5">{data.subtitle}</div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#B9684D]" />
+      <div className="text-[10px] text-[#556068] truncate mt-0.5">{data.subtitle}</div>
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#9E4F36]" />
     </div>
   );
 }
@@ -154,13 +154,13 @@ export default function ProductionGraphPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#78838A]">
+          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
             Multi-Layer Lineage Topology
           </div>
           <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <GitFork className="w-5 h-5 text-[#B9684D]" /> Production Relationship Graph
+            <GitFork className="w-5 h-5 text-[#9E4F36]" /> Production Relationship Graph
           </h1>
-          <p className="text-xs text-[#78838A] mt-0.5">
+          <p className="text-xs text-[#556068] mt-0.5">
             Trace Suppliers → Material Lots → Production Batches → Machines &amp; Shifts → Defect Clusters.
           </p>
         </div>
@@ -175,7 +175,7 @@ export default function ProductionGraphPage() {
                 : "bg-white text-[#29343A] border-[#E8E3DF] hover:bg-[#FFF4EF]"
             }`}
           >
-            <Filter className="w-3.5 h-3.5 text-[#B9684D]" />
+            <Filter className="w-3.5 h-3.5 text-[#9E4F36]" />
             {onlySuspicious ? "Showing Suspicious Paths" : "Filter Suspicious Only"}
           </button>
 
@@ -195,7 +195,7 @@ export default function ProductionGraphPage() {
       </div>
 
       {/* Legend */}
-      <div className="qg-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#78838A]">
+      <div className="qg-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#556068]">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-3 bg-[#FFF4EF] border-2 border-[#E9A184] inline-block rounded-xs" /> High / Elevated Defect Rate (≥8%)
@@ -248,20 +248,20 @@ export default function ProductionGraphPage() {
             Node Lineage Inspector
           </h2>
           {!selectedNode ? (
-            <p className="text-xs text-[#78838A] leading-relaxed">
+            <p className="text-xs text-[#556068] leading-relaxed">
               Select any Supplier, Material Lot, Production Batch, Machine, Shift, or Defect Cluster node in the graph to
               isolate connected paths and inspect telemetry.
             </p>
           ) : (
             <div className="space-y-3 text-xs">
               <div>
-                <div className="text-[10px] font-mono-tech uppercase text-[#B9684D]">
+                <div className="text-[10px] font-mono-tech uppercase text-[#9E4F36]">
                   {selectedNode.data.nodeType.replace("_", " ")} · {selectedNode.data.code}
                 </div>
                 <div className="text-sm font-semibold text-[#29343A] mt-0.5">
                   {selectedNode.data.label}
                 </div>
-                <div className="text-[11px] text-[#78838A] mt-0.5">{selectedNode.data.subtitle}</div>
+                <div className="text-[11px] text-[#556068] mt-0.5">{selectedNode.data.subtitle}</div>
               </div>
 
               <div className="flex items-center justify-between qg-surface p-2.5">
@@ -283,7 +283,7 @@ export default function ProductionGraphPage() {
                   <div className="text-[11px] font-semibold text-[#29343A]">Metadata</div>
                   {Object.entries(selectedNode.data.meta).map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-2 text-[11px]">
-                      <span className="text-[#78838A] capitalize">{k.replace(/_/g, " ")}</span>
+                      <span className="text-[#556068] capitalize">{k.replace(/_/g, " ")}</span>
                       <span className="font-mono-tech text-[#29343A] text-right">
                         {Array.isArray(v) ? v.join(", ") : String(v)}
                       </span>

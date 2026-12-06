@@ -98,7 +98,7 @@ function MaterialLotsContent() {
         summaryBadge={`${rows.length} material lots`}
         footerNote={
           <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Package className="w-3.5 h-3.5 text-[#B9684D]" /> Import Material Lots
+            <Package className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Material Lots
           </Link>
         }
         options={[
@@ -152,7 +152,7 @@ function MaterialLotsContent() {
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Material Lot Overview</h1>
-            <p className="text-xs text-[#78838A] mt-0.5">
+            <p className="text-xs text-[#556068] mt-0.5">
               Raw-material alloy stock and certificate verification summary at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
@@ -163,19 +163,19 @@ function MaterialLotsContent() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Total Material Lots</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Material Lots</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Verified COA</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Verified COA</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{verifiedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Pending Re-assay</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#B9684D]">{pendingLots.length}</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Pending Re-assay</div>
+            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{pendingLots.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#78838A]">Recorded Inventory</div>
+            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Recorded Inventory</div>
             <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
               {totalKg > 0 ? `${totalKg.toLocaleString()} kg` : "—"}
             </div>
@@ -244,11 +244,11 @@ function MaterialLotsContent() {
         primaryAction={
           viewMode === "risk" ? (
             <Link href="/intelligence?tab=blast" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Radar className="w-3.5 h-3.5 text-[#B9684D]" /> Trace Blast Radius
+              <Radar className="w-3.5 h-3.5 text-[#9E4F36]" /> Trace Blast Radius
             </Link>
           ) : (
             <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Package className="w-3.5 h-3.5 text-[#B9684D]" /> Import Material Lots
+              <Package className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Material Lots
             </Link>
           )
         }
@@ -312,13 +312,13 @@ function MaterialLotsContent() {
             <tbody className="divide-y divide-[#E8E3DF]">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={7} className="py-8 text-center text-[#556068]">
                     Loading material lot registry...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#78838A]">
+                  <td colSpan={7} className="py-8 text-center text-[#556068]">
                     No material lots match your filter criteria.
                   </td>
                 </tr>
@@ -332,7 +332,7 @@ function MaterialLotsContent() {
                     <td className="py-2.5 px-4 font-mono-tech font-semibold text-[#29343A]">{l.lot_code}</td>
                     <td className="py-2.5 px-4">
                       <div className="font-medium text-[#29343A]">{l.grade}</div>
-                      <div className="text-[11px] text-[#78838A]">{l.material_type || "Raw Alloy Stock"}</div>
+                      <div className="text-[11px] text-[#556068]">{l.material_type || "Raw Alloy Stock"}</div>
                     </td>
                     <td className="py-2.5 px-4 text-[#29343A]">{l.supplier_name}</td>
                     {viewMode === "traceability" ? (
@@ -350,7 +350,7 @@ function MaterialLotsContent() {
                         label={l.certificate_status || "Verified"}
                       />
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[#78838A]">{l.received_date}</td>
+                    <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{l.received_date}</td>
                     <td className="py-2.5 px-4 text-right">
                       <button
                         type="button"
@@ -422,7 +422,7 @@ function MaterialLotsContent() {
             </DetailSection>
             <DetailSection title="Production Batches Consuming This Lot">
               {selected.batchCodes.length === 0 ? (
-                <p className="text-xs text-[#78838A]">No production batches linked yet.</p>
+                <p className="text-xs text-[#556068]">No production batches linked yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {selected.batchCodes.map((b) => (
@@ -445,7 +445,7 @@ function MaterialLotsContent() {
 
 export default function MaterialLotsPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#78838A]">Loading material lots...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading material lots...</div>}>
       <MaterialLotsContent />
     </Suspense>
   );
