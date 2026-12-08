@@ -660,7 +660,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 ${
+        className={`flex-1 min-w-0 max-w-[1440px] w-full mx-auto px-4 lg:px-6 ${
           isHome ? "pt-0 pb-5" : "py-5"
         }`}
       >

@@ -169,4 +169,33 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
       expect(overflow, `Horizontal overflow on ${route} at 375px`).toBeLessThanOrEqual(4);
     }
   });
+
+  test("ReactFlow nodes on /graph expose non-empty accessible names", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/graph", { waitUntil: "networkidle" });
+    await page.waitForSelector(".react-flow__node", { timeout: 15_000 });
+    const nodeLabels = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".react-flow__node")).map((el) =>
+        (el.getAttribute("aria-label") || "").trim()
+      )
+    );
+    expect(nodeLabels.length).toBeGreaterThan(0);
+    expect(nodeLabels.every((lbl) => lbl.length > 0)).toBe(true);
+  });
+
+  test("/batches?view=batches has no horizontal page overflow at 200% text resize", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/batches?view=batches", { waitUntil: "networkidle" });
+    await page.waitForSelector("table tbody tr.qg-table-row", { timeout: 15_000 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "32px";
+    });
+    await page.waitForTimeout(250);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(4);
+  });
 });

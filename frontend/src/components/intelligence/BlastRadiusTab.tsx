@@ -46,7 +46,7 @@ function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) 
     >
       <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#9E4F36]" />
       <div className="flex items-center justify-between gap-1 mb-1">
-        <span className="px-1.5 py-0.5 text-[9px] font-mono-tech uppercase bg-[#29343A] text-white rounded">
+        <span className="px-1.5 py-0.5 text-[10px] font-mono-tech uppercase bg-[#29343A] text-white rounded">
           {data.kind.replace("_", " ")}
         </span>
         <span className="text-[10px] font-mono-tech font-medium text-[#4B5860] truncate">

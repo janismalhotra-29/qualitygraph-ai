@@ -67,7 +67,7 @@ function ProductionNodeComponent({ data, selected }: NodeProps<Node<GraphNodeDat
       <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#9E4F36]" />
       <div className="flex items-center justify-between gap-1 mb-1">
         <span
-          className={`px-1.5 py-0.5 text-[9px] font-mono-tech uppercase rounded ${
+          className={`px-1.5 py-0.5 text-[10px] font-mono-tech uppercase rounded ${
             typeColors[data.nodeType] || "bg-[#F3F1ED] text-[#29343A]"
           }`}
         >
@@ -115,7 +115,12 @@ export default function ProductionGraphPage() {
         edges: Array<{ id: string; source: string; target: string; label?: string; animated?: boolean; data?: { risk?: string; highlighted?: boolean } }>;
       }>(`/api/graph/production?${qs.toString()}`);
 
-      setNodes(res.nodes);
+      setNodes(
+        res.nodes.map((n) => ({
+          ...n,
+          ariaLabel: `${n.data.nodeType.replace(/_/g, " ")}: ${n.data.label}, ${n.data.defectRatePct}% defect rate (${n.data.defective}/${n.data.inspected}), ${n.data.subtitle}`,
+        }))
+      );
       setEdges(
         res.edges.map((e) => ({
           id: e.id,

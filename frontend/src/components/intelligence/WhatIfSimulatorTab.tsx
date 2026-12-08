@@ -376,6 +376,7 @@ export function WhatIfSimulatorTab() {
           <div className="lg:col-span-5 qg-panel p-4">
             <h2 className="text-sm font-semibold text-[#29343A] mb-3">Inspection &amp; Exposure Comparison</h2>
             <div className="h-56 w-full" role="img" aria-label="Bar chart comparing To Inspect, Cleared, and Dispatched unit counts across scenarios">
+              <div className="w-full h-full" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
@@ -396,6 +397,7 @@ export function WhatIfSimulatorTab() {
                   <Bar dataKey="Dispatched" fill="#C26B4E" />
                 </BarChart>
               </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>

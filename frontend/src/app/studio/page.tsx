@@ -331,7 +331,7 @@ export default function DefectDetectionStudioPage() {
                 }`}
               >
                 <div className="font-semibold">NEU-DET YOLOv8n (ONNX)</div>
-                <div className="text-[10px] text-[#556068]">6 steel defect classes · No normal class</div>
+                <div className="text-[11px] text-[#556068]">6 steel defect classes · No normal class</div>
               </button>
               <button
                 type="button"
@@ -350,7 +350,7 @@ export default function DefectDetectionStudioPage() {
                 }`}
               >
                 <div className="font-semibold">SurfaceRF Fallback (RF)</div>
-                <div className="text-[10px] text-[#556068]">6 synthetic classes · Baseline</div>
+                <div className="text-[11px] text-[#556068]">6 synthetic classes · Baseline</div>
               </button>
             </div>
           </div>

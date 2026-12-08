@@ -216,6 +216,7 @@ export default function RootCauseLabPage() {
             </div>
           </div>
           <div className="h-64 w-full" role="img" aria-label={`Bar chart comparing defect rates of top ${chartData.length} factors against ${data.plant_baseline_defect_rate_pct}% plant baseline`}>
+            <div className="w-full h-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 16, right: 24, left: 36, bottom: 38 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
@@ -247,6 +248,7 @@ export default function RootCauseLabPage() {
                 />
               </BarChart>
             </ResponsiveContainer>
+            </div>
           </div>
         </section>
       )}
