@@ -185,7 +185,7 @@ export function WhatIfSimulatorTab() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
@@ -213,8 +213,9 @@ export function WhatIfSimulatorTab() {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">Action</label>
+            <label htmlFor="sim-action" className="block text-[11px] font-semibold text-[#29343A] mb-1">Action</label>
             <select
+              id="sim-action"
               value={actionType}
               onChange={(e) => {
                 setActionType(e.target.value);
@@ -230,8 +231,8 @@ export function WhatIfSimulatorTab() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">Target Entity</label>
-            <select value={targetId} onChange={(e) => setTargetId(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5">
+            <label htmlFor="sim-target" className="block text-[11px] font-semibold text-[#29343A] mb-1">Target Entity</label>
+            <select id="sim-target" value={targetId} onChange={(e) => setTargetId(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5">
               {targetOptions.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
@@ -241,10 +242,11 @@ export function WhatIfSimulatorTab() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <label htmlFor="sim-coverage" className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Inspection Coverage (%)
             </label>
             <input
+              id="sim-coverage"
               type="number"
               min={5}
               max={100}
@@ -256,9 +258,9 @@ export function WhatIfSimulatorTab() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <span className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Mins/Unit &amp; Insp. Cost ($/unit)
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="number"
@@ -287,12 +289,12 @@ export function WhatIfSimulatorTab() {
         {actionType === "machine_outage" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs max-w-md">
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">Outage Window Start</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5" />
+              <label htmlFor="sim-start" className="block text-[11px] font-semibold text-[#29343A] mb-1">Outage Window Start</label>
+              <input id="sim-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5" />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">Outage Window End</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5" />
+              <label htmlFor="sim-end" className="block text-[11px] font-semibold text-[#29343A] mb-1">Outage Window End</label>
+              <input id="sim-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="qg-input w-full font-mono-tech px-2.5 py-1.5" />
             </div>
           </div>
         )}
@@ -311,9 +313,9 @@ export function WhatIfSimulatorTab() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-7 qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#29343A]">
+              <h2 className="text-sm font-semibold text-[#29343A]">
                 Side-by-Side Scenario Comparison ({scenarios.length})
-              </h3>
+              </h2>
               <span className="text-xs font-mono-tech text-[#556068]">Click row for breakdown</span>
             </div>
             <div className="overflow-x-auto">
@@ -372,13 +374,13 @@ export function WhatIfSimulatorTab() {
           </div>
 
           <div className="lg:col-span-5 qg-panel p-4">
-            <h3 className="text-sm font-semibold text-[#29343A] mb-3">Inspection &amp; Exposure Comparison</h3>
-            <div className="h-56 w-full">
+            <h2 className="text-sm font-semibold text-[#29343A] mb-3">Inspection &amp; Exposure Comparison</h2>
+            <div className="h-56 w-full" role="img" aria-label="Bar chart comparing To Inspect, Cleared, and Dispatched unit counts across scenarios">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
                   <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#4B5860" }} />
-                  <YAxis tick={{ fontSize: 10, fill: "#78838A" }} />
+                  <YAxis tick={{ fontSize: 10, fill: "#556068" }} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "#29343A",
@@ -391,7 +393,7 @@ export function WhatIfSimulatorTab() {
                   <Legend wrapperStyle={{ fontSize: "11px", color: "#4B5860" }} />
                   <Bar dataKey="To Inspect" fill="#426B82" />
                   <Bar dataKey="Cleared" fill="#2E6F56" />
-                  <Bar dataKey="Dispatched" fill="#E9A184" />
+                  <Bar dataKey="Dispatched" fill="#C26B4E" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -403,7 +405,7 @@ export function WhatIfSimulatorTab() {
         <div className="qg-panel p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E3DF] pb-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#29343A]">{selectedScenario.name}</h3>
+              <h2 className="text-sm font-semibold text-[#29343A]">{selectedScenario.name}</h2>
               <p className="text-xs text-[#556068]">{selectedScenario.methodology_note}</p>
             </div>
             <span className="font-mono-tech text-xs bg-[#EDF6F2] border border-[#C6E3D7] text-[#2E6F56] font-semibold px-2.5 py-1 rounded">

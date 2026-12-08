@@ -35,7 +35,7 @@ export function RecordDetailDrawer({
 }: RecordDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<string>(tabs?.[0]?.id ?? "");
   const headingId = useId();
-  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -91,7 +91,7 @@ export function RecordDetailDrawer({
         onClick={onClose}
         className="fixed inset-0 bg-[#29343A]/35 backdrop-blur-[1px]"
       />
-      <aside
+      <div
         ref={drawerRef}
         role="dialog"
         aria-modal="true"
@@ -158,7 +158,7 @@ export function RecordDetailDrawer({
             {footer}
           </div>
         )}
-      </aside>
+      </div>
     </div>
   );
 }

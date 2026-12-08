@@ -24,6 +24,7 @@ from app.db.models import (
 from app.services.analytics_service import run_root_cause_analysis
 from app.services.experiment_service import serialize_experiment
 from app.services.impact_service import analyze_affected_batches
+from app.services.utils import PdfLineWriter, load_factory_entities, sanitize_csv_cell
 
 
 def build_investigation_report(db: Session, factory_id: str, investigation_id: str | None = None) -> dict[str, Any]:
@@ -39,18 +40,24 @@ def build_investigation_report(db: Session, factory_id: str, investigation_id: s
     inv = next((x for x in investigations if x.id == investigation_id), investigations[0] if investigations else None)
 
     inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
-    batches = {b.id: b for b in db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()}
-    machines = {m.id: m for m in db.query(Machine).filter(Machine.factory_id == factory_id).all()}
-    lots = {l.id: l for l in db.query(MaterialLot).filter(MaterialLot.factory_id == factory_id).all()}
-    suppliers = {s.id: s for s in db.query(Supplier).filter(Supplier.factory_id == factory_id).all()}
+    batches, lots, suppliers, machines = load_factory_entities(db, factory_id)
+    preloaded = {
+        "inspections": inspections,
+        "batches": batches,
+        "lots": lots,
+        "suppliers": suppliers,
+        "machines": machines,
+        "investigations": investigations,
+    }
 
-    rca = run_root_cause_analysis(db, factory_id)
+    rca = run_root_cause_analysis(db, factory_id, preloaded=preloaded)
     impact = analyze_affected_batches(
         db,
         factory_id,
         lot_id=inv.suspected_factor_id if inv and inv.suspected_factor_type == "material_lot" else None,
         machine_id=inv.suspected_factor_id if inv and inv.suspected_factor_type == "machine" else None,
         supplier_id=inv.suspected_factor_id if inv and inv.suspected_factor_type == "supplier" else None,
+        preloaded=preloaded,
     )
 
     defective_inspections = [i for i in inspections if i.is_defective]
@@ -151,9 +158,6 @@ def build_investigation_report(db: Session, factory_id: str, investigation_id: s
             for a in actions
         ],
     }
-
-
-from app.services.utils import PdfLineWriter, sanitize_csv_cell
 
 
 def export_report_csv(report: dict[str, Any]) -> bytes:

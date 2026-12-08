@@ -150,6 +150,7 @@ export default function ExperimentPlannerPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          factory_id: factoryId,
           group_a_tested: Number(f.aTested),
           group_a_defects: Number(f.aDef),
           group_b_tested: Number(f.bTested),
@@ -202,7 +203,7 @@ export default function ExperimentPlannerPage() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#9E3A33]" /> {error}
         </div>
       )}
@@ -213,8 +214,8 @@ export default function ExperimentPlannerPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">Target Investigation</label>
-            <select value={invId} onChange={(e) => setInvId(e.target.value)} className="qg-input w-full text-xs px-2.5 py-1.5">
+            <label htmlFor="exp-inv" className="block text-[11px] font-semibold text-[#29343A] mb-1">Target Investigation</label>
+            <select id="exp-inv" value={invId} onChange={(e) => setInvId(e.target.value)} className="qg-input w-full text-xs px-2.5 py-1.5">
               {investigations.map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.title}
@@ -223,10 +224,11 @@ export default function ExperimentPlannerPage() {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <label htmlFor="exp-lot" className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Suspected Material Lot (Optional)
             </label>
             <select
+              id="exp-lot"
               value={lotId}
               onChange={(e) => setLotId(e.target.value)}
               className="qg-input w-full text-xs font-mono-tech px-2.5 py-1.5"
@@ -240,10 +242,11 @@ export default function ExperimentPlannerPage() {
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <label htmlFor="exp-machine" className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Suspected Machine (Optional)
             </label>
             <select
+              id="exp-machine"
               value={machineId}
               onChange={(e) => setMachineId(e.target.value)}
               className="qg-input w-full text-xs font-mono-tech px-2.5 py-1.5"
@@ -260,10 +263,11 @@ export default function ExperimentPlannerPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <label htmlFor="exp-hyp-a" className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Hypothesis A Override (Optional)
             </label>
             <input
+              id="exp-hyp-a"
               type="text"
               placeholder="e.g., Raw-material lot porosity is driving cracks..."
               value={hypA}
@@ -272,10 +276,11 @@ export default function ExperimentPlannerPage() {
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+            <label htmlFor="exp-hyp-b" className="block text-[11px] font-semibold text-[#29343A] mb-1">
               Hypothesis B Override (Optional)
             </label>
             <input
+              id="exp-hyp-b"
               type="text"
               placeholder="e.g., Machine spindle runout or coolant drop is driving defects..."
               value={hypB}
@@ -364,8 +369,9 @@ export default function ExperimentPlannerPage() {
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     <div>
-                      <label className="block text-[11px] text-[#556068] mb-1">Group A Tested</label>
+                      <label htmlFor={`exp-a-tested-${exp.id}`} className="block text-[11px] text-[#556068] mb-1">Group A Tested</label>
                       <input
+                        id={`exp-a-tested-${exp.id}`}
                         type="number"
                         min={1}
                         value={form.aTested}
@@ -376,8 +382,9 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#556068] mb-1">Group A Defects</label>
+                      <label htmlFor={`exp-a-def-${exp.id}`} className="block text-[11px] text-[#556068] mb-1">Group A Defects</label>
                       <input
+                        id={`exp-a-def-${exp.id}`}
                         type="number"
                         min={0}
                         value={form.aDef}
@@ -388,8 +395,9 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#556068] mb-1">Group B Tested</label>
+                      <label htmlFor={`exp-b-tested-${exp.id}`} className="block text-[11px] text-[#556068] mb-1">Group B Tested</label>
                       <input
+                        id={`exp-b-tested-${exp.id}`}
                         type="number"
                         min={1}
                         value={form.bTested}
@@ -400,8 +408,9 @@ export default function ExperimentPlannerPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#556068] mb-1">Group B Defects</label>
+                      <label htmlFor={`exp-b-def-${exp.id}`} className="block text-[11px] text-[#556068] mb-1">Group B Defects</label>
                       <input
+                        id={`exp-b-def-${exp.id}`}
                         type="number"
                         min={0}
                         value={form.bDef}
@@ -415,6 +424,7 @@ export default function ExperimentPlannerPage() {
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
+                      aria-label="Physical observations from controlled run"
                       value={form.notes}
                       onChange={(e) =>
                         setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, notes: e.target.value } })

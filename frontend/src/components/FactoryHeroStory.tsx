@@ -44,6 +44,7 @@ export function FactoryHeroStory(props: HeroStoryProps) {
   const { setIntroCompleted } = useFactory();
   const runwayRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef(0);
+  const lastQuantizedProgressRef = useRef(-1);
   const skippingRef = useRef(false);
   const [progress, setProgress] = useState(0);
   const [stageInView, setStageInView] = useState(true);
@@ -111,7 +112,11 @@ export function FactoryHeroStory(props: HeroStoryProps) {
             onUpdate: (self) => {
               const nextP = clamp01(self.progress);
               progressRef.current = nextP;
-              setProgress(nextP);
+              const quantized = Math.round(nextP * 25) / 25;
+              if (quantized !== lastQuantizedProgressRef.current) {
+                lastQuantizedProgressRef.current = quantized;
+                setProgress(quantized);
+              }
               syncIntroVisibility(nextP);
             },
           });
@@ -351,16 +356,22 @@ export function FactoryHeroStory(props: HeroStoryProps) {
               </div>
 
               {/* Clean Reduced-Motion / Quick Stage Stepper Pill on Right Edge */}
-              <div className="pointer-events-auto hidden md:flex items-center gap-1 bg-[#29343A]/88 border border-white/15 rounded-md px-2 py-1 text-[11px] font-mono-tech text-[#C7CFD5] shrink-0">
+              <div
+                role="group"
+                aria-label="Walkthrough stages"
+                className="pointer-events-auto hidden md:flex items-center gap-1 bg-[#29343A]/88 border border-white/15 rounded-md px-2 py-1 text-[11px] font-mono-tech text-[#C7CFD5] shrink-0"
+              >
                 {[
-                  { label: "01", target: 0.04, active: p < 0.24 },
-                  { label: "02", target: 0.34, active: p >= 0.24 && p < 0.50 },
-                  { label: "03", target: 0.62, active: p >= 0.50 && p < 0.75 },
-                  { label: "04", target: 0.88, active: p >= 0.75 },
+                  { label: "01", title: "Facility Exterior Approach", target: 0.04, active: p < 0.24 },
+                  { label: "02", title: "Manufacturing & Machining Floor", target: 0.34, active: p >= 0.24 && p < 0.50 },
+                  { label: "03", title: "Optical Quality Inspection", target: 0.62, active: p >= 0.50 && p < 0.75 },
+                  { label: "04", title: "Root Cause & Production Lineage", target: 0.88, active: p >= 0.75 },
                 ].map((s) => (
                   <button
                     key={s.label}
                     type="button"
+                    aria-pressed={s.active}
+                    aria-label={`Stage ${s.label}: ${s.title}`}
                     onClick={() => jumpToStage(s.target)}
                     className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
                       s.active ? "bg-[#FFE5D9] text-[#29343A] font-semibold" : "hover:bg-white/10"
@@ -377,7 +388,7 @@ export function FactoryHeroStory(props: HeroStoryProps) {
               <div className="bg-[#29343A]/88 border border-white/15 rounded-md px-3 py-1.5 sm:px-4 sm:py-2.5 text-white max-w-xl shadow-md">
                 <div className="flex items-center gap-2 text-[10px] font-mono-tech uppercase tracking-wider text-[#FFE5D9]">
                   <span>Stage {activeCaption.step} / 04</span>
-                  <span className="text-[#8E9AA3]">·</span>
+                  <span className="text-[#C7CFD5]" aria-hidden="true">·</span>
                   <span className="text-[#D8DEE2]">{activeCaption.label}</span>
                 </div>
                 <p className="hidden sm:block text-xs text-[#E8ECEF] mt-0.5 leading-snug">{activeCaption.detail}</p>

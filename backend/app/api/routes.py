@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import io
 import json
 import uuid
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 import pandas as pd
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ from app.db.models import (
 )
 from app.models.schemas import (
     BatchStatusUpdateRequest,
+    BulkVisionExportCsvRequest,
     CorrectiveActionCreateRequest,
     CorrectiveActionUpdateRequest,
     DefectFingerprintGenerateRequest,
@@ -119,8 +121,40 @@ def list_factories(db: Session = Depends(get_db)):
     ]
 
 
+def _verify_factory_scope(
+    record_factory_id: str,
+    query_factory_id: Optional[str],
+    payload_factory_id: Optional[str],
+    resource_label: str,
+) -> None:
+    """Enforce mandatory factory_id scoping on mutations without an auth session layer."""
+    raw_query = query_factory_id.strip() if isinstance(query_factory_id, str) else ""
+    raw_payload = payload_factory_id.strip() if isinstance(payload_factory_id, str) else ""
+    if raw_query and raw_payload and raw_query != raw_payload:
+        raise HTTPException(status_code=400, detail="Conflicting factory_id between query and payload.")
+    expected_factory = raw_query or raw_payload
+    if not expected_factory:
+        raise HTTPException(status_code=400, detail="factory_id is required for factory-scoped mutations.")
+    if record_factory_id != expected_factory:
+        raise HTTPException(status_code=403, detail=f"{resource_label} does not belong to the specified factory.")
+
+
 @router.post("/demo/reset")
-def reset_demo(db: Session = Depends(get_db)):
+def reset_demo(
+    x_demo_reset_token: Optional[str] = Header(None, alias="X-Demo-Reset-Token"),
+    db: Session = Depends(get_db),
+):
+    token_header = x_demo_reset_token.strip() if isinstance(x_demo_reset_token, str) else ""
+    is_prod = settings.ENVIRONMENT.strip().lower() == "production"
+    configured_token = settings.DEMO_RESET_TOKEN
+    if is_prod or configured_token:
+        if not configured_token:
+            raise HTTPException(
+                status_code=403,
+                detail="Demo reset is disabled in production unless DEMO_RESET_TOKEN is configured.",
+            )
+        if not hmac.compare_digest(token_header, configured_token):
+            raise HTTPException(status_code=403, detail="Invalid or missing X-Demo-Reset-Token.")
     result = reset_and_seed_demo_data(db)
     return result
 
@@ -544,14 +578,11 @@ def analyze_bulk_zip_images(
 
 
 @router.post("/vision/bulk-export-csv")
-def export_bulk_vision_csv(payload: dict):
+def export_bulk_vision_csv(payload: BulkVisionExportCsvRequest):
     """Export bulk ONNX inference results as a downloadable CSV report."""
-    results = payload.get("results")
-    if not isinstance(results, list) or not results:
-        raise HTTPException(status_code=400, detail="Provide non-empty bulk results to export CSV.")
-    raw_name = str(payload.get("archive_name") or "bulk_vision_results").replace(".zip", "")
+    raw_name = str(payload.archive_name or "bulk_vision_results").replace(".zip", "")
     safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in raw_name).strip("_") or "bulk_vision"
-    csv_text = build_bulk_results_csv(results)
+    csv_text = build_bulk_results_csv([item.model_dump() for item in payload.results])
     return StreamingResponse(
         io.BytesIO(csv_text.encode("utf-8")),
         media_type="text/csv",
@@ -656,10 +687,16 @@ def get_affected_batches(
 
 
 @router.patch("/batches/{batch_id}/status")
-def update_batch_status(batch_id: str, payload: BatchStatusUpdateRequest, db: Session = Depends(get_db)):
+def update_batch_status(
+    batch_id: str,
+    payload: BatchStatusUpdateRequest,
+    factory_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     batch = db.query(ProductionBatch).filter(ProductionBatch.id == batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found.")
+    _verify_factory_scope(batch.factory_id, factory_id, payload.factory_id, "Batch")
     batch.investigation_status = payload.investigation_status
     if payload.investigation_status == "verified_defect":
         batch.dispatch_status = "quarantined"
@@ -739,8 +776,13 @@ def create_experiment_plan(payload: ExperimentGenerateRequest, db: Session = Dep
 def submit_experiment_outcome(
     experiment_id: str,
     payload: ExperimentOutcomeRequest,
+    factory_id: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
+    plan = db.query(ExperimentPlan).filter(ExperimentPlan.id == experiment_id).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Experiment not found.")
+    _verify_factory_scope(plan.factory_id, factory_id, payload.factory_id, "Experiment")
     try:
         return record_experiment_outcome(
             db,
@@ -799,10 +841,16 @@ def create_action(payload: CorrectiveActionCreateRequest, db: Session = Depends(
 
 
 @router.patch("/actions/{action_id}")
-def update_action(action_id: str, payload: CorrectiveActionUpdateRequest, db: Session = Depends(get_db)):
+def update_action(
+    action_id: str,
+    payload: CorrectiveActionUpdateRequest,
+    factory_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     act = db.query(CorrectiveAction).filter(CorrectiveAction.id == action_id).first()
     if not act:
         raise HTTPException(status_code=404, detail="Action not found.")
+    _verify_factory_scope(act.factory_id, factory_id, payload.factory_id, "Corrective action")
     act.status = payload.status
     if payload.notes:
         act.notes = payload.notes

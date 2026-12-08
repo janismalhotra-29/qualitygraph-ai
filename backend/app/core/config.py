@@ -52,6 +52,7 @@ class Settings:
     DATABASE_URL: str = _resolve_database_url()
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    DEMO_RESET_TOKEN: str = os.getenv("DEMO_RESET_TOKEN", "").strip()
     CORS_ORIGINS: list[str] = [
         o.strip().rstrip("/")
         for o in os.getenv(

@@ -356,9 +356,9 @@ export default function DefectDetectionStudioPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#29343A] mb-1.5">
+            <span className="block text-xs font-semibold text-[#29343A] mb-1.5">
               1. Upload Component Image (PNG / JPG / WEBP, max 10 MB)
-            </label>
+            </span>
             <label className="flex flex-col items-center justify-center border border-dashed border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md p-4 cursor-pointer transition-colors">
               <Upload className="w-5 h-5 text-[#9E4F36] mb-1.5" />
               <span className="text-xs font-medium text-[#29343A]">
@@ -369,7 +369,7 @@ export default function DefectDetectionStudioPage() {
                   ? "NEU-DET classes: crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches"
                   : "Synthetic RF classes: normal, scratches, cracks, pitting, surface_defect, dents"}
               </span>
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={handleFileChange} className="hidden" />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={handleFileChange} className="sr-only" />
             </label>
           </div>
 
@@ -384,6 +384,7 @@ export default function DefectDetectionStudioPage() {
                   <button
                     key={s.key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => handlePickSample(s)}
                     className={`text-left border rounded-md p-1.5 transition-colors cursor-pointer ${
                       active
@@ -423,10 +424,11 @@ export default function DefectDetectionStudioPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+              <label htmlFor="studio-product-code" className="block text-[11px] font-semibold text-[#29343A] mb-1">
                 Product / Serial Code *
               </label>
               <input
+                id="studio-product-code"
                 type="text"
                 required
                 value={productCode}
@@ -435,10 +437,11 @@ export default function DefectDetectionStudioPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+              <label htmlFor="studio-product-category" className="block text-[11px] font-semibold text-[#29343A] mb-1">
                 Product Category *
               </label>
               <select
+                id="studio-product-category"
                 value={productCategory}
                 onChange={(e) => setProductCategory(e.target.value)}
                 className="qg-input w-full text-xs px-2.5 py-1.5"
@@ -451,10 +454,11 @@ export default function DefectDetectionStudioPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+              <label htmlFor="studio-inspection-type" className="block text-[11px] font-semibold text-[#29343A] mb-1">
                 Inspection Type
               </label>
               <select
+                id="studio-inspection-type"
                 value={inspectionType}
                 onChange={(e) => setInspectionType(e.target.value)}
                 className="qg-input w-full text-xs px-2.5 py-1.5"
@@ -465,10 +469,11 @@ export default function DefectDetectionStudioPage() {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#29343A] mb-1">
+              <label htmlFor="studio-batch-id" className="block text-[11px] font-semibold text-[#29343A] mb-1">
                 Production Batch
               </label>
               <select
+                id="studio-batch-id"
                 value={batchId}
                 onChange={(e) => setBatchId(e.target.value)}
                 className="qg-input w-full text-xs font-mono-tech px-2.5 py-1.5"
@@ -647,8 +652,8 @@ export default function DefectDetectionStudioPage() {
                               <div
                                 className={`h-full ${
                                   cls === (result.dataset_label || result.predicted_defect_category)
-                                    ? "bg-[#E9A184]"
-                                    : "bg-[#78838A]"
+                                    ? "bg-[#C26B4E]"
+                                    : "bg-[#556068]"
                                 }`}
                                 style={{ width: `${Math.max(2, prob * 100)}%` }}
                               />
@@ -780,7 +785,7 @@ export default function DefectDetectionStudioPage() {
                       {h.overlay_path || h.image_path ? (
                         <img
                           src={mediaUrl(h.overlay_path || h.image_path)}
-                          alt={h.product_code}
+                          alt={`Recent inspection thumbnail for ${h.product_code} (${h.defect_category})`}
                           className="w-10 h-8 object-cover border border-[#E8E3DF] rounded"
                         />
                       ) : (

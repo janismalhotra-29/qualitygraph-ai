@@ -94,6 +94,8 @@ interface FactoryContextValue {
   setFactoryId: (id: string) => void;
   loadingFactories: boolean;
   resettingDemo: boolean;
+  resetDemoError: string | null;
+  clearResetDemoError: () => void;
   refreshTick: number;
   triggerRefresh: () => void;
   resetDemoData: () => Promise<void>;
@@ -112,6 +114,7 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
   const [factoryId, setFactoryId] = useState<string>("fac_precision_forge");
   const [loadingFactories, setLoadingFactories] = useState<boolean>(true);
   const [resettingDemo, setResettingDemo] = useState<boolean>(false);
+  const [resetDemoError, setResetDemoError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState<number>(0);
   const [demoTourOpen, setDemoTourOpen] = useState<boolean>(false);
   const [currentDemoStep, setCurrentDemoStep] = useState<number>(1);
@@ -140,13 +143,26 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
     setRefreshTick((t) => t + 1);
   }, []);
 
+  const clearResetDemoError = useCallback(() => {
+    setResetDemoError(null);
+  }, []);
+
   const resetDemoData = useCallback(async () => {
+    setResetDemoError(null);
     setResettingDemo(true);
     try {
       await apiFetch("/api/demo/reset", { method: "POST" });
       await loadFactories();
       setFactoryId("fac_precision_forge");
       setRefreshTick((t) => t + 1);
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : "";
+      const isProdBlocked = /403|disabled in production|DEMO_RESET_TOKEN/i.test(rawMsg);
+      setResetDemoError(
+        isProdBlocked
+          ? "Demo dataset reset is disabled in production."
+          : "Unable to reset demo dataset right now. Please try again."
+      );
     } finally {
       setResettingDemo(false);
     }
@@ -163,6 +179,8 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
         setFactoryId,
         loadingFactories,
         resettingDemo,
+        resetDemoError,
+        clearResetDemoError,
         refreshTick,
         triggerRefresh,
         resetDemoData,

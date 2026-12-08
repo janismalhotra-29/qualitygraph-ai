@@ -15,6 +15,7 @@ from app.db.models import (
     ProductionBatch,
     Supplier,
 )
+from app.services.utils import load_factory_entities
 
 STATUS_LABELS = {
     "needs_inspection": "Needs inspection",
@@ -31,14 +32,24 @@ def analyze_affected_batches(
     lot_id: str | None = None,
     machine_id: str | None = None,
     supplier_id: str | None = None,
+    preloaded: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Trace all batches sharing suspected material lots, suppliers, or machines without falsely declaring defects."""
-    batches = db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()
-    lots = {l.id: l for l in db.query(MaterialLot).filter(MaterialLot.factory_id == factory_id).all()}
-    suppliers = {s.id: s for s in db.query(Supplier).filter(Supplier.factory_id == factory_id).all()}
-    machines = {m.id: m for m in db.query(Machine).filter(Machine.factory_id == factory_id).all()}
-    inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
-    investigations = db.query(Investigation).filter(Investigation.factory_id == factory_id).all()
+    if preloaded is not None:
+        batch_map = preloaded["batches"]
+        lots = preloaded["lots"]
+        suppliers = preloaded["suppliers"]
+        machines = preloaded["machines"]
+        inspections = preloaded["inspections"]
+        investigations = preloaded.get("investigations")
+    else:
+        batch_map, lots, suppliers, machines = load_factory_entities(db, factory_id)
+        inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
+        investigations = None
+
+    batches = list(batch_map.values())
+    if investigations is None:
+        investigations = db.query(Investigation).filter(Investigation.factory_id == factory_id).all()
 
     # Auto-infer focus from active critical/high investigation if not explicitly provided
     if not lot_id and not machine_id and not supplier_id:

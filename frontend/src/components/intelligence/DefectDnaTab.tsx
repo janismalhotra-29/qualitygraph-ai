@@ -126,7 +126,7 @@ export function DefectDnaTab() {
   }, [factoryId, selectedInspId]);
 
   if (loading && items.length === 0) {
-    return <div className="qg-panel p-8 text-xs text-[#65717A]">Loading Defect DNA fingerprints...</div>;
+    return <div role="status" aria-live="polite" className="qg-panel p-8 text-xs text-[#556068]">Loading Defect DNA fingerprints...</div>;
   }
 
   return (
@@ -141,7 +141,7 @@ export function DefectDnaTab() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
@@ -168,6 +168,7 @@ export function DefectDnaTab() {
         </div>
         <button
           type="button"
+          aria-pressed={showOverlay}
           onClick={() => setShowOverlay((v) => !v)}
           className="px-3 py-1.5 text-xs font-medium bg-white hover:bg-[#FFF4EF] border border-[#E8E3DF] rounded-md text-[#29343A] cursor-pointer"
         >
@@ -184,10 +185,10 @@ export function DefectDnaTab() {
                   <div className="text-[11px] font-mono-tech text-[#556068]">
                     {simData.target.model_version} · {simData.target.embedding_dim}-D descriptor
                   </div>
-                  <h3 className="text-sm font-semibold text-[#29343A] mt-0.5">
+                  <h2 className="text-sm font-semibold text-[#29343A] mt-0.5">
                     {simData.target.product_code} —{" "}
                     <span className="capitalize">{simData.target.defect_category.replace("_", " ")}</span>
-                  </h3>
+                  </h2>
                 </div>
                 <StatusBadge
                   value="verified_defect"
@@ -238,7 +239,7 @@ export function DefectDnaTab() {
 
             <div className="qg-panel p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#29343A]">Side-by-Side Defect Comparison</h3>
+                <h2 className="text-sm font-semibold text-[#29343A]">Side-by-Side Defect Comparison</h2>
                 {compareMatch && (
                   <span className="font-mono-tech text-xs font-semibold text-[#2E6F56]">
                     Visual Similarity: {compareMatch.similarity_pct}%
@@ -258,7 +259,7 @@ export function DefectDnaTab() {
                           ? simData.target.overlay_path || simData.target.image_path
                           : simData.target.image_path
                       )}
-                      alt={simData.target.product_code}
+                      alt={`Target inspection ${simData.target.product_code} (${simData.target.defect_category.replace("_", " ")})`}
                       className="w-full h-44 object-contain bg-[#29343A] rounded"
                     />
                   )}
@@ -286,7 +287,7 @@ export function DefectDnaTab() {
                             ? compareMatch.fingerprint.overlay_path || compareMatch.fingerprint.image_path
                             : compareMatch.fingerprint.image_path
                         )}
-                        alt={compareMatch.fingerprint.product_code}
+                        alt={`Similar inspection ${compareMatch.fingerprint.product_code} (${compareMatch.similarity_pct}% visual match)`}
                         className="w-full h-44 object-contain bg-[#29343A] rounded"
                       />
                     )}
@@ -315,9 +316,9 @@ export function DefectDnaTab() {
 
           <div className="lg:col-span-5 qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-[#9E4F36]" /> Visually Similar Inspections
-              </h3>
+              </h2>
               <span className="text-[11px] font-mono-tech text-[#556068]">Click row to compare</span>
             </div>
             <div className="divide-y divide-[#EFECE8] max-h-[540px] overflow-y-auto">
@@ -327,6 +328,7 @@ export function DefectDnaTab() {
                   <button
                     key={m.fingerprint.inspection_id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setCompareMatch(m)}
                     className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                       active ? "bg-[#FFE5D9]/65 border-l-2 border-l-[#B9684D]" : "hover:bg-[#FFF4EF]/65"

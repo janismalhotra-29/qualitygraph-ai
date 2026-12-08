@@ -221,8 +221,9 @@ export function BlastRadiusTab() {
     <div className="space-y-4">
       <div className="qg-panel p-4 flex flex-wrap items-center gap-3">
         <Network className="w-4 h-4 text-[#9E4F36]" />
-        <label className="text-xs font-semibold text-[#29343A]">Suspected Source Type:</label>
+        <label htmlFor="blast-source-type" className="text-xs font-semibold text-[#29343A]">Suspected Source Type:</label>
         <select
+          id="blast-source-type"
           value={sourceType}
           onChange={(e) => {
             setSourceType(e.target.value);
@@ -237,8 +238,9 @@ export function BlastRadiusTab() {
           <option value="shift">Production Shift</option>
         </select>
 
-        <label className="text-xs font-semibold text-[#29343A]">Entity:</label>
+        <label htmlFor="blast-source-id" className="text-xs font-semibold text-[#29343A]">Entity:</label>
         <select
+          id="blast-source-id"
           value={sourceId}
           onChange={(e) => setSourceId(e.target.value)}
           className="qg-input text-xs font-mono-tech px-2.5 py-1.5 min-w-[230px]"
@@ -252,7 +254,7 @@ export function BlastRadiusTab() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
@@ -315,9 +317,13 @@ export function BlastRadiusTab() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 h-[460px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative">
+            <div
+              role="region"
+              aria-label="Downstream blast radius lineage graph"
+              className="lg:col-span-8 h-[460px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative"
+            >
               {loading && (
-                <div className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
+                <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
                   Tracing Production Blast Radius...
                 </div>
               )}
@@ -341,9 +347,9 @@ export function BlastRadiusTab() {
             </div>
 
             <div className="lg:col-span-4 qg-panel p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-[#29343A] border-b border-[#E8E3DF] pb-2">
+              <h2 className="text-sm font-semibold text-[#29343A] border-b border-[#E8E3DF] pb-2">
                 Node Production Record &amp; Evidence
-              </h3>
+              </h2>
               {!selectedNode ? (
                 <p className="text-xs text-[#556068]">
                   Click any node in the Blast Radius graph to open its corresponding production record and relationship
@@ -383,9 +389,9 @@ export function BlastRadiusTab() {
 
           <div className="qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-[#9E4F36]" /> Downstream Affected Batch Traceability
-              </h3>
+              </h2>
               <span className="text-xs font-mono-tech text-[#556068]">Source: {data.source.code}</span>
             </div>
             <div className="overflow-x-auto">

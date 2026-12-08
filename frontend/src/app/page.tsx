@@ -196,7 +196,7 @@ export default function ExecutiveOverviewPage() {
       await apiFetch(`/api/actions/${actionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
+        body: JSON.stringify({ factory_id: factoryId, status: next }),
       });
       triggerRefresh();
     } catch (err) {
@@ -270,8 +270,8 @@ export default function ExecutiveOverviewPage() {
 
   if (error && !data) {
     return (
-      <div className="qg-panel border-[#E9A184] p-6 text-[#29343A] mt-6">
-        <h2 className="text-sm font-semibold">Unable to connect to QUALITYGRAPH AI backend</h2>
+      <div role="alert" className="qg-panel border-[#E9A184] p-6 text-[#29343A] mt-6">
+        <h1 className="text-sm font-semibold">Unable to connect to QUALITYGRAPH AI backend</h1>
         <p className="text-xs mt-1 text-[#556068]">{error}</p>
         <button
           type="button"
@@ -378,7 +378,7 @@ export default function ExecutiveOverviewPage() {
           {/* Date Range Filter Control */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-mono-tech uppercase text-[#556068]">Window:</span>
-            <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs">
+            <div role="group" aria-label="Date range window" className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs">
               {(
                 [
                   { id: "7d", label: "7 Days" },
@@ -389,6 +389,7 @@ export default function ExecutiveOverviewPage() {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={dateWindow === opt.id}
                   onClick={() => setDateWindow(opt.id)}
                   className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                     dateWindow === opt.id
@@ -544,7 +545,7 @@ export default function ExecutiveOverviewPage() {
             </div>
 
             {/* Metric Switcher */}
-            <div className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs self-start">
+            <div role="group" aria-label="Trend metric selector" className="inline-flex border border-[#E8E3DF] rounded-md overflow-hidden bg-white text-xs self-start">
               {(
                 [
                   { id: "defect_rate_pct", label: "Defect Rate" },
@@ -555,6 +556,7 @@ export default function ExecutiveOverviewPage() {
                 <button
                   key={m.id}
                   type="button"
+                  aria-pressed={trendMetric === m.id}
                   onClick={() => setTrendMetric(m.id)}
                   className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                     trendMetric === m.id
@@ -568,7 +570,8 @@ export default function ExecutiveOverviewPage() {
             </div>
           </div>
 
-          <div className="h-72 w-full">
+          <div className="h-72 w-full" role="img" aria-label={`Production and quality ${metricLabel} trend chart across ${visibleTrend.length} days`}>
+            <div className="w-full h-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={visibleTrend} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
                 <defs>
@@ -580,11 +583,11 @@ export default function ExecutiveOverviewPage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: "#78838A" }}
+                  tick={{ fontSize: 11, fill: "#556068" }}
                   tickFormatter={(v) => String(v).slice(5)}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "#78838A" }}
+                  tick={{ fontSize: 11, fill: "#556068" }}
                   unit={trendMetric === "defect_rate_pct" ? "%" : ""}
                 />
                 <Tooltip
@@ -612,6 +615,16 @@ export default function ExecutiveOverviewPage() {
                 />
               </AreaChart>
             </ResponsiveContainer>
+            </div>
+            {visibleTrend.length > 0 && (
+              <ul className="sr-only" aria-label={`Daily ${metricLabel} summary`}>
+                {visibleTrend.map((row) => (
+                  <li key={row.date}>
+                    {row.date}: {row.defect_rate_pct}% defect rate, {row.defective} defective of {row.total_inspected} inspected
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE8] text-xs text-[#556068]">
@@ -649,7 +662,8 @@ export default function ExecutiveOverviewPage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               {/* Donut Visualization */}
-              <div className="lg:col-span-4 h-56 relative">
+              <div className="lg:col-span-4 h-56 relative" role="img" aria-label="Defect category distribution donut chart">
+                <div className="w-full h-full" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -684,6 +698,7 @@ export default function ExecutiveOverviewPage() {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               </div>
 
               {/* Clickable Category Bars + Active Category Summary */}
@@ -695,6 +710,7 @@ export default function ExecutiveOverviewPage() {
                       <button
                         key={item.category}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setSelectedCategory(item.category)}
                         className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
                           active
@@ -798,7 +814,8 @@ export default function ExecutiveOverviewPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-8 h-48 w-full">
+            <div className="lg:col-span-8 h-48 w-full" role="img" aria-label="Horizontal bar chart of defect rate percentage by machine">
+              <div className="w-full h-full" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={(data.defects_by_machine || []).slice(0, 5)}
@@ -806,7 +823,7 @@ export default function ExecutiveOverviewPage() {
                   margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: "#78838A" }} unit="%" />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: "#556068" }} unit="%" />
                   <YAxis type="category" dataKey="machine_code" tick={{ fontSize: 11, fill: "#29343A" }} width={95} />
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
@@ -819,12 +836,22 @@ export default function ExecutiveOverviewPage() {
                     {(data.defects_by_machine || []).slice(0, 5).map((m) => (
                       <Cell
                         key={m.machine_id}
-                        fill={m.defect_rate_pct >= 15 ? "#B9684D" : m.defect_rate_pct >= 8 ? "#E9A184" : "#2E6F56"}
+                        fill={m.defect_rate_pct >= 15 ? "#9E4F36" : m.defect_rate_pct >= 8 ? "#C26B4E" : "#2E6F56"}
                       />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+              </div>
+              {(data.defects_by_machine || []).length > 0 && (
+                <ul className="sr-only" aria-label="Machine defect rate breakdown">
+                  {(data.defects_by_machine || []).slice(0, 5).map((m) => (
+                    <li key={m.machine_id}>
+                      {m.machine_code}: {m.defect_rate_pct}% defect rate ({m.defective} defective of {m.total})
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </section>
@@ -833,13 +860,13 @@ export default function ExecutiveOverviewPage() {
         <section aria-label="Risk & Intelligence" className="qg-panel p-6 sm:p-7 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h3 className="text-base font-semibold text-[#29343A] tracking-tight">Risk &amp; Intelligence</h3>
+              <h2 className="text-base font-semibold text-[#29343A] tracking-tight">Risk &amp; Intelligence</h2>
               <p className="text-xs text-[#556068]">
                 Priority quality signals across root causes, material lots, machines, and downstream batch exposure.
               </p>
             </div>
 
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F2EE] border border-[#E8E3DF]/80 text-xs self-start">
+            <div role="tablist" aria-label="Risk and intelligence categories" className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F5F2EE] border border-[#E8E3DF]/80 text-xs self-start">
               {(
                 [
                   { id: "root_cause", label: "Root Cause Insights" },
@@ -851,6 +878,8 @@ export default function ExecutiveOverviewPage() {
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={intelTab === tab.id}
                   onClick={() => setIntelTab(tab.id)}
                   className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     intelTab === tab.id

@@ -20,6 +20,7 @@ from app.db.models import (
     ProductionBatch,
     Supplier,
 )
+from app.services.utils import load_factory_entities
 
 
 def _wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -38,10 +39,8 @@ def get_dashboard_overview(db: Session, factory_id: str) -> dict[str, Any]:
         raise ValueError(f"Factory '{factory_id}' not found.")
 
     inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
-    batches = db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()
-    machines = {m.id: m for m in db.query(Machine).filter(Machine.factory_id == factory_id).all()}
-    lots = {l.id: l for l in db.query(MaterialLot).filter(MaterialLot.factory_id == factory_id).all()}
-    suppliers = {s.id: s for s in db.query(Supplier).filter(Supplier.factory_id == factory_id).all()}
+    batch_map, lots, suppliers, machines = load_factory_entities(db, factory_id)
+    batches = list(batch_map.values())
     investigations = (
         db.query(Investigation)
         .filter(Investigation.factory_id == factory_id)
@@ -49,8 +48,6 @@ def get_dashboard_overview(db: Session, factory_id: str) -> dict[str, Any]:
         .all()
     )
     actions = db.query(CorrectiveAction).filter(CorrectiveAction.factory_id == factory_id).all()
-
-    batch_map = {b.id: b for b in batches}
 
     total_inspected = len(inspections)
     defective_count = sum(1 for i in inspections if i.is_defective)
@@ -60,10 +57,14 @@ def get_dashboard_overview(db: Session, factory_id: str) -> dict[str, Any]:
     flagged_batches = [b for b in batches if b.investigation_status in flagged_statuses]
     potentially_affected_inventory = sum(b.quantity_produced for b in flagged_batches)
 
-    # Estimate scrap/rework cost conservatively from defective proportion of flagged/quarantined batches + inspected rejects
+    # Pre-group inspections by batch_id for O(B + I) scrap/rework cost estimation
+    inspections_by_batch: dict[str, list[InspectionRecord]] = defaultdict(list)
+    for insp in inspections:
+        inspections_by_batch[insp.batch_id].append(insp)
+
     est_cost = 0.0
     for b in batches:
-        b_insp = [i for i in inspections if i.batch_id == b.id]
+        b_insp = inspections_by_batch.get(b.id)
         if b_insp:
             b_rate = sum(1 for i in b_insp if i.is_defective) / len(b_insp)
             est_cost += b.quantity_produced * b_rate * b.unit_cost_usd
@@ -282,16 +283,22 @@ def run_root_cause_analysis(
     db: Session,
     factory_id: str,
     defect_category_filter: str | None = None,
+    preloaded: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run Fisher exact tests and relative risk analysis across all production factors."""
-    inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
+    if preloaded is not None:
+        inspections = list(preloaded["inspections"])
+        batches = preloaded["batches"]
+        lots = preloaded["lots"]
+        suppliers = preloaded["suppliers"]
+        machines = preloaded["machines"]
+    else:
+        inspections = db.query(InspectionRecord).filter(InspectionRecord.factory_id == factory_id).all()
+        batches, lots, suppliers, machines = load_factory_entities(db, factory_id)
+
     if defect_category_filter and defect_category_filter != "all":
         inspections = [i for i in inspections if (not i.is_defective) or i.defect_category == defect_category_filter]
 
-    batches = {b.id: b for b in db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()}
-    machines = {m.id: m for m in db.query(Machine).filter(Machine.factory_id == factory_id).all()}
-    lots = {l.id: l for l in db.query(MaterialLot).filter(MaterialLot.factory_id == factory_id).all()}
-    suppliers = {s.id: s for s in db.query(Supplier).filter(Supplier.factory_id == factory_id).all()}
     maint = db.query(MaintenanceRecord).filter(MaintenanceRecord.factory_id == factory_id).all()
 
     linked_inspections = [i for i in inspections if i.batch_id in batches]

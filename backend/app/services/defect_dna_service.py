@@ -20,6 +20,7 @@ from app.db.models import (
     ProductionBatch,
     Supplier,
 )
+from app.services.utils import load_factory_entities
 from app.services.vision_service import extract_surface_features
 
 
@@ -37,10 +38,7 @@ def _resolve_image_path(image_url: str | None) -> Path | None:
 
 
 def _build_lineage_map(db: Session, factory_id: str) -> dict[str, dict[str, Any]]:
-    batches = {b.id: b for b in db.query(ProductionBatch).filter(ProductionBatch.factory_id == factory_id).all()}
-    lots = {l.id: l for l in db.query(MaterialLot).filter(MaterialLot.factory_id == factory_id).all()}
-    suppliers = {s.id: s for s in db.query(Supplier).filter(Supplier.factory_id == factory_id).all()}
-    machines = {m.id: m for m in db.query(Machine).filter(Machine.factory_id == factory_id).all()}
+    batches, lots, suppliers, machines = load_factory_entities(db, factory_id)
 
     out: dict[str, dict[str, Any]] = {}
     for bid, b in batches.items():
@@ -66,7 +64,9 @@ def _build_lineage_map(db: Session, factory_id: str) -> dict[str, dict[str, Any]
     return out
 
 
-def generate_or_get_fingerprint(db: Session, inspection: InspectionRecord) -> DefectFingerprint:
+def generate_or_get_fingerprint(
+    db: Session, inspection: InspectionRecord, commit: bool = True
+) -> DefectFingerprint:
     """Extract and store a structured DefectFingerprint from an InspectionRecord and its image."""
     existing = (
         db.query(DefectFingerprint)
@@ -156,8 +156,9 @@ def generate_or_get_fingerprint(db: Session, inspection: InspectionRecord) -> De
         inspection_timestamp=inspection.inspection_date,
     )
     db.add(fp)
-    db.commit()
-    db.refresh(fp)
+    if commit:
+        db.commit()
+        db.refresh(fp)
     return fp
 
 
@@ -174,9 +175,13 @@ def ensure_factory_fingerprints(db: Session, factory_id: str) -> list[DefectFing
         .filter(DefectFingerprint.factory_id == factory_id)
         .all()
     }
+    created_any = False
     for insp in inspections:
         if insp.id not in existing_ids:
-            generate_or_get_fingerprint(db, insp)
+            generate_or_get_fingerprint(db, insp, commit=False)
+            created_any = True
+    if created_any:
+        db.commit()
     return (
         db.query(DefectFingerprint)
         .filter(DefectFingerprint.factory_id == factory_id)

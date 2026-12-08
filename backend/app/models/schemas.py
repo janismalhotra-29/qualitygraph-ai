@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FactoryOut(BaseModel):
@@ -94,6 +94,7 @@ class ExperimentGenerateRequest(BaseModel):
 
 
 class ExperimentOutcomeRequest(BaseModel):
+    factory_id: Optional[str] = None
     group_a_tested: int = Field(..., ge=1, le=100000)
     group_a_defects: int = Field(..., ge=0, le=100000)
     group_b_tested: int = Field(..., ge=1, le=100000)
@@ -102,6 +103,7 @@ class ExperimentOutcomeRequest(BaseModel):
 
 
 class BatchStatusUpdateRequest(BaseModel):
+    factory_id: Optional[str] = None
     investigation_status: str = Field(
         ...,
         pattern="^(cleared_after_inspection|needs_inspection|potentially_affected|under_investigation|verified_defect)$",
@@ -110,8 +112,26 @@ class BatchStatusUpdateRequest(BaseModel):
 
 
 class CorrectiveActionUpdateRequest(BaseModel):
+    factory_id: Optional[str] = None
     status: str = Field(..., pattern="^(pending|in_progress|verified)$")
     notes: Optional[str] = None
+
+
+class BulkVisionResultItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    filename: str = Field(..., min_length=1, max_length=255)
+    ground_truth: Optional[str] = None
+    predicted_class: str = ""
+    confidence: float = Field(0.0, ge=0.0, le=1.0)
+    detection_count: int = Field(0, ge=0)
+    bounding_boxes: list[dict[str, Any]] = Field(default_factory=list)
+    evaluation_status: Optional[str] = None
+
+
+class BulkVisionExportCsvRequest(BaseModel):
+    archive_name: Optional[str] = Field(default="bulk_vision_results", max_length=150)
+    results: list[BulkVisionResultItem] = Field(..., min_length=1, max_length=500)
 
 
 class CorrectiveActionCreateRequest(BaseModel):

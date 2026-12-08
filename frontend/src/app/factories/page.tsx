@@ -154,7 +154,15 @@ export default function FactoriesPage() {
                   return (
                     <tr
                       key={f.id}
+                      tabIndex={0}
+                      aria-selected={selected?.id === f.id}
                       onClick={() => setSelected(f)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelected(f);
+                        }
+                      }}
                       className={`qg-table-row cursor-pointer ${selected?.id === f.id ? "qg-table-row-selected" : ""}`}
                     >
                       <td className="py-3 px-4 font-semibold text-[#29343A]">{f.name}</td>

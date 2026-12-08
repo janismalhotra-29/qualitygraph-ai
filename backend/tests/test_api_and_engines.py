@@ -166,7 +166,7 @@ def test_root_cause_graph_impact_experiment_and_exports(db_session):
 
     upd = routes.update_batch_status(
         "bth_116",
-        BatchStatusUpdateRequest(investigation_status="under_investigation"),
+        BatchStatusUpdateRequest(factory_id="fac_precision_forge", investigation_status="under_investigation"),
         db=db_session,
     )
     assert upd["investigation_status"] == "under_investigation"
@@ -180,6 +180,7 @@ def test_root_cause_graph_impact_experiment_and_exports(db_session):
     out = routes.submit_experiment_outcome(
         exp["id"],
         ExperimentOutcomeRequest(
+            factory_id="fac_precision_forge",
             group_a_tested=15,
             group_a_defects=5,
             group_b_tested=15,

@@ -81,7 +81,7 @@ function ProductionBatchesContent() {
       await apiFetch(`/api/batches/${batchId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ investigation_status: nextStatus }),
+        body: JSON.stringify({ factory_id: factoryId, investigation_status: nextStatus }),
       });
       triggerRefresh();
     } catch (err) {
@@ -325,7 +325,15 @@ function ProductionBatchesContent() {
                 paged.map((b) => (
                   <tr
                     key={b.id}
+                    tabIndex={0}
+                    aria-selected={selected?.id === b.id}
                     onClick={() => setSelected(b)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(b);
+                      }
+                    }}
                     className={`qg-table-row cursor-pointer ${selected?.id === b.id ? "qg-table-row-selected" : ""}`}
                   >
                     <td className="py-2.5 px-4">

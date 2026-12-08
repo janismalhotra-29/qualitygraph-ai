@@ -466,6 +466,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     factoryId,
     setFactoryId,
     resettingDemo,
+    resetDemoError,
+    clearResetDemoError,
     resetDemoData,
     demoTourOpen,
     setDemoTourOpen,
@@ -634,6 +636,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+
+      {resetDemoError && (
+        <div
+          role="alert"
+          className="no-print max-w-[1440px] w-full mx-auto px-4 lg:px-6 pt-3"
+        >
+          <div className="flex items-center justify-between gap-3 rounded-md border border-[#ECCACA] bg-[#FBF0EF] px-3.5 py-2 text-xs text-[#9E3A33]">
+            <span>{resetDemoError}</span>
+            <button
+              type="button"
+              onClick={clearResetDemoError}
+              aria-label="Dismiss reset error"
+              className="px-2 py-0.5 rounded font-medium hover:bg-[#F5DADA] transition-colors cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content */}
       <main

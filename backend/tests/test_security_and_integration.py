@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import sys
@@ -13,7 +14,10 @@ import pytest
 from fastapi import HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
+from pydantic import ValidationError
 from starlette.datastructures import Headers
+from starlette.requests import Request
+from starlette.responses import Response
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
@@ -22,9 +26,16 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(BACKEND_DIR / 'data' / 'test_qualityg
 from app.api import routes  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.db.database import Base, SessionLocal, engine  # noqa: E402
-from app.main import app  # noqa: E402
+from app.main import add_process_time_header, app  # noqa: E402
 from app.ml.neu_det_dataset import NEU_DET_CLASSES, NEU_DET_TO_APP_MAPPING  # noqa: E402
-from app.models.schemas import CorrectiveActionCreateRequest, CorrectiveActionUpdateRequest  # noqa: E402
+from app.models.schemas import (  # noqa: E402
+    BatchStatusUpdateRequest,
+    BulkVisionExportCsvRequest,
+    BulkVisionResultItem,
+    CorrectiveActionCreateRequest,
+    CorrectiveActionUpdateRequest,
+    ExperimentOutcomeRequest,
+)
 from app.services.bulk_vision_service import build_bulk_results_csv, extract_validated_zip_images  # noqa: E402
 from app.services.demo_data import reset_and_seed_demo_data  # noqa: E402
 from app.services.experiment_service import generate_experiment_plan  # noqa: E402
@@ -117,7 +128,7 @@ def test_api_dashboard_inspections_actions_and_exports(db_session):
 
     upd = routes.update_action(
         act["id"],
-        CorrectiveActionUpdateRequest(status="verified", notes="Completed."),
+        CorrectiveActionUpdateRequest(factory_id="fac_precision_forge", status="verified", notes="Completed."),
         db=db_session,
     )
     assert upd["status"] == "verified"
@@ -269,3 +280,224 @@ def test_neu_det_six_classes_mapping_and_onnx_inference():
         if res["dataset_label"] is not None:
             assert res["dataset_label"] in expected_classes
             assert res["predicted_defect_category"] == NEU_DET_TO_APP_MAPPING[res["dataset_label"]]["app_category"]
+
+
+def test_security_headers_middleware():
+    scope = {"type": "http", "method": "GET", "path": "/api/health", "headers": []}
+    req = Request(scope)
+
+    async def _call_next(_request: Request) -> Response:
+        return Response(content="ok", status_code=200)
+
+    coro = add_process_time_header(req, _call_next)
+    try:
+        coro.send(None)
+        pytest.fail("Expected middleware coroutine to return synchronously")
+    except StopIteration as stop:
+        resp = stop.value
+
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_bulk_csv_export_pydantic_validation():
+    valid_payload = BulkVisionExportCsvRequest(
+        archive_name="neu_val.zip",
+        results=[
+            BulkVisionResultItem(
+                filename="scratches_1.jpg",
+                ground_truth="scratches",
+                predicted_class="scratches",
+                confidence=0.88,
+                detection_count=1,
+                bounding_boxes=[{"label": "scratches", "confidence": 0.88, "x": 10, "y": 12, "width": 40, "height": 20}],
+                evaluation_status="match",
+            )
+        ],
+    )
+    resp = routes.export_bulk_vision_csv(valid_payload)
+    assert resp.media_type == "text/csv"
+    assert "attachment; filename=neu_val_report.csv" in resp.headers["Content-Disposition"]
+
+    with pytest.raises(ValidationError):
+        BulkVisionExportCsvRequest(archive_name="empty.zip", results=[])
+
+    with pytest.raises(ValidationError):
+        BulkVisionExportCsvRequest(
+            archive_name="bad_conf.zip",
+            results=[BulkVisionResultItem(filename="a.jpg", confidence=1.5)],
+        )
+
+
+def test_cross_factory_batch_and_action_update_guards(db_session):
+    # Cross-factory batch update must be rejected (403)
+    with pytest.raises(HTTPException) as exc_batch:
+        routes.update_batch_status(
+            "bth_116",
+            BatchStatusUpdateRequest(
+                factory_id="fac_apex_castings",
+                investigation_status="under_investigation",
+            ),
+            factory_id=None,
+            db=db_session,
+        )
+    assert exc_batch.value.status_code == 403
+
+    # Same-factory batch update succeeds
+    ok_batch = routes.update_batch_status(
+        "bth_116",
+        BatchStatusUpdateRequest(
+            factory_id="fac_precision_forge",
+            investigation_status="under_investigation",
+        ),
+        factory_id=None,
+        db=db_session,
+    )
+    assert ok_batch["investigation_status"] == "under_investigation"
+
+    # Create a corrective action in fac_precision_forge, then attempt cross-factory PATCH
+    created = routes.create_action(
+        CorrectiveActionCreateRequest(
+            factory_id="fac_precision_forge",
+            investigation_id="inv_f1_01",
+            title="Check spindle alignment",
+            owner="QA Engineer",
+            due_date="2026-12-30",
+            action_type="Machine Maintenance",
+            notes="Verify runout < 0.01mm.",
+        ),
+        db=db_session,
+    )
+    with pytest.raises(HTTPException) as exc_action:
+        routes.update_action(
+            created["id"],
+            CorrectiveActionUpdateRequest(
+                factory_id="fac_apex_castings",
+                status="verified",
+            ),
+            factory_id=None,
+            db=db_session,
+        )
+    assert exc_action.value.status_code == 403
+
+    # Same-factory action update succeeds
+    ok_action = routes.update_action(
+        created["id"],
+        CorrectiveActionUpdateRequest(
+            factory_id="fac_precision_forge",
+            status="verified",
+            notes="Runout verified at 0.006mm.",
+        ),
+        factory_id=None,
+        db=db_session,
+    )
+    assert ok_action["status"] == "verified"
+
+
+def test_missing_factory_context_experiment_ownership_demo_reset_and_cors(db_session, monkeypatch):
+    # 1. Missing factory_id must be rejected (400) on batch, action, and experiment mutations
+    with pytest.raises(HTTPException) as exc_missing_batch:
+        routes.update_batch_status(
+            "bth_116",
+            BatchStatusUpdateRequest(investigation_status="under_investigation"),
+            factory_id=None,
+            db=db_session,
+        )
+    assert exc_missing_batch.value.status_code == 400
+
+    act = routes.create_action(
+        CorrectiveActionCreateRequest(
+            factory_id="fac_precision_forge",
+            investigation_id="inv_f1_01",
+            title="Verify missing factory guard",
+            owner="QA Lead",
+            due_date="2026-12-30",
+            action_type="Containment & Inspection",
+            notes="Must require factory_id on PATCH.",
+        ),
+        db=db_session,
+    )
+    with pytest.raises(HTTPException) as exc_missing_action:
+        routes.update_action(
+            act["id"],
+            CorrectiveActionUpdateRequest(status="in_progress"),
+            factory_id=None,
+            db=db_session,
+        )
+    assert exc_missing_action.value.status_code == 400
+
+    # 2. Experiment outcome ownership: missing factory_id (400), cross-factory (403), same-factory (200)
+    plan = generate_experiment_plan(
+        db_session,
+        factory_id="fac_precision_forge",
+        investigation_id="inv_f1_01",
+    )
+    outcome_req = ExperimentOutcomeRequest(
+        group_a_tested=20,
+        group_a_defects=5,
+        group_b_tested=20,
+        group_b_defects=1,
+        outcome_notes="Controlled cross-test completed.",
+    )
+    with pytest.raises(HTTPException) as exc_missing_exp:
+        routes.submit_experiment_outcome(plan.id, outcome_req, factory_id=None, db=db_session)
+    assert exc_missing_exp.value.status_code == 400
+
+    with pytest.raises(HTTPException) as exc_cross_exp:
+        routes.submit_experiment_outcome(
+            plan.id,
+            ExperimentOutcomeRequest(
+                factory_id="fac_apex_castings",
+                group_a_tested=20,
+                group_a_defects=5,
+                group_b_tested=20,
+                group_b_defects=1,
+                outcome_notes="Cross-factory attempt should fail.",
+            ),
+            factory_id=None,
+            db=db_session,
+        )
+    assert exc_cross_exp.value.status_code == 403
+
+    ok_exp = routes.submit_experiment_outcome(
+        plan.id,
+        ExperimentOutcomeRequest(
+            factory_id="fac_precision_forge",
+            group_a_tested=20,
+            group_a_defects=5,
+            group_b_tested=20,
+            group_b_defects=1,
+            outcome_notes="Same-factory outcome verified.",
+        ),
+        factory_id=None,
+        db=db_session,
+    )
+    assert ok_exp["id"] == plan.id
+
+    # 3. Protected POST /api/demo/reset in production
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "DEMO_RESET_TOKEN", "")
+    with pytest.raises(HTTPException) as exc_reset_disabled:
+        routes.reset_demo(x_demo_reset_token=None, db=db_session)
+    assert exc_reset_disabled.value.status_code == 403
+
+    monkeypatch.setattr(settings, "DEMO_RESET_TOKEN", "secret-reset-token")
+    with pytest.raises(HTTPException) as exc_reset_bad:
+        routes.reset_demo(x_demo_reset_token="wrong-token", db=db_session)
+    assert exc_reset_bad.value.status_code == 403
+
+    ok_reset = routes.reset_demo(x_demo_reset_token="secret-reset-token", db=db_session)
+    assert ok_reset["status"] == "seeded"
+
+    # Local development workflow remains intact when DEMO_RESET_TOKEN is unset
+    monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    monkeypatch.setattr(settings, "DEMO_RESET_TOKEN", "")
+    dev_reset = routes.reset_demo(x_demo_reset_token=None, db=db_session)
+    assert dev_reset["status"] == "seeded"
+
+    # 4. Restricted CORS allowed methods (no wildcard '*')
+    cors_mw = [m for m in app.user_middleware if m.cls is CORSMiddleware][0]
+    allow_methods = cors_mw.kwargs.get("allow_methods", [])
+    assert "*" not in allow_methods
+    assert set(allow_methods) == {"GET", "POST", "PATCH", "OPTIONS"}

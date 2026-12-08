@@ -393,7 +393,15 @@ function MachinesContent() {
                   pagedMaint.map((log) => (
                     <tr
                       key={log.id}
+                      tabIndex={0}
+                      aria-selected={selectedLog?.id === log.id}
                       onClick={() => setSelectedLog(log)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedLog(log);
+                        }
+                      }}
                       className={`qg-table-row cursor-pointer ${
                         selectedLog?.id === log.id ? "qg-table-row-selected" : ""
                       }`}
@@ -462,7 +470,15 @@ function MachinesContent() {
                   pagedMachines.map((m) => (
                     <tr
                       key={m.id}
+                      tabIndex={0}
+                      aria-selected={selectedMachine?.id === m.id}
                       onClick={() => setSelectedMachine(m)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedMachine(m);
+                        }
+                      }}
                       className={`qg-table-row cursor-pointer ${
                         selectedMachine?.id === m.id ? "qg-table-row-selected" : ""
                       }`}

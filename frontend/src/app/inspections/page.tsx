@@ -419,7 +419,15 @@ function InspectionHistoryContent() {
                   return (
                     <tr
                       key={r.id}
+                      tabIndex={0}
+                      aria-selected={isSel}
                       onClick={() => setSelected(r)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelected(r);
+                        }
+                      }}
                       className={`qg-table-row cursor-pointer ${isSel ? "qg-table-row-selected" : ""}`}
                     >
                       <td className="py-2.5 px-4">
@@ -427,7 +435,7 @@ function InspectionHistoryContent() {
                           {r.overlay_path || r.image_path ? (
                             <img
                               src={mediaUrl(r.overlay_path || r.image_path)}
-                              alt={r.product_code}
+                              alt={`Inspection thumbnail for ${r.product_code} (${r.defect_category})`}
                               className="w-9 h-7 object-cover rounded border border-[#E8E3DF] shrink-0"
                             />
                           ) : null}
@@ -520,7 +528,7 @@ function InspectionHistoryContent() {
                         <div className="qg-surface p-2">
                           <img
                             src={mediaUrl(selected.overlay_path || selected.image_path)}
-                            alt={selected.product_code}
+                            alt={`Detailed inspection image for ${selected.product_code} (${selected.defect_category})`}
                             className="w-full h-44 object-contain bg-[#29343A] rounded"
                           />
                         </div>

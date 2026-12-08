@@ -354,7 +354,15 @@ function SuppliersContent() {
                 paged.map((s) => (
                   <tr
                     key={s.id}
+                    tabIndex={0}
+                    aria-selected={selected?.id === s.id}
                     onClick={() => setSelected(s)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(s);
+                      }
+                    }}
                     className={`qg-table-row cursor-pointer ${selected?.id === s.id ? "qg-table-row-selected" : ""}`}
                   >
                     <td className="py-2.5 px-4">

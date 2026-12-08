@@ -96,7 +96,7 @@ function CorrectiveActionsContent() {
       await apiFetch(`/api/actions/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({ factory_id: factoryId, status: nextStatus }),
       });
       triggerRefresh();
     } catch (err) {
@@ -441,7 +441,15 @@ function CorrectiveActionsContent() {
                 paged.map((a) => (
                   <tr
                     key={a.id}
+                    tabIndex={0}
+                    aria-selected={selected?.id === a.id}
                     onClick={() => setSelected(a)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(a);
+                      }
+                    }}
                     className={`qg-table-row cursor-pointer ${selected?.id === a.id ? "qg-table-row-selected" : ""}`}
                   >
                     <td className="py-2.5 px-4 font-medium text-[#29343A] max-w-md">{a.title}</td>

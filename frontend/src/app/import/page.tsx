@@ -169,12 +169,12 @@ export default function ProductionDataImportPage() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
       {commitSuccess && (
-        <div className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-3 text-xs flex items-center gap-2">
+        <div role="status" aria-live="polite" className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-3 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#2E6F56]" />
           <span>{commitSuccess}</span>
         </div>
@@ -183,10 +183,11 @@ export default function ProductionDataImportPage() {
       {/* Upload & Dataset Type Selector */}
       <div className="qg-panel p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
         <div className="md:col-span-4">
-          <label className="block text-xs font-semibold text-[#29343A] mb-1.5">
+          <label htmlFor="import-dataset-type" className="block text-xs font-semibold text-[#29343A] mb-1.5">
             Target Production Register
           </label>
           <select
+            id="import-dataset-type"
             value={datasetType}
             onChange={(e) => {
               setDatasetType(e.target.value);
@@ -204,13 +205,13 @@ export default function ProductionDataImportPage() {
         </div>
 
         <div className="md:col-span-5">
-          <label className="block text-xs font-semibold text-[#29343A] mb-1.5">
+          <span className="block text-xs font-semibold text-[#29343A] mb-1.5">
             Upload CSV or Excel File (.csv, .xlsx)
-          </label>
+          </span>
           <label className="flex items-center gap-2 border border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md px-3 py-2 cursor-pointer text-xs text-[#29343A] transition-colors">
             <Upload className="w-4 h-4 text-[#9E4F36] shrink-0" />
             <span className="truncate">{file ? file.name : "Choose production register file..."}</span>
-            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="hidden" />
+            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="sr-only" />
           </label>
         </div>
 

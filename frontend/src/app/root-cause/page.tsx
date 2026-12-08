@@ -191,12 +191,12 @@ export default function RootCauseLabPage() {
       )}
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-[#9E3A33]" /> {error}
         </div>
       )}
       {toast && (
-        <div className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-2.5 text-xs">
+        <div role="status" aria-live="polite" className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-2.5 text-xs">
           {toast}
         </div>
       )}
@@ -215,7 +215,7 @@ export default function RootCauseLabPage() {
               <span className="text-[#556068]">Top {chartData.length} factors in view</span>
             </div>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-64 w-full" role="img" aria-label={`Bar chart comparing defect rates of top ${chartData.length} factors against ${data.plant_baseline_defect_rate_pct}% plant baseline`}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 16, right: 24, left: 36, bottom: 38 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E8E3DF" />
@@ -227,7 +227,7 @@ export default function RootCauseLabPage() {
                   height={62}
                   tick={{ fontSize: 10, fill: "#4B5860" }}
                 />
-                <YAxis tick={{ fontSize: 10, fill: "#78838A" }} unit="%" />
+                <YAxis tick={{ fontSize: 10, fill: "#556068" }} unit="%" />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "#29343A",
@@ -238,10 +238,10 @@ export default function RootCauseLabPage() {
                   }}
                   formatter={(v: number, _n, item) => [`${v}% (n=${item.payload.sample_size})`, "Defect Rate"]}
                 />
-                <Bar dataKey="defect_rate_pct" fill="#E9A184" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="defect_rate_pct" fill="#C26B4E" radius={[3, 3, 0, 0]} />
                 <ReferenceLine
                   y={data.plant_baseline_defect_rate_pct}
-                  stroke="#B9684D"
+                  stroke="#9E4F36"
                   strokeWidth={1.75}
                   strokeDasharray="4 4"
                 />

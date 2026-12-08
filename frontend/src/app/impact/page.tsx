@@ -105,7 +105,7 @@ export default function AffectedBatchImpactPage() {
       await apiFetch(`/api/batches/${batchId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ investigation_status: status }),
+        body: JSON.stringify({ factory_id: factoryId, investigation_status: status }),
       });
       triggerRefresh();
     } catch (err) {

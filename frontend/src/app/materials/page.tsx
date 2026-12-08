@@ -326,7 +326,15 @@ function MaterialLotsContent() {
                 paged.map((l) => (
                   <tr
                     key={l.id}
+                    tabIndex={0}
+                    aria-selected={selected?.id === l.id}
                     onClick={() => setSelected(l)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(l);
+                      }
+                    }}
                     className={`qg-table-row cursor-pointer ${selected?.id === l.id ? "qg-table-row-selected" : ""}`}
                   >
                     <td className="py-2.5 px-4 font-mono-tech font-semibold text-[#29343A]">{l.lot_code}</td>

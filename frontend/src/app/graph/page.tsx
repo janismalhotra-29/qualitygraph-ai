@@ -1,19 +1,25 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  Background,
-  Controls,
   Edge,
   Handle,
-  MiniMap,
   Node,
   NodeProps,
   Position,
-  ReactFlow,
+  type ReactFlowProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+
+const ReactFlow = dynamic<ReactFlowProps<Node<GraphNodeData>, Edge>>(
+  () => import("@xyflow/react").then((m) => m.ReactFlow as React.ComponentType<ReactFlowProps<Node<GraphNodeData>, Edge>>),
+  { ssr: false, loading: () => <div className="h-full flex items-center justify-center text-xs text-[#556068]">Loading graph canvas...</div> }
+);
+const Background = dynamic(() => import("@xyflow/react").then((m) => m.Background), { ssr: false });
+const Controls = dynamic(() => import("@xyflow/react").then((m) => m.Controls), { ssr: false });
+const MiniMap = dynamic(() => import("@xyflow/react").then((m) => m.MiniMap), { ssr: false });
 import { ArrowRight, Filter, GitFork, RotateCcw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
@@ -168,6 +174,7 @@ export default function ProductionGraphPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            aria-pressed={onlySuspicious}
             onClick={() => setOnlySuspicious((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer transition-colors ${
               onlySuspicious
@@ -208,15 +215,19 @@ export default function ProductionGraphPage() {
       </div>
 
       {error && (
-        <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-9 h-[620px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative">
+        <div
+          role="region"
+          aria-label={`Production relationship lineage graph with ${nodes.length} nodes and ${edges.length} edges`}
+          className="lg:col-span-9 h-[620px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative"
+        >
           {loading && (
-            <div className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
+            <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
               Constructing Production Relationship Graph...
             </div>
           )}
@@ -240,6 +251,16 @@ export default function ProductionGraphPage() {
               nodeColor="#E9A184"
             />
           </ReactFlow>
+          <div className="sr-only">
+            Production graph summary: {nodes.length} nodes and {edges.length} edges.
+            <ul>
+              {nodes.slice(0, 25).map((n) => (
+                <li key={n.id}>
+                  {n.data.nodeType}: {n.data.label} ({n.data.defectRatePct}% defect rate)
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         {/* Node Detail Inspector */}

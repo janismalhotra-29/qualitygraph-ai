@@ -15,7 +15,7 @@
   --text-primary: #29343A;
   --text-secondary: #556068;
   --border-subtle: #E8E3DF;
-  --border-strong: #D5CECA;
+  --border-strong: #8C8580;
 }
 
 html {
@@ -143,7 +143,7 @@ textarea:focus-visible,
 }
 .react-flow__attribution {
   background: rgba(255, 255, 255, 0.9) !important;
-  color: #78838A !important;
+  color: #556068 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

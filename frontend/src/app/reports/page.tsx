@@ -132,7 +132,7 @@ export default function ReportsAndActionsPage() {
       await apiFetch(`/api/actions/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
+        body: JSON.stringify({ factory_id: factoryId, status: next }),
       });
       triggerRefresh();
     } catch (err) {
@@ -169,11 +169,27 @@ export default function ReportsAndActionsPage() {
   };
 
   if (loading && !report) {
-    return <div className="qg-panel p-8 text-xs text-[#65717A]">Loading investigation report...</div>;
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">
+          Corrective Actions &amp; Investigation Report
+        </h1>
+        <div role="status" aria-live="polite" className="qg-panel p-8 text-xs text-[#556068]">
+          Loading investigation report...
+        </div>
+      </div>
+    );
   }
   if (error && !report) {
     return (
-      <div className="qg-panel border-[#ECCACA] bg-[#FBF0EF] p-4 text-xs text-[#9E3A33]">{error}</div>
+      <div className="space-y-4">
+        <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">
+          Corrective Actions &amp; Investigation Report
+        </h1>
+        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] p-4 text-xs text-[#9E3A33]">
+          {error}
+        </div>
+      </div>
     );
   }
   if (!report) return null;
@@ -303,7 +319,7 @@ export default function ReportsAndActionsPage() {
               <div key={img.inspection_id} className="qg-surface p-1.5">
                 <img
                   src={mediaUrl(img.overlay_path || img.image_path)}
-                  alt={img.product_code}
+                  alt={`Representative defect capture for ${img.product_code} (${img.defect_category.replace("_", " ")})`}
                   className="w-full h-20 object-cover rounded border border-[#E8E3DF]"
                 />
                 <div className="text-[10px] font-mono-tech font-semibold text-[#29343A] mt-1 truncate">

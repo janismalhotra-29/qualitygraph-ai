@@ -6,6 +6,8 @@ import csv
 import io
 import json
 import stat
+import time
+import uuid
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -13,6 +15,7 @@ from typing import Any
 
 from PIL import Image
 
+from app.core.config import settings
 from app.ml.neu_det_dataset import NEU_DET_CLASSES
 from app.services.utils import sanitize_csv_cell
 from app.services.vision_service import vision_service
@@ -153,11 +156,42 @@ def extract_validated_zip_images(zip_bytes: bytes, archive_name: str = "upload.z
     }
 
 
+def _cleanup_stale_bulk_temp_images(
+    max_age_seconds: int = 3600, max_bulk_files: int = 1000
+) -> None:
+    """Prune expired bulk_* temporary PNGs in UPLOAD_DIR without touching active-request or studio files."""
+    upload_dir = settings.UPLOAD_DIR
+    if not upload_dir.exists():
+        return
+    now = time.time()
+    bulk_files = sorted(
+        upload_dir.glob("bulk_*.png"),
+        key=lambda p: p.stat().st_mtime,
+    )
+    remaining: list[Path] = []
+    for fp in bulk_files:
+        try:
+            age = now - fp.stat().st_mtime
+            if age > max_age_seconds:
+                fp.unlink(missing_ok=True)
+            else:
+                remaining.append(fp)
+        except OSError:
+            continue
+    if len(remaining) > max_bulk_files:
+        for fp in remaining[: len(remaining) - max_bulk_files]:
+            try:
+                fp.unlink(missing_ok=True)
+            except OSError:
+                continue
+
+
 def run_bulk_onnx_inference(zip_bytes: bytes, archive_name: str = "upload.zip") -> dict[str, Any]:
     """Run sequential NEU-DET YOLOv8n ONNX inference across validated ZIP images."""
     if vision_service.onnx_session is None:
         raise RuntimeError("NEU-DET ONNX detector is not loaded.")
 
+    _cleanup_stale_bulk_temp_images()
     parsed = extract_validated_zip_images(zip_bytes, archive_name=archive_name)
     results: list[dict[str, Any]] = []
     class_counts: dict[str, int] = {}
@@ -169,7 +203,10 @@ def run_bulk_onnx_inference(zip_bytes: bytes, archive_name: str = "upload.zip") 
     for item in parsed["valid_images"]:
         try:
             pred = vision_service.analyze_image(
-                item.image, detector="neu_det_onnx", include_surface_signals=False
+                item.image,
+                save_stem=f"bulk_{uuid.uuid4().hex[:10]}",
+                detector="neu_det_onnx",
+                include_surface_signals=False,
             )
         finally:
             item.image.close()
