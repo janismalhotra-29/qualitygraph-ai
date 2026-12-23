@@ -252,6 +252,7 @@ class SurfaceVisionService:
         self.model: RandomForestClassifier | None = None
         self.cv_accuracy: float = 0.0
         self.model_version = "SurfaceRF-v1.0-synthetic"
+        self.rf_load_error: str | None = None
         self.onnx_session: Any = None
         self._onnx_input_name: str = "images"
         self._onnx_imgsz: int = 320
@@ -400,14 +401,14 @@ class SurfaceVisionService:
                     return
                 except Exception as exc:
                     if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
-                        raise RuntimeError(
-                            f"Laptop Safe Mode: failed to load pre-saved synthetic model '{model_path}' ({exc}) "
-                            "and retraining is disabled."
-                        ) from exc
+                        # Degrade gracefully so primary NEU-DET ONNX inference and API remain available.
+                        self.model = None
+                        self.rf_load_error = str(exc)
+                        return
         if settings.LAPTOP_SAFE_MODE or not settings.TRAINING_ENABLED:
-            raise RuntimeError(
-                f"Laptop Safe Mode: pre-saved model '{settings.MODEL_PATH}' not found and training is disabled."
-            )
+            self.model = None
+            self.rf_load_error = f"Pre-saved synthetic model '{settings.MODEL_PATH}' not found."
+            return
         self._train_model()
 
     def _train_model(self) -> None:
