@@ -122,7 +122,7 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Stage 4: Trace" }).click();
-    const caption = page.getByText(/^Parts from .* fail/);
+    const caption = page.getByRole("region", { name: "Plant walkthrough" }).getByText(/^Parts from .* fail/);
     const first = await caption.textContent();
     await page.getByLabel("Select plant").selectOption({ index: 1 });
     await expect(caption).not.toHaveText(first ?? "");

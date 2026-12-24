@@ -1,8 +1,10 @@
 import { ActionList } from "./ActionList";
 import { FloorPlan } from "./FloorPlan";
 import { LookCloser } from "./LookCloser";
+import { StepPath } from "./StepPath";
 import type { Overview, RiskFactor } from "./types";
 import { VerdictBand } from "./VerdictBand";
+import { WordsExplained } from "./WordsExplained";
 
 interface DashboardProps {
   overview: Overview;
@@ -27,12 +29,14 @@ export function Dashboard({ overview, factors, updatingActionId, onAdvanceAction
       </div>
 
       <VerdictBand overview={overview} factors={factors} />
+      <StepPath />
       {/* Remounts per plant so a selected machine never carries over to another plant. */}
       <FloorPlan key={factory.id} machines={overview.defects_by_machine} plantRatePct={overview.kpis.defect_rate_pct} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <LookCloser overview={overview} factors={factors} />
         <ActionList actions={overview.priority_actions} updatingId={updatingActionId} onAdvance={onAdvanceAction} />
       </div>
+      <WordsExplained />
     </div>
   );
 }

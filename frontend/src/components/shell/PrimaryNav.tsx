@@ -48,17 +48,25 @@ export function PrimaryNav({
         {NAV_GROUPS.map((group) => {
           const isActive = group.routes.includes(pathname);
           const isOpen = openMenu === group.id;
+          const barStyle = `inline-flex items-center gap-1 px-3 text-sm font-medium h-14 border-b-[3px] border-t-[3px] border-t-transparent transition-colors whitespace-nowrap cursor-pointer ${
+            isActive
+              ? "border-b-signal text-white font-semibold"
+              : "border-b-transparent text-steel-100 hover:text-white hover:bg-steel-700"
+          }`;
+          if (group.href) {
+            return (
+              <Link key={group.id} href={group.href} aria-current={isActive ? "page" : undefined} className={barStyle}>
+                {group.label}
+              </Link>
+            );
+          }
           return (
             <div key={group.id} className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu(isOpen ? null : group.id)}
                 aria-expanded={isOpen}
-                className={`inline-flex items-center gap-1 px-2.5 text-xs font-medium h-14 border-b-[3px] border-t-[3px] border-t-transparent transition-colors whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? "border-b-signal text-white font-semibold"
-                    : "border-b-transparent text-steel-100 hover:text-white hover:bg-steel-700"
-                }`}
+                className={barStyle}
               >
                 <span>{group.label}</span>
                 <ChevronDown
@@ -86,8 +94,8 @@ export function PrimaryNav({
                       >
                         <Icon className="w-4 h-4 text-link shrink-0 mt-0.5" />
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold leading-tight">{item.label}</div>
-                          <div className="text-2xs text-muted mt-0.5 leading-snug">
+                          <div className="text-sm font-semibold leading-tight">{item.label}</div>
+                          <div className="text-xs text-muted mt-0.5 leading-snug">
                             {item.description}
                           </div>
                         </div>
@@ -112,9 +120,13 @@ export function PrimaryNav({
           <div className="space-y-4">
             {NAV_GROUPS.map((group) => (
               <div key={group.id}>
-                <div className="text-2xs font-data text-muted mb-1.5">
-                  {group.label}
-                </div>
+                {group.href ? (
+                  <Link href={group.href} onClick={() => setMobileOpen(false)} className="block text-sm font-semibold text-link">
+                    {group.label}
+                  </Link>
+                ) : (
+                  <div className="mb-1.5 text-sm font-semibold">{group.label}</div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {group.items.map((item) => {
                     const Icon = item.icon;
@@ -124,7 +136,7 @@ export function PrimaryNav({
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs border ${
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm border ${
                           itemActive
                             ? "bg-signal border-signal-line text-ink font-semibold"
                             : "bg-surface border-line text-ink hover:bg-wash"

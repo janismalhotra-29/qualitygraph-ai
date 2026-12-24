@@ -36,7 +36,7 @@ export function SharedFactorsView({ factors }: { factors: RiskFactor[] }) {
               <tr className="border-b border-line">
                 <th scope="col" className="py-2 pr-3 font-medium">Factor</th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">Defect rate</th>
-                <th scope="col" className="py-2 text-right font-medium">Relative risk</th>
+                <th scope="col" className="py-2 text-right font-medium">Fails more often</th>
               </tr>
             </thead>
             <tbody>
@@ -52,7 +52,7 @@ export function SharedFactorsView({ factors }: { factors: RiskFactor[] }) {
                       {f.defective_count} of {f.sample_size}
                     </span>
                   </td>
-                  <td className="font-data py-2.5 text-right align-top font-semibold text-fault">{f.relative_risk}×</td>
+                  <td className="font-data py-2.5 text-right align-top font-semibold text-fault">{f.relative_risk.toFixed(1)} times</td>
                 </tr>
               ))}
             </tbody>
