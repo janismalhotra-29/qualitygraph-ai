@@ -23,7 +23,7 @@ export default function HomePage() {
         facts={facts}
         dashboardId={DASHBOARD_ID}
       />
-      <div id={DASHBOARD_ID} className="mx-auto min-h-[70vh] max-w-[1440px] scroll-mt-14 px-4 py-10 lg:px-6">
+      <div id={DASHBOARD_ID} className="mx-auto min-h-[70vh] max-w-[1440px] scroll-mt-(--header-height) px-4 py-10 lg:px-6">
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-fault-line bg-fault-wash p-4 text-sm">
             <h2 className="font-semibold text-fault">The plant server did not respond</h2>

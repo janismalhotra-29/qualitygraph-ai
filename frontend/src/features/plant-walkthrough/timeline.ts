@@ -148,8 +148,27 @@ export const cameraAt = (progress: number) => ({
   target: sampleVec(CAMERA_TARGET, progress),
 });
 
-/** Metres the camera target moves off the doors at the start, to leave room for the headline. */
-export const headlineShiftAt = (p: number) => -7.4 * (1 - smoothstep(0.02, 0.13, p));
+/** How strongly the opening shot is framed around the headline: 1 at rest, 0 once walking. */
+export const headlineFramingAt = (p: number) => 1 - smoothstep(0.02, 0.13, p);
+
+/** Left end of the building as seen from the yard. Everything further left is sky. */
+const BUILDING_EDGE_X = -11.9;
+const MAX_TURN = 0.62;
+
+/**
+ * Where the camera must aim (x, at the doors' depth) so that the building starts
+ * just right of the headline, whatever the window size.
+ *
+ * @param clearTo right end of the headline, as a fraction of the window width
+ * @param tanHalfWidth tangent of half the camera's horizontal field of view
+ */
+export function headlineAimX(clearTo: number, tanHalfWidth: number): number {
+  const [x, , z] = CAMERA_POSITION[0][1];
+  const edge = Math.atan2(BUILDING_EDGE_X - x, z);
+  const wanted = Math.atan((clearTo * 2 - 1 + 0.05) * tanHalfWidth);
+  const turn = Math.min(0, Math.max(-MAX_TURN, edge - wanted));
+  return x + Math.tan(turn) * z;
+}
 
 /** 0 = closed, 1 = fully open. */
 export const doorOpeningAt = (p: number) => smoothstep(0.05, 0.19, p);

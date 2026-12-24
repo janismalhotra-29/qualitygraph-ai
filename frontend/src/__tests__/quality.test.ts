@@ -19,6 +19,9 @@ describe("walkthrough quality", () => {
   it("drops only as far as it helps", () => {
     expect(settle((level) => [50, 34, 20, 12][level]).level).toBe(2);
   });
+  it("keeps dropping on a truly slow device even when the first step helps little", () => {
+    expect(settle((level) => [83, 80, 40, 24][level]).level).toBe(3);
+  });
   it("gives up on a device that cannot draw the scene at all", () => {
     expect(settle(() => 400).last).toBe("unusable");
   });

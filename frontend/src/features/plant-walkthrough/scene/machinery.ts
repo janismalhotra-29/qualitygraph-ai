@@ -46,7 +46,8 @@ export function createMachinery(m: PlantMaterials) {
     batch.within({ at: [side * 6.2, 0, -31] }, () => addPalletStack(batch, m));
     batch.within({ at: [side * 9.2, 0, -31.5] }, () => addPalletStack(batch, m));
   }
-  group.add(batch.build({ castShadow: true }));
+  // Contact shadows ground the static machines; only moving things cast live ones.
+  group.add(batch.build());
 
   const robots = ROBOT_CELLS.map((cell, i) => {
     const robot = createRobot(m, i * 1.7, cell.welds);

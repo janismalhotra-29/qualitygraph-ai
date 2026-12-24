@@ -46,6 +46,8 @@
 }
 
 html {
+  /* Kept in step with the real header by AppShell, which grows when a notice shows. */
+  --header-height: 3.5rem;
   scroll-behavior: smooth;
   color-scheme: light;
 }

@@ -27,6 +27,7 @@ interface PlantWalkthroughProps {
 export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthroughProps) {
   const runwayRef = useRef<HTMLElement>(null);
   const labelsRef = useRef<PlantLabelsHandle>(null);
+  const headlineRef = useRef<HTMLDivElement>(null);
   const canRender3d = useCanRender3d();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -42,6 +43,15 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     return () => observer.disconnect();
   }, []);
 
+  /** Measures the wrapped lines and buttons themselves; the blocks around them are wider. */
+  const getHeadlineRight = () => {
+    const contents = document.createRange();
+    const rights = Array.from(headlineRef.current?.children ?? [], (child) => {
+      contents.selectNodeContents(child);
+      return contents.getBoundingClientRect().right;
+    });
+    return Math.max(0, ...rights);
+  };
   const openDashboard = () => document.getElementById(dashboardId)?.scrollIntoView();
   const caption = stageCaption(stageIndex, facts);
   const labels = useMemo(() => plantLabels(facts, MACHINE_TAG_COUNT), [facts]);
@@ -52,7 +62,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
       aria-label="Plant walkthrough"
       className={`relative bg-steel-950 ${live ? "h-[700vh]" : ""}`}
     >
-      <div className="sticky top-14 h-[calc(100svh-3.5rem)] min-h-[30rem] overflow-hidden">
+      <div className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))] min-h-[30rem] overflow-hidden">
         {STAGES.map((stage, i) => (
           <img
             key={stage.id}
@@ -72,6 +82,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
               sign={plantName}
               defectRatePct={facts.defectRatePct}
               visible={onScreen}
+              getHeadlineRight={getHeadlineRight}
               onAnchors={(anchors, at) => labelsRef.current?.place(anchors, at)}
               onReady={() => setReady(true)}
               onUnavailable={() => setFailed(true)}
@@ -85,15 +96,16 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
 
         <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-between px-4 pb-5 pt-8 lg:px-6 lg:pt-[13vh]">
           <div
+            ref={headlineRef}
             inert={underway}
-            className={`max-w-[31rem] text-white transition-opacity duration-300 ${
+            className={`max-w-sm text-white xl:max-w-md 2xl:max-w-[31rem] transition-opacity duration-300 ${
               underway ? "opacity-0" : "opacity-100"
             }`}
           >
-            <h1 className="qg-display text-4xl leading-[1.04] sm:text-5xl lg:text-6xl">
+            <h1 className="qg-display text-4xl leading-[1.04] xl:text-5xl 2xl:text-6xl">
               Follow a defect back through the plant
             </h1>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-steel-100">
+            <p className="mt-4 max-w-sm text-base 2xl:max-w-md leading-relaxed text-steel-100">
               QualityGraph AI inspects metal parts, then shows which lot, machine and shift the bad ones share.
             </p>
             <div className="pointer-events-auto mt-6 flex flex-wrap gap-3">

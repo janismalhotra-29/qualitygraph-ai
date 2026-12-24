@@ -8,17 +8,18 @@ interface PlantCanvasProps {
   sign: string;
   defectRatePct: number | undefined;
   visible: boolean;
+  getHeadlineRight: () => number;
   onAnchors: (anchors: ScreenAnchors, progress: number) => void;
   onReady: () => void;
   onUnavailable: () => void;
 }
 
 /** Owns the WebGL scene. Three.js is only downloaded when this mounts. */
-export function PlantCanvas({ progress, sign, defectRatePct, visible, onAnchors, onReady, onUnavailable }: PlantCanvasProps) {
+export function PlantCanvas({ progress, sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable }: PlantCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PlantScene | null>(null);
-  const latest = useRef({ sign, defectRatePct, visible, onAnchors, onReady, onUnavailable });
-  latest.current = { sign, defectRatePct, visible, onAnchors, onReady, onUnavailable };
+  const latest = useRef({ sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable });
+  latest.current = { sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable };
 
   useEffect(() => {
     let cancelled = false;
@@ -28,6 +29,7 @@ export function PlantCanvas({ progress, sign, defectRatePct, visible, onAnchors,
         const scene = createPlantScene({
           canvas: canvasRef.current,
           getProgress: () => progress.current,
+          getHeadlineRight: () => latest.current.getHeadlineRight(),
           onAnchors: (anchors, at) => latest.current.onAnchors(anchors, at),
           onReady: () => latest.current.onReady(),
           onTooSlow: () => latest.current.onUnavailable(),

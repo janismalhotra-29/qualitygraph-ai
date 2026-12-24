@@ -29,7 +29,7 @@ export function createVision(m: PlantMaterials, parts: readonly THREE.Vector3[])
   for (const side of [-1, 1]) {
     gates.within({ at: [side * 3.35, 0, GATE_Z] }, () => addGate(gates, m));
   }
-  group.add(gates.build({ castShadow: true }));
+  group.add(gates.build());
 
   const curtains = [-1, 1].map((side) => {
     const curtain = new THREE.Mesh(

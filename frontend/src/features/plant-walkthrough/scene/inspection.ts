@@ -58,10 +58,6 @@ export function createInspection(m: PlantMaterials) {
   addHousing(batch, m, [0, BELT_TOP + 0.02, STATION_Z]);
   group.add(batch.build({ castShadow: true }));
 
-  const ringLight = new THREE.PointLight("#eef6ff", 0, 6, 1.8);
-  ringLight.position.set(0.2, 1.85, STATION_Z + 0.5);
-  group.add(ringLight);
-
   const scanner = new THREE.Mesh(
     new THREE.PlaneGeometry(1.12, 0.98),
     new THREE.MeshBasicMaterial({
@@ -94,7 +90,6 @@ export function createInspection(m: PlantMaterials) {
       const x = -PART[0] / 2 - 0.1 + scan * (PART[0] + 0.2);
       scanner.visible = edge.visible = active;
       scanner.position.x = edge.position.x = x;
-      ringLight.intensity = scan > 0 ? 5 : 2;
       crack.reveal(revealed, time);
       target.lock(clamp01((revealed - 0.55) / 0.45), time);
     },

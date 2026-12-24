@@ -2,6 +2,8 @@
 
 const SLOW_MS = 27;
 const UNUSABLE_MS = 90;
+/** Browsers cap at 60 or 30 frames a second. Anything slower than this is real load, not a cap. */
+const SLOWEST_CAP_MS = 42;
 /** A sample ends at whichever comes first, so very slow devices are judged quickly. */
 const SAMPLE_FRAMES = 45;
 const SAMPLE_MS = 1500;
@@ -30,7 +32,7 @@ export class QualityController {
 
     // Browsers cap the frame rate on battery and in small panes. If less detail
     // did not make frames faster, that cap is the limit, so give the detail back.
-    if (this.beforeDrop !== null && average < UNUSABLE_MS && average > this.beforeDrop * WORTHWHILE_GAIN) {
+    if (this.beforeDrop !== null && average < SLOWEST_CAP_MS && average > this.beforeDrop * WORTHWHILE_GAIN) {
       this.level--;
       this.settled = true;
       return "changed";

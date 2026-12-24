@@ -45,6 +45,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [setDemoTourOpen]);
 
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      document.documentElement.style.setProperty("--header-height", `${header.offsetHeight}px`)
+    );
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-canvas text-ink">
       <a

@@ -3,6 +3,7 @@ import {
   cameraAt,
   doorOpeningAt,
   engineerPoseAt,
+  headlineAimX,
   sampleTrack,
   stageIndexAt,
   STAGES,
@@ -43,6 +44,20 @@ describe("plant walkthrough timeline", () => {
       const { x, z } = engineerPoseAt(p);
       const [cx, , cz] = cameraAt(p).position;
       expect(Math.hypot(cx - x, cz - z)).toBeGreaterThan(2);
+    }
+  });
+
+  it("starts the building right of the headline at any window size", () => {
+    const [cameraX, , cameraZ] = cameraAt(0).position;
+    for (const { clearTo, tanHalfWidth } of [
+      { clearTo: 0.42, tanHalfWidth: 0.675 },
+      { clearTo: 0.38, tanHalfWidth: 0.81 },
+      { clearTo: 0.33, tanHalfWidth: 0.68 },
+    ]) {
+      const turn = Math.atan2(headlineAimX(clearTo, tanHalfWidth) - cameraX, cameraZ);
+      const edge = Math.atan2(-11.9 - cameraX, cameraZ) - turn;
+      const edgeOnScreen = (Math.tan(edge) / tanHalfWidth + 1) / 2;
+      expect(edgeOnScreen).toBeGreaterThan(clearTo);
     }
   });
 

@@ -4,7 +4,8 @@ import {
   crackAt,
   doorOpeningAt,
   engineerPoseAt,
-  headlineShiftAt,
+  headlineAimX,
+  headlineFramingAt,
   indoorsAt,
   scanAt,
   STATION_Z,
@@ -41,6 +42,8 @@ export interface PlantSceneOptions {
   canvas: HTMLCanvasElement;
   /** Scroll progress the scene should ease towards. */
   getProgress: () => number;
+  /** Right end of the headline in CSS pixels. The opening shot keeps the building clear of it. */
+  getHeadlineRight: () => number;
   /** Called every frame with label positions in CSS pixels. */
   onAnchors: (anchors: ScreenAnchors, progress: number) => void;
   /** Called once, after the first frame is on screen. */
@@ -62,11 +65,14 @@ export interface PlantScene {
 
 /** Highest to lowest. The scene steps down when frames take too long. */
 const QUALITY = [
-  { pixelRatio: 1.75, shadows: true },
-  { pixelRatio: 1.25, shadows: true },
-  { pixelRatio: 1, shadows: false },
-  { pixelRatio: 0.7, shadows: false },
+  { scale: 1, shadows: true },
+  { scale: 0.8, shadows: true },
+  { scale: 0.65, shadows: false },
+  { scale: 0.5, shadows: false },
 ] as const;
+const MAX_PIXEL_RATIO = 1.5;
+
+const MIN_TAN_HALF_WIDTH = 0.675;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
@@ -74,11 +80,11 @@ const MAX_PROGRESS_PER_SECOND = 0.16;
 const JUMP_DISTANCE = 0.45;
 
 export function createPlantScene(options: PlantSceneOptions): PlantScene {
-  const { canvas, getProgress, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
+  const { canvas, getProgress, getHeadlineRight, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const duskFog = new THREE.Color("#4b5c6d");
@@ -109,20 +115,23 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   const quality = new QualityController(QUALITY.length);
   let width = 0;
   let height = 0;
+  let aimX = 0;
   const applyQuality = () => {
-    const { pixelRatio, shadows } = QUALITY[quality.level];
+    const { scale, shadows } = QUALITY[quality.level];
     renderer.shadowMap.enabled = shadows;
     key.castShadow = shadows;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO) * scale);
     renderer.setSize(width, height, false);
   };
   const resize = () => {
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
     camera.aspect = width / height;
-    // Portrait phones need a wider lens to keep the doors and the engineer in frame.
-    camera.fov = camera.aspect < 1 ? 60 : 42;
+    // Narrow windows get a wider lens, so the doors and the engineer stay in frame.
+    const fov = 2 * THREE.MathUtils.radToDeg(Math.atan(MIN_TAN_HALF_WIDTH / camera.aspect));
+    camera.fov = Math.min(60, Math.max(42, fov));
     camera.updateProjectionMatrix();
+    aimX = headlineAimX(getHeadlineRight() / width, Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     applyQuality();
   };
   const observer = new ResizeObserver(resize);
@@ -162,7 +171,12 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     renderer.toneMappingExposure = 1.15 - indoors * 0.12 - tracing * 0.45;
     fog.color.lerpColors(duskFog, hallFog, indoors);
     fog.density = 0.006 + indoors * 0.006;
-    exterior.openDoors(doorOpeningAt(progress));
+    const opening = doorOpeningAt(progress);
+    exterior.openDoors(opening);
+    // Skip whichever half of the plant cannot be seen from here.
+    const hallVisible = opening > 0;
+    for (const part of [hall, machinery, vision, inspection]) part.group.visible = hallVisible;
+    exterior.group.visible = progress < 0.36 || tracing > 0;
 
     const person = engineerPoseAt(progress);
     engineer.update(person, delta, time);
@@ -186,9 +200,9 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
       position[2]
     );
     // Clear space for the headline: beside the doors on wide screens, above them on phones.
-    const shift = headlineShiftAt(progress);
-    if (camera.aspect > 1.2) camera.lookAt(target[0] + shift, target[1], target[2]);
-    else camera.lookAt(target[0], target[1] - shift * 0.75, target[2]);
+    const framing = headlineFramingAt(progress);
+    if (camera.aspect > 1) camera.lookAt(target[0] + (aimX - target[0]) * framing, target[1], target[2]);
+    else camera.lookAt(target[0], target[1] + 5.5 * framing, target[2]);
     camera.updateMatrixWorld();
   };
 
