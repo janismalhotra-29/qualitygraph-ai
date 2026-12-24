@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { SegmentedControl } from "./SegmentedControl";
+import { trendInWindow, type DateWindow } from "./summary";
 import type { TrendPoint } from "./types";
 
 type Metric = "defect_rate_pct" | "defective" | "total_inspected";
@@ -13,6 +14,12 @@ const METRICS: ReadonlyArray<{ id: Metric; label: string; color: string; unit: s
   { id: "total_inspected", label: "Inspections", color: "var(--color-link)", unit: "" },
 ];
 
+const WINDOWS: ReadonlyArray<{ id: DateWindow; label: string }> = [
+  { id: "7d", label: "7 days" },
+  { id: "14d", label: "14 days" },
+  { id: "all", label: "All" },
+];
+
 const AXIS_TICK = { fontSize: 12, fill: "var(--color-muted)" };
 
 const shortDate = (iso: string) =>
@@ -21,17 +28,17 @@ const shortDate = (iso: string) =>
 const describe = (p: TrendPoint) =>
   `${p.defect_rate_pct}% defect rate, ${p.defective} defective of ${p.total_inspected} inspected`;
 
-export function TrendPanel({ points }: { points: TrendPoint[] }) {
+export function TrendView({ trend }: { trend: TrendPoint[] }) {
   const [metricId, setMetricId] = useState<Metric>("defect_rate_pct");
+  const [range, setRange] = useState<DateWindow>("all");
+  const points = trendInWindow(trend, range);
   const metric = METRICS.find((m) => m.id === metricId) ?? METRICS[0];
 
   return (
-    <section aria-labelledby="trend-heading" className="qg-panel p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="trend-heading" className="qg-display text-xl">
-          {metric.label} by production day
-        </h3>
+    <div>
+      <div className="flex flex-wrap gap-2">
         <SegmentedControl label="Trend metric" value={metricId} options={METRICS} onChange={setMetricId} />
+        <SegmentedControl label="Production days" value={range} options={WINDOWS} onChange={setRange} />
       </div>
 
       <div className="mt-4 h-72" aria-hidden="true">
@@ -75,6 +82,6 @@ export function TrendPanel({ points }: { points: TrendPoint[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }

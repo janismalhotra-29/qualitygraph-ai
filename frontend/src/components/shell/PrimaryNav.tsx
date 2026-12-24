@@ -44,7 +44,7 @@ export function PrimaryNav({
   return (
     <>
       {/* Menus */}
-      <nav aria-label="Primary feature navigation" className="hidden lg:flex items-center gap-0.5 xl:gap-1">
+      <nav aria-label="Primary feature navigation" className="hidden xl:flex items-center gap-0.5 xl:gap-1">
         {NAV_GROUPS.map((group) => {
           const isActive = group.routes.includes(pathname);
           const isOpen = openMenu === group.id;
@@ -54,7 +54,7 @@ export function PrimaryNav({
                 type="button"
                 onClick={() => setOpenMenu(isOpen ? null : group.id)}
                 aria-expanded={isOpen}
-                className={`inline-flex items-center gap-1 px-2 xl:px-2.5 text-xs font-medium h-14 border-b-[3px] border-t-[3px] border-t-transparent transition-colors whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 text-xs font-medium h-14 border-b-[3px] border-t-[3px] border-t-transparent transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
                     ? "border-b-signal text-white font-semibold"
                     : "border-b-transparent text-steel-100 hover:text-white hover:bg-steel-700"
@@ -107,7 +107,7 @@ export function PrimaryNav({
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
-          className="lg:hidden fixed inset-x-0 top-14 bg-white border-t border-b border-line px-4 py-4 shadow-xl max-h-[80vh] overflow-y-auto z-50"
+          className="xl:hidden fixed inset-x-0 top-14 bg-white border-t border-b border-line px-4 py-4 shadow-xl max-h-[80vh] overflow-y-auto z-50"
         >
           <div className="space-y-4">
             {NAV_GROUPS.map((group) => (

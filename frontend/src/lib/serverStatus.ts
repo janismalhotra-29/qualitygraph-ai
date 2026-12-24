@@ -1,37 +1,44 @@
 import { useSyncExternalStore } from "react";
 
-/** The API sleeps when idle on free hosting; a request open this long means it is starting up. */
-const WAKING_AFTER_MS = 3500;
+/** "saved" means the live server is unreachable and pages show the saved demo copy. */
+export type ServerStatus = "live" | "saved";
 
-let slowRequests = 0;
+const PROBE_EVERY_MS = 12_000;
+
+let status: ServerStatus = "live";
+let probe: (() => Promise<boolean>) | null = null;
+let timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
 
-/** Call when a request starts. Returns the function to call when it settles. */
-export function trackRequest(): () => void {
-  let counted = false;
-  const timer = setTimeout(() => {
-    counted = true;
-    slowRequests++;
-    notify();
-  }, WAKING_AFTER_MS);
-  return () => {
-    clearTimeout(timer);
-    if (!counted) return;
-    counted = false;
-    slowRequests--;
-    notify();
-  };
+function setStatus(next: ServerStatus) {
+  if (next === status) return;
+  status = next;
+  listeners.forEach((listener) => listener());
+}
+
+export const getServerStatus = () => status;
+
+/** Checks the server now. Switches back to live data as soon as it answers. */
+export async function checkServer(): Promise<boolean> {
+  const reachable = probe ? await probe() : false;
+  if (reachable) {
+    clearInterval(timer);
+    timer = undefined;
+    setStatus("live");
+  }
+  return reachable;
+}
+
+/** Call when a page had to use saved data. Keeps checking in the background until the server is back. */
+export function markUnreachable(probeServer: () => Promise<boolean>) {
+  probe = probeServer;
+  timer ??= setInterval(() => void checkServer(), PROBE_EVERY_MS);
+  setStatus("saved");
 }
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => void listeners.delete(listener);
 };
 
-export const useServerWaking = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => slowRequests > 0,
-    () => false
-  );
+export const useServerStatus = () => useSyncExternalStore(subscribe, getServerStatus, () => "live" as const);

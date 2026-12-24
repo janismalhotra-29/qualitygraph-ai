@@ -86,12 +86,28 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(stageButtons.nth(1)).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("Walkthrough opens without waiting for the API, then explains the delay", async ({ page }) => {
-    await page.route("**/api/**", () => {});
+  test("With the server down, the dashboard and data pages still work from saved data", async ({ page }) => {
+    await page.route("**/api/**", (route) => route.abort());
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Walk into the plant" })).toBeVisible();
-    await expect(page.getByText("The plant server is starting")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Check material lot/ })).toBeVisible();
+    await expect(page.getByText("Showing saved demo data")).toBeVisible();
+
+    await page.goto("/inspections?view=records", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    for (const route of ["/graph", "/root-cause", "/impact", "/reports", "/intelligence?tab=blast", "/experiments"]) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      await expect(page.locator("main [role=alert]"), `error shown on ${route}`).toHaveCount(0);
+    }
+  });
+
+  test("Floor plan shows the details of the selected machine", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const machine = page.getByRole("button", { name: /MCH-PRS-03/ });
+    await machine.click();
+    await expect(machine).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("heading", { name: /Amada/ })).toBeVisible();
   });
 
   test("Reduced motion shows still scenes and never starts the 3D canvas", async ({ page }) => {
@@ -106,7 +122,7 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Stage 4: Trace" }).click();
-    const caption = page.getByText(/Parts from .* fail/);
+    const caption = page.getByText(/^Parts from .* fail/);
     const first = await caption.textContent();
     await page.getByLabel("Select plant").selectOption({ index: 1 });
     await expect(caption).not.toHaveText(first ?? "");

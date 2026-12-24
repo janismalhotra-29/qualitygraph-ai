@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useServerStatus } from "@/lib/serverStatus";
 
 export interface FactoryInfo {
   id: string;
@@ -139,6 +140,17 @@ export function FactoryProvider({ children }: { children: React.ReactNode }) {
   const triggerRefresh = useCallback(() => {
     setRefreshTick((t) => t + 1);
   }, []);
+
+  // When the server comes back, replace the saved copy on screen with live data.
+  const serverStatus = useServerStatus();
+  const previousStatus = useRef(serverStatus);
+  useEffect(() => {
+    if (previousStatus.current === "saved" && serverStatus === "live") {
+      void loadFactories();
+      triggerRefresh();
+    }
+    previousStatus.current = serverStatus;
+  }, [serverStatus, loadFactories, triggerRefresh]);
 
   const clearResetDemoError = useCallback(() => {
     setResetDemoError(null);

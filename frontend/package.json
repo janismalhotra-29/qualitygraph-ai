@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "capture-demo-data": "node scripts/capture-demo-data.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

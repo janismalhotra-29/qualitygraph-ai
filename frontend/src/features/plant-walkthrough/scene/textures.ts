@@ -81,26 +81,28 @@ export function claddingTexture() {
 export function skyTexture() {
   return paint(1024, 512, (ctx) => {
     const sky = ctx.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#0d1a2c");
-    sky.addColorStop(0.3, "#27435f");
-    sky.addColorStop(0.43, "#6b86a0");
-    sky.addColorStop(0.49, "#d8a987");
-    sky.addColorStop(0.52, "#8d7f80");
-    sky.addColorStop(1, "#2a333c");
+    sky.addColorStop(0, "#050c18");
+    sky.addColorStop(0.28, "#0e2238");
+    sky.addColorStop(0.4, "#234860");
+    sky.addColorStop(0.46, "#5f7f8c");
+    sky.addColorStop(0.49, "#e2a26b");
+    sky.addColorStop(0.505, "#c97f52");
+    sky.addColorStop(0.53, "#3a3f47");
+    sky.addColorStop(1, "#222a32");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 1024, 512);
     const random = seededRandom(21);
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 90; i++) {
       const x = random() * 1024;
-      const y = 60 + random() * 180;
+      const y = 212 + random() * 36;
       const w = 60 + random() * 200;
-      const h = 4 + random() * 13;
+      const h = 1.5 + random() * 4;
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(w, h);
       const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      const tint = y > 190 ? "226,170,140" : "24,38,56";
-      cloud.addColorStop(0, `rgba(${tint},0.2)`);
+      const tint = y > 228 ? "255,196,140" : "30,56,78";
+      cloud.addColorStop(0, `rgba(${tint},0.3)`);
       cloud.addColorStop(1, `rgba(${tint},0)`);
       ctx.fillStyle = cloud;
       ctx.fillRect(-1, -1, 2, 2);

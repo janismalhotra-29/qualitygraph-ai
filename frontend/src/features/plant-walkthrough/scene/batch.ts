@@ -48,6 +48,16 @@ export class StaticBatch {
     this.add(material, new THREE.CylinderGeometry(radius, radius, length, segments), { at, rotate });
   }
 
+  /** Adds every mesh below `root` as it stands now, joints and all. */
+  bake(root: THREE.Object3D) {
+    root.updateMatrixWorld(true);
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      this.add(mesh.material, mesh.geometry.applyMatrix4(mesh.matrixWorld));
+    });
+  }
+
   build({ castShadow = false, receiveShadow = true } = {}): THREE.Group {
     const group = new THREE.Group();
     for (const [material, geometries] of this.parts) {

@@ -7,28 +7,42 @@ import {
   headlineShiftAt,
   indoorsAt,
   scanAt,
+  STATION_Z,
   traceAt,
+  type Vec3,
 } from "../timeline";
+import { QualityController } from "../quality";
 import { createEngineer } from "./engineer";
 import { createExterior } from "./exterior";
 import { createHall } from "./hall";
 import { createInspection } from "./inspection";
 import { createMachinery } from "./machinery";
 import { createMaterials } from "./materials";
-import { createTrace, TRACE_ANCHORS, type TraceAnchor } from "./trace";
+import { createTrace, TRACE_ANCHORS } from "./trace";
+import { createVision, MACHINE_TAGS } from "./vision";
 
 export interface ScreenAnchor {
   x: number;
   y: number;
-  visible: boolean;
+  /** Metres in front of the camera. Negative when behind it. */
+  depth: number;
 }
+
+export type ScreenAnchors = ReadonlyMap<string, ScreenAnchor>;
+
+/** Points in the plant that HTML labels can be pinned to. */
+const ANCHORS = new Map<string, Vec3>([
+  ...Object.entries(TRACE_ANCHORS),
+  ...MACHINE_TAGS.map((at, i) => [`tag-${i}`, at] as const),
+  ["crack", [0.34, 1.42, STATION_Z + 0.4]],
+]);
 
 export interface PlantSceneOptions {
   canvas: HTMLCanvasElement;
   /** Scroll progress the scene should ease towards. */
   getProgress: () => number;
   /** Called every frame with label positions in CSS pixels. */
-  onAnchors: (anchors: Record<TraceAnchor, ScreenAnchor>) => void;
+  onAnchors: (anchors: ScreenAnchors, progress: number) => void;
   /** Called once, after the first frame is on screen. */
   onReady: () => void;
   /** Called when the device cannot keep up even at the lowest quality. */
@@ -40,6 +54,8 @@ export interface PlantSceneOptions {
 export interface PlantScene {
   /** Lettering over the plant doors. */
   setSign: (text: string) => void;
+  /** Share of parts the vision gates flag, in percent. */
+  setDefectRate: (pct: number) => void;
   setRunning: (running: boolean) => void;
   dispose: () => void;
 }
@@ -51,13 +67,6 @@ const QUALITY = [
   { pixelRatio: 1, shadows: false },
   { pixelRatio: 0.7, shadows: false },
 ] as const;
-const SLOW_FRAME_MS = 27;
-const UNUSABLE_FRAME_MS = 90;
-/** A sample ends at whichever comes first, so very slow devices are judged quickly. */
-const SAMPLE_FRAMES = 45;
-const SAMPLE_MS = 1500;
-/** Longer gaps mean the tab was in the background, not that the device is slow. */
-const BACKGROUND_GAP_MS = 2500;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
@@ -82,10 +91,11 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   const exterior = createExterior(materials);
   const hall = createHall(materials);
   const machinery = createMachinery(materials);
+  const vision = createVision(materials, machinery.parts);
   const inspection = createInspection(materials);
   const trace = createTrace();
   const engineer = createEngineer(materials);
-  scene.add(exterior.group, hall.group, machinery.group, inspection.group, trace.group, engineer.root);
+  scene.add(exterior.group, hall.group, machinery.group, vision.group, inspection.group, trace.group, engineer.root);
 
   const key = new THREE.DirectionalLight("#ffffff", 1);
   key.castShadow = true;
@@ -96,11 +106,11 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
   scene.add(key, key.target);
 
-  let level: number = 0;
+  const quality = new QualityController(QUALITY.length);
   let width = 0;
   let height = 0;
   const applyQuality = () => {
-    const { pixelRatio, shadows } = QUALITY[level];
+    const { pixelRatio, shadows } = QUALITY[quality.level];
     renderer.shadowMap.enabled = shadows;
     key.castShadow = shadows;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatio));
@@ -119,18 +129,18 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   observer.observe(canvas);
   resize();
 
-  const projected = new THREE.Vector3();
+  const anchors = new Map([...ANCHORS.keys()].map((name) => [name, { x: 0, y: 0, depth: 0 }]));
+  const point = new THREE.Vector3();
   const reportAnchors = () => {
-    const result = {} as Record<TraceAnchor, ScreenAnchor>;
-    for (const [name, point] of Object.entries(TRACE_ANCHORS) as Array<[TraceAnchor, (typeof TRACE_ANCHORS)["lot"]]>) {
-      projected.set(...point).project(camera);
-      result[name] = {
-        x: ((projected.x + 1) / 2) * width,
-        y: ((1 - projected.y) / 2) * height,
-        visible: projected.z < 1,
-      };
+    for (const [name, at] of ANCHORS) {
+      const anchor = anchors.get(name)!;
+      point.set(...at).applyMatrix4(camera.matrixWorldInverse);
+      anchor.depth = -point.z;
+      point.applyMatrix4(camera.projectionMatrix);
+      anchor.x = ((point.x + 1) / 2) * width;
+      anchor.y = ((1 - point.y) / 2) * height;
     }
-    onAnchors(result);
+    onAnchors(anchors, progress);
   };
 
   let progress = getProgress();
@@ -151,7 +161,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     // The hall dims for the trace so the lines carry the picture.
     renderer.toneMappingExposure = 1.15 - indoors * 0.12 - tracing * 0.45;
     fog.color.lerpColors(duskFog, hallFog, indoors);
-    fog.density = 0.01 + indoors * 0.002;
+    fog.density = 0.006 + indoors * 0.006;
     exterior.openDoors(doorOpeningAt(progress));
 
     const person = engineerPoseAt(progress);
@@ -163,6 +173,8 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
 
     hall.update(time);
     machinery.update(time, delta);
+    vision.update(time);
+    exterior.update(time);
     inspection.update(scanAt(progress), crackAt(progress), time);
     trace.update(tracing, time);
 
@@ -185,23 +197,12 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   let last = 0;
   let elapsed = 0;
   let ready = false;
-  let sampleTime = 0;
-  let sampleCount = 0;
 
   const adaptQuality = (frameMs: number) => {
-    if (lockQuality || frameMs > BACKGROUND_GAP_MS) return;
-    sampleTime += frameMs;
-    sampleCount++;
-    if (sampleCount < SAMPLE_FRAMES && sampleTime < SAMPLE_MS) return;
-    const average = sampleTime / sampleCount;
-    sampleTime = sampleCount = 0;
-    if (average < SLOW_FRAME_MS) return;
-    if (level < QUALITY.length - 1) {
-      level++;
-      applyQuality();
-    } else if (average > UNUSABLE_FRAME_MS) {
-      onTooSlow();
-    }
+    if (lockQuality) return;
+    const verdict = quality.record(frameMs);
+    if (verdict === "changed") applyQuality();
+    if (verdict === "unusable") onTooSlow();
   };
 
   const tick = (now: number) => {
@@ -224,6 +225,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
 
   return {
     setSign: exterior.setSign,
+    setDefectRate: vision.setDefectRate,
     setRunning(next) {
       if (next === running) return;
       running = next;

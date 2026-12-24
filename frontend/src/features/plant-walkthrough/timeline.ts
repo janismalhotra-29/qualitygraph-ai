@@ -117,7 +117,7 @@ const CAMERA_POSITION: VecTrack = [
   [1, [3.4, 6.7, -45.5]],
 ];
 const CAMERA_TARGET: VecTrack = [
-  [0, [-0.5, 2.9, 0]],
+  [0, [-0.5, 3.1, 0]],
   [0.12, [-0.1, 2.2, -4]],
   [0.24, [0, 2, -12]],
   [0.34, [0.5, 2.1, -20]],
@@ -149,7 +149,7 @@ export const cameraAt = (progress: number) => ({
 });
 
 /** Metres the camera target moves off the doors at the start, to leave room for the headline. */
-export const headlineShiftAt = (p: number) => -5.4 * (1 - smoothstep(0.02, 0.13, p));
+export const headlineShiftAt = (p: number) => -7.4 * (1 - smoothstep(0.02, 0.13, p));
 
 /** 0 = closed, 1 = fully open. */
 export const doorOpeningAt = (p: number) => smoothstep(0.05, 0.19, p);

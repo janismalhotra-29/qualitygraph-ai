@@ -70,6 +70,9 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     doorLeaf: outdoor("#97a3ad", 0.42, 0.6),
     bollard: outdoor("#e2560c", 0.45),
     bollardCap: outdoor("#d3dadf", 0.25, 0.9),
+    litPane: emissive("#ffcb8a", 0.82),
+    skyline: new THREE.MeshBasicMaterial({ color: "#14222f" }),
+    beacon: emissive("#ff3b24", 2),
     warmLamp: emissive("#ffc37a", 2.2),
 
     // Hall
@@ -95,6 +98,7 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     billet: indoor("#b9c4cc", 0.32, 0.9),
     timber: indoor("#9c7446", 0.9),
     rubber: indoor("#14191d", 0.7),
+    scanLamp: emissive("#5fd8ff", 1.6),
     lampGreen: emissive("#2fe08a", 1.4),
     lampAmber: emissive("#ffb020", 1.5),
 
@@ -111,6 +115,8 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     contactShadow: overlay("#05090c", 0.6, THREE.NormalBlending),
     lightPool: overlay("#dfeaf4", 0.15, THREE.AdditiveBlending),
     lampGlow: overlay("#dcebff", 0.6, THREE.AdditiveBlending),
+    steam: overlay("#c9b3a6", 0.3, THREE.NormalBlending),
+    alertPool: overlay("#ff3a1c", 0.5, THREE.AdditiveBlending),
     warmGlow: overlay("#ff9c45", 0.55, THREE.AdditiveBlending),
   };
 

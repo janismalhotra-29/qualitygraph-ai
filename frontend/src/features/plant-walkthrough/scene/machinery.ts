@@ -27,6 +27,9 @@ const ROBOT_CELLS: ReadonlyArray<{ side: 1 | -1; z: number; welds: boolean }> = 
 ];
 const CONVEYOR = { x: 3.35, from: -5, to: -28.5, top: 0.86, width: 0.8 } as const;
 const PARTS_PER_LINE = 9;
+export const PART_COUNT = PARTS_PER_LINE * 2;
+/** Where the vision gates stand along the conveyors. */
+export const GATE_Z = -11.5;
 const FLAT = [-Math.PI / 2, 0, 0] as const;
 
 export function createMachinery(m: PlantMaterials) {
@@ -57,6 +60,8 @@ export function createMachinery(m: PlantMaterials) {
 
   return {
     group,
+    /** Live positions of the parts on both conveyors. */
+    parts: lines.positions,
     update(time: number, delta: number) {
       for (const robot of robots) robot.update(time, delta);
       lines.update(time);
@@ -155,7 +160,7 @@ function addConveyorFrame(batch: StaticBatch, m: PlantMaterials, x: number) {
 
 function createConveyorParts(m: PlantMaterials) {
   const { x, from, to, top } = CONVEYOR;
-  const count = PARTS_PER_LINE * 2;
+  const count = PART_COUNT;
   const block = new StaticBatch();
   block.rounded(m.machined, [0.46, 0.26, 0.6], [0, 0.15, 0], 0.03);
   block.cylinder(m.machined, 0.17, 0.06, [0, 0.3, 0], undefined, 24);
@@ -173,15 +178,18 @@ function createConveyorParts(m: PlantMaterials) {
     return copy;
   });
   const placement = new THREE.Matrix4();
+  const positions = Array.from({ length: count }, () => new THREE.Vector3());
 
   return {
     mesh,
+    positions,
     update(time: number) {
       const length = from - to;
       for (let i = 0; i < count; i++) {
         const side = i < PARTS_PER_LINE ? -1 : 1;
         const travelled = ((i % PARTS_PER_LINE) / PARTS_PER_LINE + time * 0.021) % 1;
-        placement.makeTranslation(side * x, top + 0.02, from - 0.4 - travelled * (length - 0.8));
+        positions[i].set(side * x, top + 0.02, from - 0.4 - travelled * (length - 0.8));
+        placement.setPosition(positions[i]);
         for (const copy of instanced) copy.setMatrixAt(i, placement);
       }
       for (const copy of instanced) copy.instanceMatrix.needsUpdate = true;

@@ -15,20 +15,15 @@ const FOCUS: ReadonlyArray<{ id: Focus; label: string; dimensions?: string[] }> 
 ];
 const ROWS = 5;
 
-export function RiskPanel({ factors }: { factors: RiskFactor[] }) {
+export function SharedFactorsView({ factors }: { factors: RiskFactor[] }) {
   const [focusId, setFocusId] = useState<Focus>("all");
   const { dimensions } = FOCUS.find((f) => f.id === focusId) ?? FOCUS[0];
   const rows = factors.filter((f) => !dimensions || dimensions.includes(f.dimension)).slice(0, ROWS);
 
   return (
-    <section aria-labelledby="risk-heading" className="qg-panel flex flex-col p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="risk-heading" className="qg-display text-xl">
-          What the bad parts share
-        </h3>
-        <SegmentedControl label="Risk factor type" value={focusId} options={FOCUS} onChange={setFocusId} />
-      </div>
-      <p className="mt-1 text-xs text-muted">
+    <div>
+      <SegmentedControl label="Risk factor type" value={focusId} options={FOCUS} onChange={setFocusId} />
+      <p className="mt-3 text-xs text-muted">
         How much more often parts fail with each factor than without it. A link is not proof of cause.
       </p>
 
@@ -64,9 +59,9 @@ export function RiskPanel({ factors }: { factors: RiskFactor[] }) {
           </table>
         </div>
       )}
-      <Link href="/root-cause" className="mt-auto self-start pt-4 text-sm font-medium text-link hover:underline">
+      <Link href="/root-cause" className="mt-4 inline-block text-sm font-medium text-link hover:underline">
         Open root-cause investigation
       </Link>
-    </section>
+    </div>
   );
 }

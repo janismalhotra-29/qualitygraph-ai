@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { STATION_Z, type Vec3 } from "../timeline";
+import { clamp01, STATION_Z, type Vec3 } from "../timeline";
 import { StaticBatch } from "./batch";
 import type { PlantMaterials } from "./materials";
 
@@ -82,6 +82,8 @@ export function createInspection(m: PlantMaterials) {
   edge.position.set(0, BELT_TOP + 0.02 + PART[1] / 2, STATION_Z);
   group.add(scanner, edge);
 
+  const target = createTargetFrame();
+  group.add(target.group);
   const crack = createCrack();
   group.add(crack.mesh);
 
@@ -94,6 +96,7 @@ export function createInspection(m: PlantMaterials) {
       scanner.position.x = edge.position.x = x;
       ringLight.intensity = scan > 0 ? 5 : 2;
       crack.reveal(revealed, time);
+      target.lock(clamp01((revealed - 0.55) / 0.45), time);
     },
   };
 }
@@ -119,6 +122,31 @@ function addHousing(batch: StaticBatch, m: PlantMaterials, [x, y, z]: Vec3) {
   for (const cx of [-w / 2 + 0.06, w / 2 - 0.06]) {
     for (const cy of [0.12, h - 0.06]) batch.cylinder(m.bore, 0.018, 0.01, [x + cx, y + cy, front], turned, 12);
   }
+}
+
+/** Corner brackets that close in on the crack once the camera has found it. */
+function createTargetFrame() {
+  const [x, y, z] = DEFECT_POINT;
+  const group = new THREE.Group();
+  group.position.set(x - 0.03, y - 0.01, z + 0.05);
+  const material = new THREE.MeshBasicMaterial({ color: "#ff5a26", toneMapped: false });
+  const half = { w: 0.235, h: 0.15 };
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const across = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.009, 0.006), material);
+      across.position.set(sx * (half.w - 0.04), sy * half.h, 0);
+      const down = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.08, 0.006), material);
+      down.position.set(sx * half.w, sy * (half.h - 0.04), 0);
+      group.add(across, down);
+    }
+  }
+  return {
+    group,
+    lock(amount: number, time: number) {
+      group.visible = amount > 0;
+      group.scale.setScalar(1 + (1 - amount) * 0.9 + Math.sin(time * 3) * 0.012 * amount);
+    },
+  };
 }
 
 function createCrack() {

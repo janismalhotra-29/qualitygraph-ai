@@ -1,18 +1,33 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
-import { useServerWaking } from "@/lib/serverStatus";
+import { useState } from "react";
+import { checkServer, useServerStatus } from "@/lib/serverStatus";
 
-/** Explains a long first load instead of leaving the visitor with empty panels. */
+/** Says plainly when the numbers on screen are the saved copy, not live data. */
 export function ServerStatusBanner() {
-  const waking = useServerWaking();
+  const status = useServerStatus();
+  const [checking, setChecking] = useState(false);
+
+  const retry = async () => {
+    setChecking(true);
+    await checkServer();
+    setChecking(false);
+  };
+
   return (
     <div role="status" className="no-print">
-      {waking && (
-        <p className="fixed bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-md bg-ink px-4 py-2.5 text-xs text-white shadow-xl">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-signal motion-reduce:animate-none" aria-hidden="true" />
-          The plant server is starting. The first load can take up to a minute.
-        </p>
+      {status === "saved" && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-warn-wash px-4 py-2 text-center text-xs text-ink">
+          <span>Showing saved demo data. Live data loads by itself when the plant server is ready.</span>
+          <button
+            type="button"
+            onClick={() => void retry()}
+            disabled={checking}
+            className="cursor-pointer font-semibold text-link underline disabled:opacity-60"
+          >
+            {checking ? "Checking" : "Check now"}
+          </button>
+        </div>
       )}
     </div>
   );

@@ -46,10 +46,13 @@ flowchart LR
 | `features/plant-walkthrough/timeline.ts` | The whole choreography as pure functions of scroll progress. Change camera, walk or door timing here |
 | `features/plant-walkthrough/scene/` | The Three.js plant, one file per area: exterior, hall, machinery, engineer, inspection, trace |
 | `features/overview/` | Dashboard panels, data loading (`useOverview`) and calculations (`summary.ts`) |
+| `lib/api.ts`, `lib/savedData.ts` | API access. When the server is asleep or offline, reads fall back to the saved demo copy in `public/demo-data` and return to live data by themselves |
 | `components/shell/` | Navigation, footer, guided tour and server status |
 | `app/globals.css` | Design tokens. Components use token classes such as `bg-ink` or `text-fault`, never raw hex values |
 
 The walkthrough lowers its own quality on slow devices, and falls back to the stills in `public/walkthrough` when WebGL is missing, the device is too slow, or the visitor prefers reduced motion. After changing the scene, open `/?quality=high` to hold full quality and capture new stills.
+
+If the demo dataset or an API response changes, refresh the saved copy with `npm run capture-demo-data` while the local backend is running.
 
 ---
 

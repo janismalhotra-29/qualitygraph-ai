@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { clamp01, STAGES, stageIndexAt } from "./timeline";
 
 const SECONDS_PER_FULL_WALK = 14;
+/** The headline leaves once the engineer has set off. */
+const SETS_OFF_AT = 0.045;
 
 /**
  * Maps scrolling through a tall section to walkthrough progress.
@@ -11,6 +13,7 @@ const SECONDS_PER_FULL_WALK = 14;
 export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: boolean) {
   const progress = useRef(0);
   const [stageIndex, setStageIndex] = useState(0);
+  const [underway, setUnderway] = useState(false);
   const cancelTravel = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -21,6 +24,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       const distance = el.offsetHeight - window.innerHeight;
       progress.current = distance > 0 ? clamp01(-el.getBoundingClientRect().top / distance) : 0;
       setStageIndex(stageIndexAt(progress.current));
+      setUnderway(progress.current > SETS_OFF_AT);
     };
     measure();
     window.addEventListener("scroll", measure, { passive: true });
@@ -39,6 +43,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       if (!enabled) {
         progress.current = target;
         setStageIndex(index);
+        setUnderway(index > 0);
         return;
       }
       const el = runway.current;
@@ -71,5 +76,5 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
     [enabled, runway]
   );
 
-  return { progress, stageIndex, travelTo };
+  return { progress, stageIndex, underway, travelTo };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeOverPeriod, plantFacts, totals, trendInWindow } from "@/features/overview/summary";
+import { changeOverPeriod, plantFacts, totals, trendInWindow, verdictFor } from "@/features/overview/summary";
 import type { Overview, RiskFactor } from "@/features/overview/types";
 
 const day = (date: string, total_inspected: number, defective: number) => ({
@@ -41,10 +41,26 @@ describe("overview summary", () => {
     ] as RiskFactor[];
 
     const facts = plantFacts(overview, factors);
-    expect(facts.machine?.label).toBe("B-2");
+    expect(facts.machines.map((m) => m.label)).toEqual(["B-2", "B-1"]);
     expect(facts.lot).toEqual({ label: "LOT-9", ratePct: 30, relativeRisk: 6.5 });
     expect(facts.supplier).toBeUndefined();
     expect(facts.topDefect).toBe("surface defect");
-    expect(plantFacts(null, factors)).toEqual({});
+    expect(plantFacts(null, factors)).toEqual({ machines: [] });
+  });
+
+  it("names a suspect only when the statistics support it", () => {
+    const overview = { kpis: { total_inspected: 40, defective_products: 8 } } as unknown as Overview;
+    const lot = {
+      dimension: "material_lot",
+      factor_label: "LOT-9 (Al 6061)",
+      defective_count: 6,
+      sample_size: 10,
+      relative_risk: 5,
+      p_value: 0.001,
+    } as RiskFactor;
+    expect(verdictFor(overview, [lot]).title).toBe("Check material lot LOT-9 first");
+    expect(verdictFor(overview, [lot]).reason).toContain("not proof of cause");
+    expect(verdictFor(overview, [{ ...lot, p_value: 0.4 }]).title).toBe("No single suspect stands out");
+    expect(verdictFor(overview, []).title).toBe("No single suspect stands out");
   });
 });

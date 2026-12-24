@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
-import { stageCaption, traceLabels, type PlantFacts } from "./copy";
+import { plantLabels, stageCaption, type PlantFacts } from "./copy";
 import { PlantCanvas } from "./PlantCanvas";
-import type { ScreenAnchor } from "./scene/createPlantScene";
-import type { TraceAnchor } from "./scene/trace";
-import { STAGES, traceAt } from "./timeline";
+import { PlantLabels, type PlantLabelsHandle } from "./PlantLabels";
+import { STAGES } from "./timeline";
 import { useCanRender3d } from "./useCanRender3d";
 import { useScrollRunway } from "./useScrollRunway";
+
+/** Places in the scene that can carry a machine tag (MACHINE_TAGS in scene/vision.ts). */
+const MACHINE_TAG_COUNT = 4;
 
 interface PlantWalkthroughProps {
   plantName: string;
@@ -24,13 +26,13 @@ interface PlantWalkthroughProps {
  */
 export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthroughProps) {
   const runwayRef = useRef<HTMLElement>(null);
-  const labelRefs = useRef(new Map<TraceAnchor, HTMLElement>());
+  const labelsRef = useRef<PlantLabelsHandle>(null);
   const canRender3d = useCanRender3d();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const live = canRender3d && !failed;
-  const { progress, stageIndex, travelTo } = useScrollRunway(runwayRef, live);
+  const { progress, stageIndex, underway, travelTo } = useScrollRunway(runwayRef, live);
 
   useEffect(() => {
     const runway = runwayRef.current;
@@ -40,21 +42,9 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     return () => observer.disconnect();
   }, []);
 
-  const placeLabels = useCallback(
-    (anchors: Record<TraceAnchor, ScreenAnchor>) => {
-      const shown = traceAt(progress.current);
-      for (const [name, el] of labelRefs.current) {
-        const { x, y, visible } = anchors[name];
-        el.style.opacity = visible && shown > 0.9 ? "1" : "0";
-        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, calc(-100% - 14px))`;
-      }
-    },
-    [progress]
-  );
-
   const openDashboard = () => document.getElementById(dashboardId)?.scrollIntoView();
   const caption = stageCaption(stageIndex, facts);
-  const labels = traceLabels(facts);
+  const labels = useMemo(() => plantLabels(facts, MACHINE_TAG_COUNT), [facts]);
 
   return (
     <section
@@ -80,8 +70,9 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
             <PlantCanvas
               progress={progress}
               sign={plantName}
+              defectRatePct={facts.defectRatePct}
               visible={onScreen}
-              onAnchors={placeLabels}
+              onAnchors={(anchors, at) => labelsRef.current?.place(anchors, at)}
               onReady={() => setReady(true)}
               onUnavailable={() => setFailed(true)}
             />
@@ -90,27 +81,13 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
 
         <div aria-hidden="true" className="qg-walk-scrim pointer-events-none absolute inset-0" />
 
-        {live &&
-          labels.map((label) => (
-            <div
-              key={label.anchor}
-              ref={(el) => {
-                if (el) labelRefs.current.set(label.anchor, el);
-                else labelRefs.current.delete(label.anchor);
-              }}
-              className="qg-trace-label pointer-events-none absolute left-0 top-0 hidden opacity-0 md:block"
-            >
-              <span className="block text-2xs text-steel-200">{label.kind}</span>
-              <span className="block text-sm font-semibold text-white">{label.value}</span>
-              <span className="block text-2xs text-steel-200">{label.detail}</span>
-            </div>
-          ))}
+        {live && <PlantLabels ref={labelsRef} labels={labels} />}
 
-        <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-between px-4 pb-5 pt-8 lg:px-6 lg:pt-[12vh]">
+        <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-between px-4 pb-5 pt-8 lg:px-6 lg:pt-[13vh]">
           <div
-            inert={stageIndex !== 0}
-            className={`max-w-[34rem] text-white transition-opacity duration-300 ${
-              stageIndex === 0 ? "opacity-100" : "opacity-0"
+            inert={underway}
+            className={`max-w-[31rem] text-white transition-opacity duration-300 ${
+              underway ? "opacity-0" : "opacity-100"
             }`}
           >
             <h1 className="qg-display text-4xl leading-[1.04] sm:text-5xl lg:text-6xl">

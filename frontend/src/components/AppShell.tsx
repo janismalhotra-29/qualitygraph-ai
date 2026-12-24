@@ -54,20 +54,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      <header ref={headerRef} className="no-print qg-on-dark sticky top-0 z-40 h-14 bg-ink text-white">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 lg:px-6">
+      <header ref={headerRef} className="no-print sticky top-0 z-40">
+        <div className="qg-on-dark h-14 bg-ink text-white">
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 xl:px-6">
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileOpen((open) => !open)}
               aria-expanded={mobileOpen}
               aria-label="Toggle navigation menu"
-              className="cursor-pointer rounded p-1.5 hover:bg-steel-700 lg:hidden"
+              className="cursor-pointer rounded p-1.5 hover:bg-steel-700 xl:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link href="/" aria-label="QualityGraph AI home" className="qg-display whitespace-nowrap text-lg">
-              QualityGraph<span className="hidden xl:inline"> AI</span>
+              QualityGraph AI
             </Link>
           </div>
 
@@ -122,6 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
+        </div>
+        <ServerStatusBanner />
       </header>
 
       {resetDemoError && (
@@ -150,7 +153,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <SiteFooter />
-      <ServerStatusBanner />
       {demoTourOpen && <TourPanel />}
     </div>
   );

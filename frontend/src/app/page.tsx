@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useFactory } from "@/context/FactoryContext";
 import { Dashboard } from "@/features/overview/Dashboard";
 import { plantFacts } from "@/features/overview/summary";
@@ -13,11 +14,13 @@ export default function HomePage() {
   const { activeFactory } = useFactory();
   const { overview, factors, error, updatingActionId, advanceAction, retry } = useOverview();
 
+  const facts = useMemo(() => plantFacts(overview, factors), [overview, factors]);
+
   return (
     <>
       <PlantWalkthrough
         plantName={activeFactory?.name ?? DEFAULT_PLANT}
-        facts={plantFacts(overview, factors)}
+        facts={facts}
         dashboardId={DASHBOARD_ID}
       />
       <div id={DASHBOARD_ID} className="mx-auto min-h-[70vh] max-w-[1440px] scroll-mt-14 px-4 py-10 lg:px-6">
