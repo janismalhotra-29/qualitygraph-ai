@@ -16,6 +16,9 @@ const HIP_WIDTH = 0.1;
  */
 export function createEngineer(m: PlantMaterials) {
   const root = new THREE.Group();
+  const footprint = new StaticBatch();
+  footprint.add(m.contactShadow, new THREE.PlaneGeometry(0.95, 0.95), { at: [0, 0.018, 0], rotate: [-Math.PI / 2, 0, 0] });
+  root.add(footprint.build());
   const hips = pivot(root, [0, 0, 0], (b) => {
     b.add(m.trousers, squashed(new THREE.SphereGeometry(0.165, 20, 14), 1.05, 0.8, 0.78), { at: [0, 0.03, 0] });
     b.add(m.rubber, new THREE.TorusGeometry(0.155, 0.022, 8, 28).scale(1.06, 0.78, 1), {

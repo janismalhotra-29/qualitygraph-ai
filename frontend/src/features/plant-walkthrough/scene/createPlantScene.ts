@@ -66,13 +66,14 @@ export interface PlantScene {
 /** Highest to lowest. The scene steps down when frames take too long. */
 const QUALITY = [
   { scale: 1, shadows: true },
-  { scale: 0.8, shadows: true },
-  { scale: 0.65, shadows: false },
+  { scale: 1, shadows: false },
+  { scale: 0.75, shadows: false },
   { scale: 0.5, shadows: false },
 ] as const;
 const MAX_PIXEL_RATIO = 1.5;
 const WARM_UP_FRAMES = 12;
 const SAMPLE_EVERY_MS = 400;
+const THROTTLED_GAP_MS = 100;
 
 const MIN_TAN_HALF_WIDTH = 0.675;
 
@@ -228,7 +229,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
 
   let frames = 0;
   let nextSample = 0;
-  const draw = (now: number) => {
+  const draw = (now: number, sinceLastFrame: number) => {
     // The first frames compile shaders and upload textures, so they prove nothing.
     if (lockQuality || ++frames < WARM_UP_FRAMES || now < nextSample) {
       renderer.render(scene, camera);
@@ -237,6 +238,8 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     nextSample = now + SAMPLE_EVERY_MS;
     const cost = drawTimed();
     canvas.dataset.drawMs = cost.toFixed(1);
+    // Long gaps with little drawing mean the browser has throttled this window.
+    if (sinceLastFrame > THROTTLED_GAP_MS && cost < sinceLastFrame / 2) return;
     const verdict = quality.record(cost);
     if (verdict === "changed") applyQuality();
     if (verdict === "unusable") onTooSlow();
@@ -250,7 +253,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     elapsed += delta;
     follow(delta);
     pose(elapsed, delta);
-    draw(now);
+    draw(now, frameMs);
     reportAnchors();
     if (!ready) {
       ready = true;
