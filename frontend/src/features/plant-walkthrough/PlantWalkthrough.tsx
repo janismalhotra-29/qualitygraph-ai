@@ -60,7 +60,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     <section
       ref={runwayRef}
       aria-label="Plant walkthrough"
-      className={`relative bg-steel-950 ${live ? "h-[700vh]" : ""}`}
+      className={`relative bg-steel-950 ${live ? "h-[1100vh]" : ""}`}
     >
       <div className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))] min-h-[30rem] overflow-hidden">
         {STAGES.map((stage, i) => (
@@ -109,7 +109,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
               QualityGraph AI inspects metal parts, then shows which lot, machine and shift the bad ones share.
             </p>
             <div className="pointer-events-auto mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={() => travelTo(1)} className="qg-btn-signal px-5 py-3 text-sm">
+              <button type="button" onClick={() => travelTo(1, { walk: true })} className="qg-btn-signal px-5 py-3 text-sm">
                 Walk into the plant
               </button>
               <button

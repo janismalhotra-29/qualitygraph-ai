@@ -79,7 +79,7 @@ const MIN_TAN_HALF_WIDTH = 0.675;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
-const MAX_PROGRESS_PER_SECOND = 0.16;
+const MAX_PROGRESS_PER_SECOND = 0.09;
 const JUMP_DISTANCE = 0.45;
 
 export function createPlantScene(options: PlantSceneOptions): PlantScene {

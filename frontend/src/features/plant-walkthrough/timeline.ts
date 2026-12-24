@@ -38,6 +38,34 @@ export const smoothstep = (from: number, to: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * How scrolling is spent, as [scroll position, story progress]. Going in is the
+ * moment that matters, so it gets far more scroll than its share of the story.
+ */
+const PACE: ReadonlyArray<readonly [scroll: number, story: number]> = [
+  [0, 0],
+  [0.13, 0.1],
+  [0.22, 0.18],
+  [0.31, 0.24],
+  [0.69, 0.6],
+  [0.86, 0.82],
+  [1, 1],
+];
+
+function interpolate(points: ReadonlyArray<readonly [number, number]>, at: number): number {
+  const i = Math.max(1, points.findIndex(([x]) => at <= x));
+  const [x0, y0] = points[i - 1];
+  const [x1, y1] = points[i];
+  return y0 + ((clamp01(at) - x0) / (x1 - x0)) * (y1 - y0);
+}
+
+export const storyAt = (scroll: number) => interpolate(PACE, clamp01(scroll));
+export const scrollFor = (story: number) =>
+  interpolate(
+    PACE.map(([scroll, at]) => [at, scroll] as const),
+    clamp01(story)
+  );
+
 export function stageIndexAt(progress: number): number {
   let index = 0;
   for (let i = 1; i < STAGES.length; i++) {
@@ -88,7 +116,10 @@ const sampleVec = (track: VecTrack, at: number): Vec3 => [
 
 const ENGINEER_Z: Track = [
   [0, 13],
-  [0.02, 13],
+  [0.004, 13],
+  // Waits in front of the doors until they are open.
+  [0.115, 4.4],
+  [0.175, 4.4],
   [0.24, -1],
   [0.6, -30],
   [0.68, -32.35],
@@ -171,7 +202,7 @@ export function headlineAimX(clearTo: number, tanHalfWidth: number): number {
 }
 
 /** 0 = closed, 1 = fully open. */
-export const doorOpeningAt = (p: number) => smoothstep(0.05, 0.19, p);
+export const doorOpeningAt = (p: number) => smoothstep(0.1, 0.18, p);
 /** 0 = blue hour outside, 1 = under the hall lights. */
 export const indoorsAt = (p: number) => smoothstep(0.17, 0.3, p);
 /** Position of the scanning light across the part. */

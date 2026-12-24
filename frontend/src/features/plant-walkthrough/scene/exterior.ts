@@ -117,6 +117,12 @@ export function createExterior(m: PlantMaterials) {
     return { mesh, side };
   });
 
+  // Hall light falls across the yard as the doors part.
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(1, 13), m.doorSpill);
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.set(0, 0.03, 3.4);
+  group.add(spill);
+
   const steam = createSteam(m);
   group.add(steam.group);
 
@@ -132,6 +138,8 @@ export function createExterior(m: PlantMaterials) {
     },
     /** @param opening 0 = closed, 1 = fully open */
     openDoors(opening: number) {
+      m.doorSpill.opacity = opening * 0.6;
+      spill.scale.x = 0.5 + opening * 9;
       const shut = DOOR.width / 4;
       for (const { mesh, side } of leaves) mesh.position.x = side * (shut + opening * (DOOR.width / 2 - 0.12));
     },

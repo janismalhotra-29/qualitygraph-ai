@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { steadyPace, WALK_IN_SECONDS } from "@/features/plant-walkthrough/useScrollRunway";
 import {
   cameraAt,
   doorOpeningAt,
   engineerPoseAt,
   headlineAimX,
   sampleTrack,
+  scrollFor,
   stageIndexAt,
   STAGES,
   STATION_Z,
+  storyAt,
 } from "@/features/plant-walkthrough/timeline";
 
 const steps = Array.from({ length: 401 }, (_, i) => i / 400);
@@ -37,6 +40,23 @@ describe("plant walkthrough timeline", () => {
       const nearDoor = engineerPoseAt(p).z < 2 || cameraAt(p).position[2] < 1;
       if (nearDoor) expect(doorOpeningAt(p)).toBeGreaterThan(0.95);
     }
+  });
+
+  it("waits at the doors while they open", () => {
+    const opening = steps.filter((p) => doorOpeningAt(p) > 0.15 && doorOpeningAt(p) < 0.95);
+    for (const p of opening) expect(engineerPoseAt(p).z).toBeGreaterThan(4.3);
+  });
+
+  it("converts between scroll and story both ways", () => {
+    for (const p of steps) expect(storyAt(scrollFor(p))).toBeCloseTo(p, 6);
+    expect(storyAt(-0.2)).toBe(0);
+    expect(storyAt(1.4)).toBe(1);
+  });
+
+  it("never runs during the walk in", () => {
+    const end = scrollFor(STAGES[1].focus);
+    const zAt = (seconds: number) => engineerPoseAt(storyAt(end * steadyPace(seconds / WALK_IN_SECONDS))).z;
+    for (let s = 0; s < WALK_IN_SECONDS - 0.5; s += 0.25) expect((zAt(s) - zAt(s + 0.5)) / 0.5).toBeLessThan(3);
   });
 
   it("keeps the camera clear of the engineer while following", () => {

@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { clamp01, STAGES, stageIndexAt } from "./timeline";
+import { clamp01, scrollFor, STAGES, stageIndexAt, storyAt } from "./timeline";
 
-const SECONDS_PER_FULL_WALK = 14;
+/** An unhurried walk from the yard onto the shop floor, stop at the doors included. */
+export const WALK_IN_SECONDS = 17;
+const JUMP_SECONDS = { min: 1.2, max: 5, wholeWay: 9 } as const;
+/** Share of a trip spent getting up to speed, and again slowing down. */
+const EASE_SHARE = 0.12;
 /** The headline leaves once the engineer has set off. */
 const SETS_OFF_AT = 0.045;
+
+/** Constant speed with a soft start and stop, so the walk never turns into a run. */
+export function steadyPace(t: number): number {
+  const speed = 1 / (1 - EASE_SHARE);
+  if (t < EASE_SHARE) return (speed * t * t) / (2 * EASE_SHARE);
+  if (t > 1 - EASE_SHARE) return 1 - (speed * (1 - t) ** 2) / (2 * EASE_SHARE);
+  return speed * (t - EASE_SHARE / 2);
+}
 
 /**
  * Maps scrolling through a tall section to walkthrough progress.
@@ -22,7 +34,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       const el = runway.current;
       if (!el) return;
       const distance = el.offsetHeight - window.innerHeight;
-      progress.current = distance > 0 ? clamp01(-el.getBoundingClientRect().top / distance) : 0;
+      progress.current = distance > 0 ? storyAt(-el.getBoundingClientRect().top / distance) : 0;
       setStageIndex(stageIndexAt(progress.current));
       setUnderway(progress.current > SETS_OFF_AT);
     };
@@ -36,9 +48,9 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
     };
   }, [enabled, runway]);
 
-  /** Scrolls to a stage at walking pace. Any input from the visitor takes over again. */
+  /** Scrolls to a stage, at walking pace if asked. Any input from the visitor takes over again. */
   const travelTo = useCallback(
-    (index: number) => {
+    (index: number, { walk = false } = {}) => {
       const target = STAGES[index].focus;
       if (!enabled) {
         progress.current = target;
@@ -52,8 +64,9 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
 
       const from = window.scrollY;
       const top = from + el.getBoundingClientRect().top;
-      const to = top + (el.offsetHeight - window.innerHeight) * target;
-      const seconds = Math.min(7, Math.max(1.2, Math.abs(target - progress.current) * SECONDS_PER_FULL_WALK));
+      const to = top + (el.offsetHeight - window.innerHeight) * scrollFor(target);
+      const quick = Math.abs(target - progress.current) * JUMP_SECONDS.wholeWay;
+      const seconds = walk ? WALK_IN_SECONDS : Math.min(JUMP_SECONDS.max, Math.max(JUMP_SECONDS.min, quick));
       const started = performance.now();
       let frame = 0;
 
@@ -64,8 +77,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       };
       const step = (now: number) => {
         const t = clamp01((now - started) / 1000 / seconds);
-        const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
-        window.scrollTo({ top: from + (to - from) * eased, behavior: "instant" });
+        window.scrollTo({ top: from + (to - from) * steadyPace(t), behavior: "instant" });
         if (t < 1) frame = requestAnimationFrame(step);
         else stop();
       };

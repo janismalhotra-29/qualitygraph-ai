@@ -116,6 +116,7 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     lightPool: overlay("#dfeaf4", 0.15, THREE.AdditiveBlending),
     lampGlow: overlay("#dcebff", 0.6, THREE.AdditiveBlending),
     steam: overlay("#c9b3a6", 0.3, THREE.NormalBlending),
+    doorSpill: overlay("#e6f0ff", 0, THREE.AdditiveBlending),
     alertPool: overlay("#ff3a1c", 0.5, THREE.AdditiveBlending),
     warmGlow: overlay("#ff9c45", 0.55, THREE.AdditiveBlending),
   };
