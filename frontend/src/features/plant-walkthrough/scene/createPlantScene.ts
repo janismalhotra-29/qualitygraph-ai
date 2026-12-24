@@ -71,6 +71,8 @@ const QUALITY = [
   { scale: 0.5, shadows: false },
 ] as const;
 const MAX_PIXEL_RATIO = 1.5;
+const WARM_UP_FRAMES = 12;
+const SAMPLE_EVERY_MS = 400;
 
 const MIN_TAN_HALF_WIDTH = 0.675;
 
@@ -212,9 +214,30 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   let elapsed = 0;
   let ready = false;
 
-  const adaptQuality = (frameMs: number) => {
-    if (lockQuality) return;
-    const verdict = quality.record(frameMs);
+  /** Draws a frame and waits for the graphics chip to finish it. Too costly to do every frame. */
+  const gl = renderer.getContext();
+  const pixel = new Uint8Array(4);
+  const waitForGpu = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  const drawTimed = () => {
+    waitForGpu();
+    const started = performance.now();
+    renderer.render(scene, camera);
+    waitForGpu();
+    return performance.now() - started;
+  };
+
+  let frames = 0;
+  let nextSample = 0;
+  const draw = (now: number) => {
+    // The first frames compile shaders and upload textures, so they prove nothing.
+    if (lockQuality || ++frames < WARM_UP_FRAMES || now < nextSample) {
+      renderer.render(scene, camera);
+      return;
+    }
+    nextSample = now + SAMPLE_EVERY_MS;
+    const cost = drawTimed();
+    canvas.dataset.drawMs = cost.toFixed(1);
+    const verdict = quality.record(cost);
     if (verdict === "changed") applyQuality();
     if (verdict === "unusable") onTooSlow();
   };
@@ -227,13 +250,12 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     elapsed += delta;
     follow(delta);
     pose(elapsed, delta);
-    renderer.render(scene, camera);
+    draw(now);
     reportAnchors();
     if (!ready) {
       ready = true;
       onReady();
     }
-    adaptQuality(frameMs);
     frame = requestAnimationFrame(tick);
   };
 
