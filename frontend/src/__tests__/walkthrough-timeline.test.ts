@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { steadyPace, WALK_IN_SECONDS } from "@/features/plant-walkthrough/useScrollRunway";
 import {
   cameraAt,
   doorOpeningAt,
@@ -11,6 +10,8 @@ import {
   STAGES,
   STATION_Z,
   storyAt,
+  TOUR_SECONDS,
+  tourAt,
 } from "@/features/plant-walkthrough/timeline";
 
 const steps = Array.from({ length: 401 }, (_, i) => i / 400);
@@ -53,10 +54,11 @@ describe("plant walkthrough timeline", () => {
     expect(storyAt(1.4)).toBe(1);
   });
 
-  it("never runs during the walk in", () => {
-    const end = scrollFor(STAGES[1].focus);
-    const zAt = (seconds: number) => engineerPoseAt(storyAt(end * steadyPace(seconds / WALK_IN_SECONDS))).z;
-    for (let s = 0; s < WALK_IN_SECONDS - 0.5; s += 0.25) expect((zAt(s) - zAt(s + 0.5)) / 0.5).toBeLessThan(3);
+  it("tells the whole story in under 30 seconds without making the engineer run", () => {
+    expect(TOUR_SECONDS).toBeLessThan(30);
+    expect(tourAt(TOUR_SECONDS)).toBe(STAGES[3].focus);
+    const zAt = (seconds: number) => engineerPoseAt(tourAt(seconds)).z;
+    for (let s = 0; s < TOUR_SECONDS; s += 0.25) expect(zAt(s) - zAt(s + 1)).toBeLessThan(3.8);
   });
 
   it("keeps the camera clear of the engineer while following", () => {

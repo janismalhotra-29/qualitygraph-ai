@@ -110,6 +110,14 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByRole("heading", { name: /Amada/ })).toBeVisible();
   });
 
+  test("The visitor can skip to the dashboard from inside the plant", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Walk into the plant" }).click();
+    await page.getByRole("button", { name: "Skip to dashboard" }).click();
+    await expect(page.getByRole("heading", { name: /Check material lot/ })).toBeInViewport();
+  });
+
   test("Reduced motion shows still scenes and never starts the 3D canvas", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });

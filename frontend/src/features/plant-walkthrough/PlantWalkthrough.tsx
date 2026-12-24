@@ -33,7 +33,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
   const [ready, setReady] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const live = canRender3d && !failed;
-  const { progress, stageIndex, underway, travelTo } = useScrollRunway(runwayRef, live);
+  const { progress, stageIndex, underway, travelTo, startTour } = useScrollRunway(runwayRef, live);
 
   useEffect(() => {
     const runway = runwayRef.current;
@@ -52,7 +52,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     });
     return Math.max(0, ...rights);
   };
-  const openDashboard = () => document.getElementById(dashboardId)?.scrollIntoView();
+  const openDashboard = () => document.getElementById(dashboardId)?.scrollIntoView({ behavior: "instant" });
   const caption = stageCaption(stageIndex, facts);
   const labels = useMemo(() => plantLabels(facts, MACHINE_TAG_COUNT), [facts]);
 
@@ -60,7 +60,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     <section
       ref={runwayRef}
       aria-label="Plant walkthrough"
-      className={`relative bg-steel-950 ${live ? "h-[1100vh]" : ""}`}
+      className={`relative bg-steel-950 ${live ? "h-[600vh]" : ""}`}
     >
       <div className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))] min-h-[30rem] overflow-hidden">
         {STAGES.map((stage, i) => (
@@ -94,6 +94,21 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
 
         {live && <PlantLabels ref={labelsRef} labels={labels} />}
 
+        {underway && (
+          <button
+            type="button"
+            onClick={openDashboard}
+            className={`absolute right-4 top-4 z-10 inline-flex cursor-pointer items-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors lg:right-6 ${
+              stageIndex === STAGES.length - 1
+                ? "bg-signal text-ink hover:bg-signal-hover"
+                : "border border-white/40 bg-steel-950/70 text-white hover:bg-steel-950"
+            }`}
+          >
+            {stageIndex === STAGES.length - 1 ? "See it in the dashboard" : "Skip to dashboard"}
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+
         <div className="pointer-events-none relative mx-auto flex h-full max-w-[1440px] flex-col justify-between px-4 pb-5 pt-8 lg:px-6 lg:pt-[13vh]">
           <div
             ref={headlineRef}
@@ -109,7 +124,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
               QualityGraph AI inspects metal parts, then shows which lot, machine and shift the bad ones share.
             </p>
             <div className="pointer-events-auto mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={() => travelTo(1, { walk: true })} className="qg-btn-signal px-5 py-3 text-sm">
+              <button type="button" onClick={startTour} className="qg-btn-signal px-5 py-3 text-sm">
                 Walk into the plant
               </button>
               <button
@@ -120,6 +135,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
                 Open the dashboard <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+            {live && <p className="mt-3 text-sm text-steel-100">Half a minute, no scrolling needed.</p>}
           </div>
 
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

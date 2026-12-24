@@ -59,6 +59,24 @@ function interpolate(points: ReadonlyArray<readonly [number, number]>, at: numbe
   return y0 + ((clamp01(at) - x0) / (x1 - x0)) * (y1 - y0);
 }
 
+/** The hands-free tour, as [seconds, story progress]. One click plays the whole story. */
+const TOUR: ReadonlyArray<readonly [seconds: number, story: number]> = [
+  [0, 0],
+  [4, 0.1],
+  [6.5, 0.18],
+  [8.5, 0.24],
+  [18, 0.6],
+  [20, 0.68],
+  [23.5, 0.8],
+  [28, 0.97],
+];
+export const TOUR_SECONDS = TOUR[TOUR.length - 1][0];
+export const tourAt = (seconds: number) =>
+  interpolate(
+    TOUR.map(([at, story]) => [at / TOUR_SECONDS, story] as const),
+    clamp01(seconds / TOUR_SECONDS)
+  );
+
 export const storyAt = (scroll: number) => interpolate(PACE, clamp01(scroll));
 export const scrollFor = (story: number) =>
   interpolate(
