@@ -1,21 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  /* Core Peach Industrial Design System */
-  --peach-primary: #FFE5D9;
-  --peach-soft: #FFF4EF;
-  --peach-accent: #E9A184;
-  --peach-terracotta: #9E4F36;
+/*
+ * Design tokens. Colours come from the plant itself: galvanised steel for
+ * surfaces, blued steel for text, and the safety yellow painted along the aisles
+ * for "you are here" and "press this". Red, amber and green mean status only.
+ */
+@theme {
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
 
-  --bg-canvas: #F8F7F5;
-  --bg-panel: #FFFFFF;
-  --bg-surface: #FAF9F7;
-  --bg-ink: #29343A;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
 
-  --text-primary: #29343A;
-  --text-secondary: #556068;
-  --border-subtle: #E8E3DF;
-  --border-strong: #8C8580;
+  --color-canvas: #edf1f3;
+  --color-surface: #f6f8f9;
+  --color-line: #d5dde1;
+  --color-line-strong: #7d8a93;
+  --color-ink: #17222b;
+  --color-muted: #4d5b65;
+  --color-link: #14587a;
+  --color-wash: #e6eff4;
+
+  --color-steel-950: #0d151b;
+  --color-steel-900: #17222b;
+  --color-steel-800: #23323d;
+  --color-steel-700: #33454f;
+  --color-steel-300: #b3c0c8;
+  --color-steel-200: #c9d3d9;
+  --color-steel-100: #dee6ea;
+
+  --color-signal: #ffcf33;
+  --color-signal-hover: #f5bd0a;
+  --color-signal-line: #d39e00;
+
+  --color-ok: #17694c;
+  --color-ok-wash: #e4f3ec;
+  --color-ok-line: #a9d5c1;
+  --color-warn: #855000;
+  --color-warn-wash: #fdf1da;
+  --color-warn-line: #e6c587;
+  --color-fault: #b02a1e;
+  --color-fault-wash: #fcebe8;
+  --color-fault-line: #eab4ad;
 }
 
 html {
@@ -25,81 +52,102 @@ html {
 
 html,
 body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
-.font-mono-tech {
-  font-family: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+/* Narrow, heavy cut for headings, like lettering on a machine plate. */
+.qg-display {
+  font-weight: 680;
+  font-stretch: 84%;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+/* Figures and codes: equal-width digits so columns line up. */
+.font-data {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero" 0;
 }
 
 .qg-panel {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(41, 52, 58, 0.04);
+  background-color: #ffffff;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
 }
 
 .qg-surface {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
 }
 
 .qg-page-header {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 1rem 1.25rem;
-  box-shadow: 0 1px 2px rgba(41, 52, 58, 0.04);
+  padding: 0.5rem 0 0.75rem;
+}
+.qg-page-header h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-weight: 680;
+  font-stretch: 84%;
+  letter-spacing: -0.012em;
 }
 
 .qg-graphite {
-  background-color: #29343A;
-  color: #FFFFFF;
-  border: 1px solid #1F282D;
-  border-radius: 8px;
+  background-color: var(--color-steel-900);
+  color: #ffffff;
+  border-radius: 6px;
 }
 
-.qg-btn-peach {
-  background-color: #FFE5D9;
-  border: 1px solid #E9A184;
-  color: #29343A;
+.qg-btn-signal {
+  background-color: var(--color-signal);
+  color: var(--color-ink);
+  font-weight: 650;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.qg-btn-signal:hover {
+  background-color: var(--color-signal-hover);
+}
+
+.qg-btn-quiet {
+  background-color: #ffffff;
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-ink);
   font-weight: 600;
   border-radius: 6px;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
-.qg-btn-peach:hover {
-  background-color: #FBD7C7;
-  border-color: #B9684D;
+.qg-btn-quiet:hover {
+  background-color: var(--color-wash);
 }
 
 .qg-btn-primary {
-  background-color: #9E4F36;
-  border: 1px solid #8A422B;
-  color: #FFFFFF;
+  background-color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  color: #ffffff;
   font-weight: 600;
   border-radius: 6px;
+  cursor: pointer;
   transition: background-color 150ms ease;
 }
 .qg-btn-primary:hover {
-  background-color: #8A422B;
+  background-color: var(--color-steel-700);
 }
 
 .qg-input {
-  background-color: #FFFFFF;
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
+  background-color: #ffffff;
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-ink);
   border-radius: 6px;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .qg-input:focus {
-  outline: 2px solid #9E4F36;
+  outline: 2px solid var(--color-link);
   outline-offset: 1px;
-  border-color: #9E4F36;
 }
 
 a:focus-visible,
@@ -108,42 +156,58 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #9E4F36;
+  outline: 2px solid var(--color-link);
   outline-offset: 2px;
+}
+.qg-on-dark :focus-visible {
+  outline-color: var(--color-signal);
+}
+
+/* Walkthrough: keeps white copy readable over a moving picture. */
+.qg-walk-scrim {
+  background:
+    linear-gradient(to right, rgb(13 21 27 / 0.72), rgb(13 21 27 / 0.28) 34%, transparent 56%),
+    linear-gradient(to top, rgb(13 21 27 / 0.82), transparent 34%);
+}
+.qg-trace-label {
+  padding: 0.4rem 0.7rem 0.45rem;
+  background-color: rgb(13 21 27 / 0.9);
+  border-bottom: 3px solid #ff5a26;
+  transition: opacity 300ms ease;
+  will-change: transform;
+  white-space: nowrap;
 }
 
 /* Table standards */
 .qg-table-head {
-  background-color: #FAF9F7;
-  border-bottom: 1px solid #E8E3DF;
-  color: #556068;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 .qg-table-row {
   transition: background-color 120ms ease;
 }
 .qg-table-row:hover {
-  background-color: #FFF4EF;
+  background-color: var(--color-wash);
 }
 .qg-table-row-selected {
-  background-color: #FFE5D9;
+  background-color: #fff1bf;
 }
 
 /* React Flow crisp light industrial overrides */
 .react-flow__controls-button {
   background-color: #FFFFFF !important;
-  border-bottom: 1px solid #E8E3DF !important;
-  color: #29343A !important;
-  fill: #29343A !important;
+  border-bottom: 1px solid var(--color-line) !important;
+  color: var(--color-ink) !important;
+  fill: var(--color-ink) !important;
 }
 .react-flow__controls-button:hover {
-  background-color: #FFF4EF !important;
+  background-color: var(--color-wash) !important;
 }
 .react-flow__attribution {
   background: rgba(255, 255, 255, 0.9) !important;
-  color: #556068 !important;
+  color: var(--color-muted) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -159,12 +223,12 @@ textarea:focus-visible,
   html,
   body {
     background: #FFFFFF !important;
-    color: #29343A !important;
+    color: var(--color-ink) !important;
   }
   .qg-panel,
   .qg-surface {
     background: #FFFFFF !important;
-    border-color: #E8E3DF !important;
+    border-color: var(--color-line) !important;
     box-shadow: none !important;
   }
 }

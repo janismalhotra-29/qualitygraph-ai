@@ -1,3 +1,5 @@
+import { trackRequest } from "./serverStatus";
+
 const PRODUCTION_API_URL = "https://qualitygraph-ai.onrender.com";
 const LOCAL_API_URL = "http://127.0.0.1:8000";
 
@@ -28,20 +30,44 @@ export function mediaUrl(path?: string | null): string {
   return `${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const url = `${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
-  const res = await fetch(url, init);
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+/** Statuses a sleeping or restarting host answers with before the app is up. */
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [1000, 2500, 5000];
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Reads are safe to repeat; writes are always sent exactly once. */
+async function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
+  const isRead = !init?.method || init.method.toUpperCase() === "GET";
+  for (let attempt = 0; ; attempt++) {
+    const canRetry = isRead && attempt < RETRY_DELAYS_MS.length && !init?.signal?.aborted;
     try {
-      const errBody = await res.json();
-      if (errBody?.detail) {
-        message = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
-      }
-    } catch {
-      // ignore json parse error
+      const res = await fetch(url, init);
+      if (!canRetry || !RETRYABLE_STATUS.has(res.status)) return res;
+    } catch (err) {
+      if (!canRetry || init?.signal?.aborted) throw err;
     }
-    throw new Error(message);
+    await wait(RETRY_DELAYS_MS[attempt]);
   }
-  return res.json() as Promise<T>;
+}
+
+async function errorMessage(res: Response): Promise<string> {
+  try {
+    const { detail } = await res.json();
+    if (detail) return typeof detail === "string" ? detail : JSON.stringify(detail);
+  } catch {
+    // The body was not JSON; fall through to the status code.
+  }
+  return `Request failed (${res.status})`;
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const settle = trackRequest();
+  try {
+    const res = await fetchWithRetry(`${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`, init);
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as T;
+  } finally {
+    settle();
+  }
 }

@@ -89,25 +89,25 @@ export function RecordDetailDrawer({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-[#29343A]/35 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-ink/35 backdrop-blur-[1px]"
       />
       <div
         ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
-        className="relative z-10 w-full max-w-lg bg-white border-l border-[#E8E3DF] shadow-2xl flex flex-col h-full"
+        className="relative z-10 w-full max-w-lg bg-white border-l border-line shadow-2xl flex flex-col h-full"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E8E3DF] bg-[#FAF9F7] flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-line bg-surface flex items-start justify-between gap-3">
           <div className="min-w-0">
             {subtitle && (
-              <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#9E4F36]">
+              <div className="text-2xs font-data text-link">
                 {subtitle}
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2 mt-0.5">
-              <h2 id={headingId} className="text-base font-semibold text-[#29343A] truncate">{title}</h2>
+              <h2 id={headingId} className="text-base font-semibold text-ink truncate">{title}</h2>
               {badge}
             </div>
           </div>
@@ -116,7 +116,7 @@ export function RecordDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close detail view"
-            className="p-1.5 rounded text-[#556068] hover:text-[#29343A] hover:bg-[#FFE5D9]/60 cursor-pointer"
+            className="p-1.5 rounded text-muted hover:text-ink hover:bg-signal/60 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -124,7 +124,7 @@ export function RecordDetailDrawer({
 
         {/* Optional Tabs */}
         {tabs && tabs.length > 1 && (
-          <div role="tablist" aria-label="Record detail sections" className="px-5 pt-2.5 border-b border-[#E8E3DF] flex items-center gap-1.5 bg-white">
+          <div role="tablist" aria-label="Record detail sections" className="px-5 pt-2.5 border-b border-line flex items-center gap-1.5 bg-white">
             {tabs.map((tab) => {
               const isSel = tab.id === currentTab?.id;
               return (
@@ -136,8 +136,8 @@ export function RecordDetailDrawer({
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors cursor-pointer ${
                     isSel
-                      ? "bg-[#FFF4EF] text-[#29343A] border-[#9E4F36]"
-                      : "text-[#556068] border-transparent hover:text-[#29343A]"
+                      ? "bg-wash text-ink border-link"
+                      : "text-muted border-transparent hover:text-ink"
                   }`}
                 >
                   {tab.label}
@@ -154,7 +154,7 @@ export function RecordDetailDrawer({
 
         {/* Footer Actions */}
         {footer && (
-          <div className="px-5 py-3.5 border-t border-[#E8E3DF] bg-[#FAF9F7] flex flex-wrap items-center justify-end gap-2">
+          <div className="px-5 py-3.5 border-t border-line bg-surface flex flex-wrap items-center justify-end gap-2">
             {footer}
           </div>
         )}
@@ -172,7 +172,7 @@ export function DetailSection({
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068] border-b border-[#E8E3DF] pb-1">
+      <h3 className="text-2xs font-data text-muted border-b border-line pb-1">
         {title}
       </h3>
       <div className="space-y-1.5 text-xs">{children}</div>
@@ -183,8 +183,8 @@ export function DetailSection({
 export function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1">
-      <span className="text-[#556068] shrink-0">{label}</span>
-      <span className="text-[#29343A] font-medium text-right break-words">{value}</span>
+      <span className="text-muted shrink-0">{label}</span>
+      <span className="text-ink font-medium text-right break-words">{value}</span>
     </div>
   );
 }

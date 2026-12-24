@@ -15,7 +15,7 @@ import "@xyflow/react/dist/style.css";
 
 const ReactFlow = dynamic<ReactFlowProps<Node<GraphNodeData>, Edge>>(
   () => import("@xyflow/react").then((m) => m.ReactFlow as React.ComponentType<ReactFlowProps<Node<GraphNodeData>, Edge>>),
-  { ssr: false, loading: () => <div className="h-full flex items-center justify-center text-xs text-[#556068]">Loading graph canvas...</div> }
+  { ssr: false, loading: () => <div className="h-full flex items-center justify-center text-xs text-muted">Loading graph canvas...</div> }
 );
 const Background = dynamic(() => import("@xyflow/react").then((m) => m.Background), { ssr: false });
 const Controls = dynamic(() => import("@xyflow/react").then((m) => m.Controls), { ssr: false });
@@ -44,46 +44,46 @@ interface GraphNodeData extends Record<string, unknown> {
 function ProductionNodeComponent({ data, selected }: NodeProps<Node<GraphNodeData>>) {
   const borderCls =
     data.risk === "high"
-      ? "border-[#E9A184] bg-[#FFF4EF]"
+      ? "border-fault bg-fault-wash"
       : data.risk === "elevated"
-      ? "border-[#E9A184]/70 bg-white"
-      : "border-[#E8E3DF] bg-white";
+      ? "border-fault-line bg-white"
+      : "border-line bg-white";
 
   const typeColors: Record<string, string> = {
-    supplier: "bg-[#29343A] text-white",
-    material_lot: "bg-[#FFF4EF] text-[#9A4E36] border border-[#FFE5D9]",
-    batch: "bg-[#EDF6F2] text-[#2E6F56] border border-[#C6E3D7]",
-    machine: "bg-[#F3F1ED] text-[#29343A]",
-    shift: "bg-[#EEF3F6] text-[#426B82] border border-[#D4DFE6]",
-    defect: "bg-[#FBF0EF] text-[#9E3A33] border border-[#ECCACA]",
+    supplier: "bg-ink text-white",
+    material_lot: "bg-wash text-link border border-signal",
+    batch: "bg-ok-wash text-ok border border-ok-line",
+    machine: "bg-surface text-ink",
+    shift: "bg-wash text-link border border-line",
+    defect: "bg-fault-wash text-fault border border-fault-line",
   };
 
   return (
     <div
       className={`w-56 rounded-lg border px-3 py-2 shadow-xs transition-opacity ${borderCls} ${
-        selected ? "ring-2 ring-[#B9684D]" : ""
+        selected ? "ring-2 ring-link" : ""
       } ${data.dimmed ? "opacity-25" : "opacity-100"}`}
     >
-      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-[#9E4F36]" />
+      <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-link" />
       <div className="flex items-center justify-between gap-1 mb-1">
         <span
-          className={`px-1.5 py-0.5 text-[10px] font-mono-tech uppercase rounded ${
-            typeColors[data.nodeType] || "bg-[#F3F1ED] text-[#29343A]"
+          className={`px-1.5 py-0.5 text-2xs font-data rounded ${
+            typeColors[data.nodeType] || "bg-surface text-ink"
           }`}
         >
           {data.nodeType.replace("_", " ")}
         </span>
         <span
-          className={`text-[10px] font-mono-tech font-semibold ${
-            data.risk === "high" || data.risk === "elevated" ? "text-[#9A4E36]" : "text-[#2E6F56]"
+          className={`text-2xs font-data font-semibold ${
+            data.risk === "high" || data.risk === "elevated" ? "text-fault" : "text-ok"
           }`}
         >
           {data.defectRatePct}% ({data.defective}/{data.inspected})
         </span>
       </div>
-      <div className="text-xs font-semibold text-[#29343A] truncate">{data.label}</div>
-      <div className="text-[10px] text-[#556068] truncate mt-0.5">{data.subtitle}</div>
-      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-[#9E4F36]" />
+      <div className="text-xs font-semibold text-ink truncate">{data.label}</div>
+      <div className="text-2xs text-muted truncate mt-0.5">{data.subtitle}</div>
+      <Handle type="source" position={Position.Right} className="w-2 h-2 !bg-link" />
     </div>
   );
 }
@@ -128,13 +128,13 @@ export default function ProductionGraphPage() {
           target: e.target,
           label: e.label,
           animated: Boolean(e.animated),
-          labelStyle: { fontSize: 9, fill: "#4D565E", fontWeight: 500 },
+          labelStyle: { fontSize: 9, fill: "var(--color-muted)", fontWeight: 500 },
           labelBgStyle: { fill: "#FFFFFF", fillOpacity: 0.92 },
           labelBgPadding: [4, 2] as [number, number],
           labelBgBorderRadius: 3,
           style: {
             stroke:
-              e.data?.risk === "high" || e.data?.risk === "elevated" ? "#B9684D" : "#78838A",
+              e.data?.risk === "high" || e.data?.risk === "elevated" ? "var(--color-fault)" : "var(--color-muted)",
             strokeWidth: e.data?.highlighted ? 2.4 : e.data?.risk === "high" ? 2 : 1.2,
             opacity: focusNodeId && !e.data?.highlighted ? 0.25 : 0.9,
           },
@@ -165,13 +165,10 @@ export default function ProductionGraphPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
-            Multi-Layer Lineage Topology
-          </div>
-          <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <GitFork className="w-5 h-5 text-[#9E4F36]" /> Production Relationship Graph
+          <h1 className="text-ink flex items-center gap-2 mt-0.5">
+            <GitFork className="w-5 h-5 text-link" /> Production Relationship Graph
           </h1>
-          <p className="text-xs text-[#556068] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Trace Suppliers → Material Lots → Production Batches → Machines &amp; Shifts → Defect Clusters.
           </p>
         </div>
@@ -183,11 +180,11 @@ export default function ProductionGraphPage() {
             onClick={() => setOnlySuspicious((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer transition-colors ${
               onlySuspicious
-                ? "bg-[#FFE5D9] text-[#29343A] border-[#E9A184] font-semibold"
-                : "bg-white text-[#29343A] border-[#E8E3DF] hover:bg-[#FFF4EF]"
+                ? "bg-signal text-ink border-signal-line font-semibold"
+                : "bg-white text-ink border-line hover:bg-wash"
             }`}
           >
-            <Filter className="w-3.5 h-3.5 text-[#9E4F36]" />
+            <Filter className="w-3.5 h-3.5 text-link" />
             {onlySuspicious ? "Showing Suspicious Paths" : "Filter Suspicious Only"}
           </button>
 
@@ -198,7 +195,7 @@ export default function ProductionGraphPage() {
                 setFocusNodeId(null);
                 setSelectedNode(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#29343A] hover:bg-[#38474F] text-white rounded-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Clear Focus
             </button>
@@ -207,20 +204,20 @@ export default function ProductionGraphPage() {
       </div>
 
       {/* Legend */}
-      <div className="qg-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#556068]">
+      <div className="qg-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-2xs text-muted">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 bg-[#FFF4EF] border-2 border-[#E9A184] inline-block rounded-xs" /> High / Elevated Defect Rate (≥8%)
+            <span className="w-3 h-3 bg-fault-wash border-2 border-fault inline-block rounded-xs" /> High / Elevated Defect Rate (≥8%)
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 bg-white border border-[#E8E3DF] inline-block rounded-xs" /> Normal Baseline (&lt;8%)
+            <span className="w-3 h-3 bg-white border border-line inline-block rounded-xs" /> Normal Baseline (&lt;8%)
           </span>
         </div>
-        <span className="font-mono-tech">Click any node to isolate upstream &amp; downstream lineage</span>
+        <span className="font-data">Click any node to isolate upstream &amp; downstream lineage</span>
       </div>
 
       {error && (
-        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-fault-line bg-fault-wash text-fault px-4 py-3 text-xs">
           {error}
         </div>
       )}
@@ -229,10 +226,10 @@ export default function ProductionGraphPage() {
         <div
           role="region"
           aria-label={`Production relationship lineage graph with ${nodes.length} nodes and ${edges.length} edges`}
-          className="lg:col-span-9 h-[620px] bg-[#FAF9F7] border border-[#E8E3DF] rounded-lg overflow-hidden relative"
+          className="lg:col-span-9 h-[620px] bg-surface border border-line rounded-lg overflow-hidden relative"
         >
           {loading && (
-            <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-mono-tech text-[#29343A]">
+            <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-data text-ink">
               Constructing Production Relationship Graph...
             </div>
           )}
@@ -246,14 +243,14 @@ export default function ProductionGraphPage() {
               setFocusNodeId(node.id);
             }}
           >
-            <Background gap={22} size={1} color="#DDD8D2" />
+            <Background gap={22} size={1} color="var(--color-line)" />
             <Controls />
             <MiniMap
               pannable
               zoomable
               maskColor="rgba(41, 52, 58, 0.08)"
               style={{ backgroundColor: "#FFFFFF", border: "1px solid #E8E3DF" }}
-              nodeColor="#E9A184"
+              nodeColor="var(--color-line-strong)"
             />
           </ReactFlow>
           <div className="sr-only">
@@ -270,28 +267,28 @@ export default function ProductionGraphPage() {
 
         {/* Node Detail Inspector */}
         <div className="lg:col-span-3 qg-panel p-4 space-y-4">
-          <h2 className="text-sm font-semibold text-[#29343A] border-b border-[#E8E3DF] pb-2">
+          <h2 className="text-sm font-semibold text-ink border-b border-line pb-2">
             Node Lineage Inspector
           </h2>
           {!selectedNode ? (
-            <p className="text-xs text-[#556068] leading-relaxed">
+            <p className="text-xs text-muted leading-relaxed">
               Select any Supplier, Material Lot, Production Batch, Machine, Shift, or Defect Cluster node in the graph to
               isolate connected paths and inspect telemetry.
             </p>
           ) : (
             <div className="space-y-3 text-xs">
               <div>
-                <div className="text-[10px] font-mono-tech uppercase text-[#9E4F36]">
+                <div className="text-2xs font-data text-link">
                   {selectedNode.data.nodeType.replace("_", " ")} · {selectedNode.data.code}
                 </div>
-                <div className="text-sm font-semibold text-[#29343A] mt-0.5">
+                <div className="text-sm font-semibold text-ink mt-0.5">
                   {selectedNode.data.label}
                 </div>
-                <div className="text-[11px] text-[#556068] mt-0.5">{selectedNode.data.subtitle}</div>
+                <div className="text-2xs text-muted mt-0.5">{selectedNode.data.subtitle}</div>
               </div>
 
               <div className="flex items-center justify-between qg-surface p-2.5">
-                <span className="text-[#4B5860]">Observed Rate</span>
+                <span className="text-muted">Observed Rate</span>
                 <StatusBadge
                   value={
                     selectedNode.data.risk === "high"
@@ -305,12 +302,12 @@ export default function ProductionGraphPage() {
               </div>
 
               {Object.keys(selectedNode.data.meta || {}).length > 0 && (
-                <div className="space-y-1.5 border-t border-[#E8E3DF] pt-2">
-                  <div className="text-[11px] font-semibold text-[#29343A]">Metadata</div>
+                <div className="space-y-1.5 border-t border-line pt-2">
+                  <div className="text-2xs font-semibold text-ink">Metadata</div>
                   {Object.entries(selectedNode.data.meta).map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-2 text-[11px]">
-                      <span className="text-[#556068] capitalize">{k.replace(/_/g, " ")}</span>
-                      <span className="font-mono-tech text-[#29343A] text-right">
+                    <div key={k} className="flex justify-between gap-2 text-2xs">
+                      <span className="text-muted capitalize">{k.replace(/_/g, " ")}</span>
+                      <span className="font-data text-ink text-right">
                         {Array.isArray(v) ? v.join(", ") : String(v)}
                       </span>
                     </div>
@@ -318,16 +315,16 @@ export default function ProductionGraphPage() {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#E8E3DF] space-y-2">
+              <div className="pt-2 border-t border-line space-y-2">
                 <Link
                   href="/batches"
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-signal hover:bg-signal-hover text-ink border border-signal-line rounded-md"
                 >
                   Open Production Batches <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   href="/root-cause"
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E8E3DF] text-[#29343A] rounded-md hover:bg-[#FFF4EF]"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line text-ink rounded-md hover:bg-wash"
                 >
                   Inspect Statistical Evidence
                 </Link>

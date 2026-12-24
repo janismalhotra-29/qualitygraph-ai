@@ -1,0 +1,252 @@
+import * as THREE from "three";
+import {
+  cameraAt,
+  crackAt,
+  doorOpeningAt,
+  engineerPoseAt,
+  headlineShiftAt,
+  indoorsAt,
+  scanAt,
+  traceAt,
+} from "../timeline";
+import { createEngineer } from "./engineer";
+import { createExterior } from "./exterior";
+import { createHall } from "./hall";
+import { createInspection } from "./inspection";
+import { createMachinery } from "./machinery";
+import { createMaterials } from "./materials";
+import { createTrace, TRACE_ANCHORS, type TraceAnchor } from "./trace";
+
+export interface ScreenAnchor {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface PlantSceneOptions {
+  canvas: HTMLCanvasElement;
+  /** Scroll progress the scene should ease towards. */
+  getProgress: () => number;
+  /** Called every frame with label positions in CSS pixels. */
+  onAnchors: (anchors: Record<TraceAnchor, ScreenAnchor>) => void;
+  /** Called once, after the first frame is on screen. */
+  onReady: () => void;
+  /** Called when the device cannot keep up even at the lowest quality. */
+  onTooSlow: () => void;
+  /** Keep full quality regardless of frame time. Used to capture stills. */
+  lockQuality?: boolean;
+}
+
+export interface PlantScene {
+  /** Lettering over the plant doors. */
+  setSign: (text: string) => void;
+  setRunning: (running: boolean) => void;
+  dispose: () => void;
+}
+
+/** Highest to lowest. The scene steps down when frames take too long. */
+const QUALITY = [
+  { pixelRatio: 1.75, shadows: true },
+  { pixelRatio: 1.25, shadows: true },
+  { pixelRatio: 1, shadows: false },
+  { pixelRatio: 0.7, shadows: false },
+] as const;
+const SLOW_FRAME_MS = 27;
+const UNUSABLE_FRAME_MS = 90;
+/** A sample ends at whichever comes first, so very slow devices are judged quickly. */
+const SAMPLE_FRAMES = 45;
+const SAMPLE_MS = 1500;
+/** Longer gaps mean the tab was in the background, not that the device is slow. */
+const BACKGROUND_GAP_MS = 2500;
+
+/** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
+const FOLLOW_RATE = 5;
+const MAX_PROGRESS_PER_SECOND = 0.16;
+const JUMP_DISTANCE = 0.45;
+
+export function createPlantScene(options: PlantSceneOptions): PlantScene {
+  const { canvas, getProgress, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const duskFog = new THREE.Color("#4b5c6d");
+  const hallFog = new THREE.Color("#7c8d99");
+  const fog = new THREE.FogExp2(duskFog.getHex(), 0.012);
+  scene.fog = fog;
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+
+  const { materials, falloff, dispose: disposeMaterials } = createMaterials(renderer);
+  const exterior = createExterior(materials);
+  const hall = createHall(materials);
+  const machinery = createMachinery(materials);
+  const inspection = createInspection(materials);
+  const trace = createTrace();
+  const engineer = createEngineer(materials);
+  scene.add(exterior.group, hall.group, machinery.group, inspection.group, trace.group, engineer.root);
+
+  const key = new THREE.DirectionalLight("#ffffff", 1);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.radius = 5;
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
+  scene.add(key, key.target);
+
+  let level: number = 0;
+  let width = 0;
+  let height = 0;
+  const applyQuality = () => {
+    const { pixelRatio, shadows } = QUALITY[level];
+    renderer.shadowMap.enabled = shadows;
+    key.castShadow = shadows;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatio));
+    renderer.setSize(width, height, false);
+  };
+  const resize = () => {
+    width = Math.max(1, canvas.clientWidth);
+    height = Math.max(1, canvas.clientHeight);
+    camera.aspect = width / height;
+    // Portrait phones need a wider lens to keep the doors and the engineer in frame.
+    camera.fov = camera.aspect < 1 ? 60 : 42;
+    camera.updateProjectionMatrix();
+    applyQuality();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+
+  const projected = new THREE.Vector3();
+  const reportAnchors = () => {
+    const result = {} as Record<TraceAnchor, ScreenAnchor>;
+    for (const [name, point] of Object.entries(TRACE_ANCHORS) as Array<[TraceAnchor, (typeof TRACE_ANCHORS)["lot"]]>) {
+      projected.set(...point).project(camera);
+      result[name] = {
+        x: ((projected.x + 1) / 2) * width,
+        y: ((1 - projected.y) / 2) * height,
+        visible: projected.z < 1,
+      };
+    }
+    onAnchors(result);
+  };
+
+  let progress = getProgress();
+  const follow = (delta: number) => {
+    const gap = getProgress() - progress;
+    if (Math.abs(gap) > JUMP_DISTANCE) {
+      progress += gap;
+      return;
+    }
+    const limit = MAX_PROGRESS_PER_SECOND * delta;
+    const eased = gap * (1 - Math.exp(-FOLLOW_RATE * delta));
+    progress += Math.min(limit, Math.max(-limit, eased));
+  };
+
+  const pose = (time: number, delta: number) => {
+    const indoors = indoorsAt(progress);
+    const tracing = traceAt(progress);
+    // The hall dims for the trace so the lines carry the picture.
+    renderer.toneMappingExposure = 1.15 - indoors * 0.12 - tracing * 0.45;
+    fog.color.lerpColors(duskFog, hallFog, indoors);
+    fog.density = 0.01 + indoors * 0.002;
+    exterior.openDoors(doorOpeningAt(progress));
+
+    const person = engineerPoseAt(progress);
+    engineer.update(person, delta, time);
+    key.color.set(indoors > 0.5 ? "#f4f8ff" : "#a9c4e6");
+    key.intensity = 0.9 + indoors * 1.3 - tracing * 1.2;
+    key.position.set(person.x + 4 - indoors * 2.5, 12, person.z + 5 - indoors * 3);
+    key.target.position.set(person.x, 0, person.z - 1.5);
+
+    hall.update(time);
+    machinery.update(time, delta);
+    inspection.update(scanAt(progress), crackAt(progress), time);
+    trace.update(tracing, time);
+
+    const { position, target } = cameraAt(progress);
+    // A slight sway keeps the view hand-held while standing still.
+    camera.position.set(
+      position[0] + Math.sin(time * 0.5) * 0.02,
+      position[1] + Math.sin(time * 0.8) * 0.012,
+      position[2]
+    );
+    // Clear space for the headline: beside the doors on wide screens, above them on phones.
+    const shift = headlineShiftAt(progress);
+    if (camera.aspect > 1.2) camera.lookAt(target[0] + shift, target[1], target[2]);
+    else camera.lookAt(target[0], target[1] - shift * 0.75, target[2]);
+    camera.updateMatrixWorld();
+  };
+
+  let running = false;
+  let frame = 0;
+  let last = 0;
+  let elapsed = 0;
+  let ready = false;
+  let sampleTime = 0;
+  let sampleCount = 0;
+
+  const adaptQuality = (frameMs: number) => {
+    if (lockQuality || frameMs > BACKGROUND_GAP_MS) return;
+    sampleTime += frameMs;
+    sampleCount++;
+    if (sampleCount < SAMPLE_FRAMES && sampleTime < SAMPLE_MS) return;
+    const average = sampleTime / sampleCount;
+    sampleTime = sampleCount = 0;
+    if (average < SLOW_FRAME_MS) return;
+    if (level < QUALITY.length - 1) {
+      level++;
+      applyQuality();
+    } else if (average > UNUSABLE_FRAME_MS) {
+      onTooSlow();
+    }
+  };
+
+  const tick = (now: number) => {
+    if (!running) return;
+    const frameMs = last ? now - last : 16;
+    last = now;
+    const delta = Math.min(frameMs / 1000, 0.1);
+    elapsed += delta;
+    follow(delta);
+    pose(elapsed, delta);
+    renderer.render(scene, camera);
+    reportAnchors();
+    if (!ready) {
+      ready = true;
+      onReady();
+    }
+    adaptQuality(frameMs);
+    frame = requestAnimationFrame(tick);
+  };
+
+  return {
+    setSign: exterior.setSign,
+    setRunning(next) {
+      if (next === running) return;
+      running = next;
+      last = 0;
+      if (next) frame = requestAnimationFrame(tick);
+      else cancelAnimationFrame(frame);
+    },
+    dispose() {
+      running = false;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      scene.traverse((object) => {
+        const mesh = object as Partial<THREE.Mesh>;
+        mesh.geometry?.dispose();
+        for (const material of [mesh.material].flat()) {
+          if (!material) continue;
+          if ("map" in material) (material.map as THREE.Texture | null)?.dispose();
+          material.dispose();
+        }
+      });
+      falloff.dispose();
+      disposeMaterials();
+      renderer.dispose();
+    },
+  };
+}

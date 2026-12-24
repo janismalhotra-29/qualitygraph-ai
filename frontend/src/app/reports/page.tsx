@@ -171,10 +171,10 @@ export default function ReportsAndActionsPage() {
   if (loading && !report) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">
+        <h1 className="text-xl font-semibold text-ink tracking-tight">
           Corrective Actions &amp; Investigation Report
         </h1>
-        <div role="status" aria-live="polite" className="qg-panel p-8 text-xs text-[#556068]">
+        <div role="status" aria-live="polite" className="qg-panel p-8 text-xs text-muted">
           Loading investigation report...
         </div>
       </div>
@@ -183,10 +183,10 @@ export default function ReportsAndActionsPage() {
   if (error && !report) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">
+        <h1 className="text-xl font-semibold text-ink tracking-tight">
           Corrective Actions &amp; Investigation Report
         </h1>
-        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] p-4 text-xs text-[#9E3A33]">
+        <div role="alert" className="qg-panel border-fault-line bg-fault-wash p-4 text-xs text-fault">
           {error}
         </div>
       </div>
@@ -205,13 +205,10 @@ export default function ReportsAndActionsPage() {
       </div>
       <div className="no-print qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
-            Audit Dossier · Corrective Actions · Exports
-          </div>
-          <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <FileText className="w-5 h-5 text-[#9E4F36]" /> Corrective Actions &amp; Investigation Report
+          <h1 className="text-ink flex items-center gap-2 mt-0.5">
+            <FileText className="w-5 h-5 text-link" /> Corrective Actions &amp; Investigation Report
           </h1>
-          <p className="text-xs text-[#556068] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Audit-ready investigation dossier with evidence, batch traceability, and exportable PDF/CSV outputs.
           </p>
         </div>
@@ -235,22 +232,22 @@ export default function ReportsAndActionsPage() {
             href={`${API_BASE_URL}/api/reports/export/pdf?factory_id=${encodeURIComponent(factoryId)}${
               selectedInvId ? `&investigation_id=${encodeURIComponent(selectedInvId)}` : ""
             }`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] rounded-md"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-signal hover:bg-signal-hover text-ink border border-signal-line rounded-md"
           >
-            <Download className="w-3.5 h-3.5 text-[#9E4F36]" /> Export PDF
+            <Download className="w-3.5 h-3.5 text-link" /> Export PDF
           </a>
           <a
             href={`${API_BASE_URL}/api/reports/export/csv?factory_id=${encodeURIComponent(factoryId)}${
               selectedInvId ? `&investigation_id=${encodeURIComponent(selectedInvId)}` : ""
             }`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#29343A] hover:bg-[#38474F] text-white rounded-md"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md"
           >
             <Download className="w-3.5 h-3.5" /> Export CSV
           </a>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E8E3DF] hover:bg-[#FFF4EF] text-[#29343A] rounded-md cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line hover:bg-wash text-ink rounded-md cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" /> Print View
           </button>
@@ -259,13 +256,13 @@ export default function ReportsAndActionsPage() {
 
       {/* Print-Friendly Formal Audit Dossier */}
       <div className="qg-panel p-6 space-y-6">
-        <div className="border-b border-[#E8E3DF] pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#9E4F36]">
+            <div className="text-2xs font-data text-link">
               QUALITYGRAPH AI · INVESTIGATION DOSSIER
             </div>
-            <h2 className="text-xl font-semibold text-[#29343A] mt-1">{report.investigation.title}</h2>
-            <p className="text-xs text-[#556068] mt-1">
+            <h2 className="text-xl font-semibold text-ink mt-1">{report.investigation.title}</h2>
+            <p className="text-xs text-muted mt-1">
               {report.factory.name} · {report.factory.location} ·{" "}
               {report.factory.is_demo ? "Synthetic Demonstration Environment" : "Live Facility"}
             </p>
@@ -276,22 +273,22 @@ export default function ReportsAndActionsPage() {
           </div>
         </div>
 
-        <p className="text-xs text-[#4B5860] leading-relaxed whitespace-pre-line">{report.investigation.summary}</p>
+        <p className="text-xs text-muted leading-relaxed whitespace-pre-line">{report.investigation.summary}</p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="qg-surface p-3.5">
-            <div className="text-xs font-semibold text-[#29343A] mb-2">1. Scope &amp; Inventory Exposure</div>
+            <div className="text-xs font-semibold text-ink mb-2">1. Scope &amp; Inventory Exposure</div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
-                <span className="text-[#556068] block">Inspected / Defective</span>
-                <span className="font-mono-tech font-semibold text-[#29343A]">
+                <span className="text-muted block">Inspected / Defective</span>
+                <span className="font-data font-semibold text-ink">
                   {report.metrics_summary.total_inspected} / {report.metrics_summary.total_defects} (
                   {report.metrics_summary.baseline_defect_rate_pct}%)
                 </span>
               </div>
               <div>
-                <span className="text-[#556068] block">Potentially Affected Inventory</span>
-                <span className="font-mono-tech font-semibold text-[#9E4F36]">
+                <span className="text-muted block">Potentially Affected Inventory</span>
+                <span className="font-data font-semibold text-link">
                   {report.metrics_summary.potentially_affected_units} units ($
                   {report.metrics_summary.estimated_exposure_usd.toLocaleString()})
                 </span>
@@ -300,12 +297,12 @@ export default function ReportsAndActionsPage() {
           </div>
 
           <div className="qg-surface p-3.5">
-            <div className="text-xs font-semibold text-[#29343A] mb-2">2. Defect Mode Distribution</div>
+            <div className="text-xs font-semibold text-ink mb-2">2. Defect Mode Distribution</div>
             <div className="flex flex-wrap gap-2">
               {report.defect_distribution.map((d) => (
-                <div key={d.category} className="bg-white border border-[#E8E3DF] px-2.5 py-1 rounded text-xs">
-                  <span className="capitalize text-[#4B5860]">{d.category.replace("_", " ")}: </span>
-                  <span className="font-mono-tech font-semibold text-[#29343A]">{d.count}</span>
+                <div key={d.category} className="bg-white border border-line px-2.5 py-1 rounded text-xs">
+                  <span className="capitalize text-muted">{d.category.replace("_", " ")}: </span>
+                  <span className="font-data font-semibold text-ink">{d.count}</span>
                 </div>
               ))}
             </div>
@@ -313,19 +310,19 @@ export default function ReportsAndActionsPage() {
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-[#29343A] mb-2">3. Representative Defect Captures</h3>
+          <h3 className="text-sm font-semibold text-ink mb-2">3. Representative Defect Captures</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {report.defect_images.slice(0, 5).map((img) => (
               <div key={img.inspection_id} className="qg-surface p-1.5">
                 <img
                   src={mediaUrl(img.overlay_path || img.image_path)}
                   alt={`Representative defect capture for ${img.product_code} (${img.defect_category.replace("_", " ")})`}
-                  className="w-full h-20 object-cover rounded border border-[#E8E3DF]"
+                  className="w-full h-20 object-cover rounded border border-line"
                 />
-                <div className="text-[10px] font-mono-tech font-semibold text-[#29343A] mt-1 truncate">
+                <div className="text-2xs font-data font-semibold text-ink mt-1 truncate">
                   {img.product_code}
                 </div>
-                <div className="text-[10px] text-[#556068] capitalize">
+                <div className="text-2xs text-muted capitalize">
                   {img.defect_category.replace("_", " ")} · {img.batch_code}
                 </div>
               </div>
@@ -334,10 +331,10 @@ export default function ReportsAndActionsPage() {
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-[#29343A] mb-2">
+          <h3 className="text-sm font-semibold text-ink mb-2">
             4. Ranked Suspected Contributing Factors (Correlation ≠ Causation)
           </h3>
-          <div className="overflow-x-auto border border-[#E8E3DF] rounded-lg">
+          <div className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="qg-table-head">
@@ -352,14 +349,14 @@ export default function ReportsAndActionsPage() {
               <tbody>
                 {report.suspected_factors.map((f, idx) => (
                   <tr key={idx} className="qg-table-row">
-                    <td className="py-2 px-3 font-mono-tech text-[11px] text-[#556068]">{f.dimension}</td>
-                    <td className="py-2 px-3 font-medium text-[#29343A]">{f.factor_label}</td>
-                    <td className="py-2 px-3 font-mono-tech text-[#9E4F36]">
+                    <td className="py-2 px-3 font-data text-2xs text-muted">{f.dimension}</td>
+                    <td className="py-2 px-3 font-medium text-ink">{f.factor_label}</td>
+                    <td className="py-2 px-3 font-data text-fault">
                       {f.defect_rate_pct}% ({f.defective_count}/{f.sample_size})
                     </td>
-                    <td className="py-2 px-3 font-mono-tech text-[#29343A]">{f.relative_risk}×</td>
-                    <td className="py-2 px-3 font-mono-tech text-[#4B5860]">{f.p_value}</td>
-                    <td className="py-2 px-3 text-[#4B5860]">{f.statistical_strength}</td>
+                    <td className="py-2 px-3 font-data text-ink">{f.relative_risk}×</td>
+                    <td className="py-2 px-3 font-data text-muted">{f.p_value}</td>
+                    <td className="py-2 px-3 text-muted">{f.statistical_strength}</td>
                   </tr>
                 ))}
               </tbody>
@@ -368,10 +365,10 @@ export default function ReportsAndActionsPage() {
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-[#29343A] mb-2">
+          <h3 className="text-sm font-semibold text-ink mb-2">
             5. Affected Batches &amp; Recommended Inspection Priorities
           </h3>
-          <div className="overflow-x-auto border border-[#E8E3DF] rounded-lg">
+          <div className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="qg-table-head">
@@ -386,16 +383,16 @@ export default function ReportsAndActionsPage() {
               <tbody>
                 {report.affected_batches.map((b) => (
                   <tr key={b.batch_code} className="qg-table-row">
-                    <td className="py-2 px-3 font-mono-tech font-semibold text-[#29343A]">{b.batch_code}</td>
-                    <td className="py-2 px-3 font-mono-tech text-[11px] text-[#4B5860]">
+                    <td className="py-2 px-3 font-data font-semibold text-ink">{b.batch_code}</td>
+                    <td className="py-2 px-3 font-data text-2xs text-muted">
                       {b.material_lot_code} / {b.machine_code}
                     </td>
-                    <td className="py-2 px-3 font-mono-tech text-[#29343A]">{b.quantity_produced}</td>
+                    <td className="py-2 px-3 font-data text-ink">{b.quantity_produced}</td>
                     <td className="py-2 px-3">
                       <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
                     </td>
-                    <td className="py-2 px-3 font-medium text-[#29343A]">{b.recommended_priority}</td>
-                    <td className="py-2 px-3 text-[#556068]">{b.inclusion_reasons.join("; ")}</td>
+                    <td className="py-2 px-3 font-medium text-ink">{b.recommended_priority}</td>
+                    <td className="py-2 px-3 text-muted">{b.inclusion_reasons.join("; ")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -405,18 +402,18 @@ export default function ReportsAndActionsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div>
-            <h3 className="text-sm font-semibold text-[#29343A] mb-2">6. Controlled Verification Tests</h3>
+            <h3 className="text-sm font-semibold text-ink mb-2">6. Controlled Verification Tests</h3>
             <div className="space-y-2">
               {report.experiments.map((e) => (
                 <div key={e.id} className="qg-surface p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#29343A]">{e.title}</span>
+                    <span className="font-semibold text-ink">{e.title}</span>
                     <StatusBadge
                       value={e.is_verified_evidence ? "completed" : "proposed"}
                       label={e.is_verified_evidence ? "Verified" : "Unverified"}
                     />
                   </div>
-                  <p className="text-[#556068] mt-1">
+                  <p className="text-muted mt-1">
                     {e.conclusion || "Pending physical execution — not yet counted as verified evidence."}
                   </p>
                 </div>
@@ -425,16 +422,16 @@ export default function ReportsAndActionsPage() {
           </div>
 
           <div id="corrective-actions" className="scroll-mt-20">
-            <h3 className="text-sm font-semibold text-[#29343A] mb-2">7. Corrective &amp; Containment Actions</h3>
+            <h3 className="text-sm font-semibold text-ink mb-2">7. Corrective &amp; Containment Actions</h3>
             <div className="space-y-2">
               {report.corrective_actions.map((a) => (
                 <div key={a.id} className="qg-surface p-3 text-xs flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-semibold text-[#29343A]">{a.title}</div>
-                    <div className="text-[11px] text-[#556068] mt-0.5">
+                    <div className="font-semibold text-ink">{a.title}</div>
+                    <div className="text-2xs text-muted mt-0.5">
                       {a.action_type} · Owner: {a.owner} · Due: {a.due_date}
                     </div>
-                    <p className="text-[#4B5860] mt-1">{a.notes}</p>
+                    <p className="text-muted mt-1">{a.notes}</p>
                   </div>
                   <button
                     type="button"
@@ -442,7 +439,7 @@ export default function ReportsAndActionsPage() {
                     className="no-print shrink-0 flex flex-col items-end gap-1 cursor-pointer"
                   >
                     <StatusBadge value={a.status} />
-                    <span className="text-[10px] font-mono-tech text-[#9E4F36] hover:underline flex items-center gap-0.5">
+                    <span className="text-2xs font-data text-link hover:underline flex items-center gap-0.5">
                       <CheckCircle2 className="w-3 h-3" /> Cycle
                     </span>
                   </button>
@@ -454,8 +451,8 @@ export default function ReportsAndActionsPage() {
       </div>
 
       <form onSubmit={addAction} className="no-print qg-panel p-4 space-y-3">
-        <div className="text-sm font-semibold text-[#29343A] flex items-center gap-1.5">
-          <Plus className="w-4 h-4 text-[#9E4F36]" /> Assign New Corrective Action
+        <div className="text-sm font-semibold text-ink flex items-center gap-1.5">
+          <Plus className="w-4 h-4 text-link" /> Assign New Corrective Action
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <input
@@ -482,7 +479,7 @@ export default function ReportsAndActionsPage() {
             aria-label="Due date"
             value={newDue}
             onChange={(e) => setNewDue(e.target.value)}
-            className="qg-input px-2.5 py-1.5 font-mono-tech"
+            className="qg-input px-2.5 py-1.5 font-data"
           />
         </div>
         <div className="flex flex-col sm:flex-row gap-2 text-xs">
@@ -504,7 +501,7 @@ export default function ReportsAndActionsPage() {
           <button
             type="submit"
             disabled={savingAction}
-            className="px-4 py-1.5 bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] font-semibold rounded-md cursor-pointer"
+            className="px-4 py-1.5 bg-signal hover:bg-signal-hover text-ink border border-signal-line font-semibold rounded-md cursor-pointer"
           >
             {savingAction ? "Saving..." : "Add Action"}
           </button>

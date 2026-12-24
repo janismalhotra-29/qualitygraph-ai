@@ -102,13 +102,12 @@ function ProductionBatchesContent() {
   if (viewMode === "hub") {
     return (
       <FeatureOptionHub
-        categoryTag="Production"
         title="Production"
         description={`Select a production module for ${activeFactory?.name ?? "selected plant"} to review batch metrics, QC holds, or production lineage.`}
         summaryBadge={`${rows.length} batches`}
         footerNote={
-          <Link href="/impact" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#9E4F36]" /> Affected Batch Impact
+          <Link href="/impact" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-link" /> Affected Batch Impact
           </Link>
         }
         options={[
@@ -160,32 +159,32 @@ function ProductionBatchesContent() {
         />
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Production Overview</h1>
-            <p className="text-xs text-[#556068] mt-0.5">
+            <h1 className="text-xl font-semibold text-ink tracking-tight">Production Overview</h1>
+            <p className="text-xs text-muted mt-0.5">
               Batch disposition and produced unit summary at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
-          <Link href="/batches?view=batches" className="qg-btn-peach px-3.5 py-2 text-xs">
+          <Link href="/batches?view=batches" className="qg-btn-signal px-3.5 py-2 text-xs">
             Open Production Batches →
           </Link>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Batches</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
+            <div className="text-2xs font-data text-muted">Total Batches</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Cleared Batches</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{clearedCount}</div>
+            <div className="text-2xs font-data text-muted">Cleared Batches</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ok">{clearedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Flagged / Review</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{flaggedCount}</div>
+            <div className="text-2xs font-data text-muted">Flagged / Review</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-link">{flaggedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Units</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
+            <div className="text-2xs font-data text-muted">Total Units</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">
               {totalUnits.toLocaleString()}
             </div>
           </div>
@@ -247,8 +246,8 @@ function ProductionBatchesContent() {
           setDispatchFilter("all");
         }}
         primaryAction={
-          <Link href="/impact" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#9E4F36]" /> Affected Batch Impact
+          <Link href="/impact" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-link" /> Affected Batch Impact
           </Link>
         }
         filters={
@@ -308,16 +307,16 @@ function ProductionBatchesContent() {
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E3DF]">
+            <tbody className="divide-y divide-line">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#556068]">
+                  <td colSpan={7} className="py-8 text-center text-muted">
                     Loading production batches...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#556068]">
+                  <td colSpan={7} className="py-8 text-center text-muted">
                     No production batches match your filters.
                   </td>
                 </tr>
@@ -337,20 +336,20 @@ function ProductionBatchesContent() {
                     className={`qg-table-row cursor-pointer ${selected?.id === b.id ? "qg-table-row-selected" : ""}`}
                   >
                     <td className="py-2.5 px-4">
-                      <div className="font-mono-tech font-semibold text-[#29343A]">{b.batch_code}</div>
-                      <div className="text-[11px] font-mono-tech text-[#556068]">{b.production_date}</div>
+                      <div className="font-data font-semibold text-ink">{b.batch_code}</div>
+                      <div className="text-2xs font-data text-muted">{b.production_date}</div>
                     </td>
                     <td className="py-2.5 px-4">
-                      <div className="font-medium text-[#29343A]">{b.product_name}</div>
-                      <div className="text-[11px] text-[#556068]">{b.product_category}</div>
+                      <div className="font-medium text-ink">{b.product_name}</div>
+                      <div className="text-2xs text-muted">{b.product_category}</div>
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[11px] text-[#29343A]">
+                    <td className="py-2.5 px-4 font-data text-2xs text-ink">
                       <div>{b.material_lot_code}</div>
-                      <div className="text-[#556068]">
+                      <div className="text-muted">
                         {b.machine_code} · {b.shift}
                       </div>
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">{b.quantity_produced}</td>
+                    <td className="py-2.5 px-4 font-data text-ink">{b.quantity_produced}</td>
                     <td className="py-2.5 px-4">
                       <StatusBadge value={b.dispatch_status} />
                     </td>
@@ -364,7 +363,7 @@ function ProductionBatchesContent() {
                           e.stopPropagation();
                           setSelected(b);
                         }}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                        className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-signal text-ink cursor-pointer"
                       >
                         View Details
                       </button>
@@ -393,7 +392,7 @@ function ProductionBatchesContent() {
         footer={
           selected && (
             <>
-              <Link href="/inspections?view=records" className="qg-btn-peach px-3.5 py-1.5 text-xs">
+              <Link href="/inspections?view=records" className="qg-btn-signal px-3.5 py-1.5 text-xs">
                 Inspect Records
               </Link>
               <Link href="/intelligence?tab=blast" className="qg-btn-primary px-3.5 py-1.5 text-xs">
@@ -436,8 +435,8 @@ function ProductionBatchesContent() {
                     onClick={() => void updateBatchStatus(selected.id, opt.val)}
                     className={`text-left px-3 py-2 text-xs rounded-md border transition-colors cursor-pointer ${
                       selected.investigation_status === opt.val
-                        ? "bg-[#FFE5D9] border-[#E9A184] text-[#29343A] font-semibold"
-                        : "bg-white hover:bg-[#FFF4EF] border-[#E8E3DF] text-[#29343A]"
+                        ? "bg-signal border-signal-line text-ink font-semibold"
+                        : "bg-white hover:bg-wash border-line text-ink"
                     }`}
                   >
                     {opt.label}
@@ -454,7 +453,7 @@ function ProductionBatchesContent() {
 
 export default function ProductionBatchesPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading production batches...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-muted">Loading production batches...</div>}>
       <ProductionBatchesContent />
     </Suspense>
   );

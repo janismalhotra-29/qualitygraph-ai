@@ -71,20 +71,9 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     });
   }
 
-  test("FactoryHeroStory stage buttons expose aria-pressed and aria-label", async ({ page }) => {
+  test("Walkthrough stage buttons expose aria-pressed and aria-label", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/", { waitUntil: "networkidle" });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const stages = page.locator('[aria-label="Walkthrough stages"]');
-      if (await stages.isVisible().catch(() => false)) break;
-      const retryBtn = page.getByRole("button", { name: "Retry Connection" });
-      if (await retryBtn.isVisible().catch(() => false)) {
-        await retryBtn.click();
-        await page.waitForLoadState("networkidle");
-      } else {
-        await page.waitForTimeout(500);
-      }
-    }
     await page.waitForSelector('[aria-label="Walkthrough stages"]', { timeout: 15_000 });
 
     const stageButtons = page.locator('[aria-label="Walkthrough stages"] button');
@@ -92,9 +81,35 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(stageButtons.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(stageButtons.nth(0)).toHaveAttribute(
       "aria-label",
-      /Stage 01: Facility Exterior Approach/
+      "Stage 1: Yard"
     );
     await expect(stageButtons.nth(1)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("Walkthrough opens without waiting for the API, then explains the delay", async ({ page }) => {
+    await page.route("**/api/**", () => {});
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Walk into the plant" })).toBeVisible();
+    await expect(page.getByText("The plant server is starting")).toBeVisible();
+  });
+
+  test("Reduced motion shows still scenes and never starts the 3D canvas", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Stage 4: Trace" }).click();
+    await expect(page.getByText("Back to the source")).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+  });
+
+  test("Trace names the selected plant's own suspects", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Stage 4: Trace" }).click();
+    const caption = page.getByText(/Parts from .* fail/);
+    const first = await caption.textContent();
+    await page.getByLabel("Select plant").selectOption({ index: 1 });
+    await expect(caption).not.toHaveText(first ?? "");
   });
 
   test("Keyboard-only navigation shows visible focus and skips to main content", async ({

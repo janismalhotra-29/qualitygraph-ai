@@ -141,13 +141,12 @@ function CorrectiveActionsContent() {
   if (viewMode === "hub") {
     return (
       <FeatureOptionHub
-        categoryTag="Corrective Actions"
         title="Corrective Actions"
         description={`Select an action workflow for ${activeFactory?.name ?? "selected plant"} to review containment metrics, manage the register, or track verified completions.`}
         summaryBadge={`${actions.length} actions`}
         footerNote={
-          <Link href="/reports" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-[#9E4F36]" /> Audit Reports &amp; Exports
+          <Link href="/reports" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-link" /> Audit Reports &amp; Exports
           </Link>
         }
         options={[
@@ -198,32 +197,32 @@ function CorrectiveActionsContent() {
         />
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Action Overview</h1>
-            <p className="text-xs text-[#556068] mt-0.5">
+            <h1 className="text-xl font-semibold text-ink tracking-tight">Action Overview</h1>
+            <p className="text-xs text-muted mt-0.5">
               Containment execution status across investigations at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
-          <Link href="/actions?view=register" className="qg-btn-peach px-3.5 py-2 text-xs">
+          <Link href="/actions?view=register" className="qg-btn-signal px-3.5 py-2 text-xs">
             Open Action Register →
           </Link>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Actions</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{actions.length}</div>
+            <div className="text-2xs font-data text-muted">Total Actions</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">{actions.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Pending Execution</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9C5E14]">{pendingCount}</div>
+            <div className="text-2xs font-data text-muted">Pending Execution</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-warn">{pendingCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">In Progress</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{inProgressCount}</div>
+            <div className="text-2xs font-data text-muted">In Progress</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-link">{inProgressCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Verified Complete</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{verifiedCount}</div>
+            <div className="text-2xs font-data text-muted">Verified Complete</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ok">{verifiedCount}</div>
           </div>
         </div>
       </div>
@@ -335,21 +334,21 @@ function CorrectiveActionsContent() {
             <button
               type="button"
               onClick={() => setCreateOpen((v) => !v)}
-              className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-[#9E4F36]" /> New Action
+              <Plus className="w-3.5 h-3.5 text-link" /> New Action
             </button>
           ) : (
-            <Link href="/reports" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-[#9E4F36]" /> Audit Dossier
+            <Link href="/reports" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-link" /> Audit Dossier
             </Link>
           )
         }
         error={error}
       >
         {createOpen && (
-          <form onSubmit={handleCreate} className="p-4 border-b border-[#E8E3DF] bg-[#FFF4EF]/60 space-y-3 text-xs">
-            <div className="font-semibold text-[#29343A]">Assign Corrective Action</div>
+          <form onSubmit={handleCreate} className="p-4 border-b border-line bg-wash/60 space-y-3 text-xs">
+            <div className="font-semibold text-ink">Assign Corrective Action</div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <input
                 type="text"
@@ -375,7 +374,7 @@ function CorrectiveActionsContent() {
                 aria-label="Due date"
                 value={newDue}
                 onChange={(e) => setNewDue(e.target.value)}
-                className="qg-input px-2.5 py-1.5 font-mono-tech"
+                className="qg-input px-2.5 py-1.5 font-data"
               />
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -424,16 +423,16 @@ function CorrectiveActionsContent() {
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E3DF]">
+            <tbody className="divide-y divide-line">
               {loading && actions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#556068]">
+                  <td colSpan={6} className="py-8 text-center text-muted">
                     Loading corrective actions...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#556068]">
+                  <td colSpan={6} className="py-8 text-center text-muted">
                     No corrective actions match your filters.
                   </td>
                 </tr>
@@ -452,10 +451,10 @@ function CorrectiveActionsContent() {
                     }}
                     className={`qg-table-row cursor-pointer ${selected?.id === a.id ? "qg-table-row-selected" : ""}`}
                   >
-                    <td className="py-2.5 px-4 font-medium text-[#29343A] max-w-md">{a.title}</td>
-                    <td className="py-2.5 px-4 text-[#556068]">{a.action_type}</td>
-                    <td className="py-2.5 px-4 text-[#29343A]">{a.owner}</td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{a.due_date}</td>
+                    <td className="py-2.5 px-4 font-medium text-ink max-w-md">{a.title}</td>
+                    <td className="py-2.5 px-4 text-muted">{a.action_type}</td>
+                    <td className="py-2.5 px-4 text-ink">{a.owner}</td>
+                    <td className="py-2.5 px-4 font-data text-muted">{a.due_date}</td>
                     <td className="py-2.5 px-4">
                       <StatusBadge value={a.status} />
                     </td>
@@ -472,9 +471,9 @@ function CorrectiveActionsContent() {
                               : "pending";
                           void updateActionStatus(a.id, next);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-[#E9A184] bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-medium rounded border border-signal-line bg-signal text-ink cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3 h-3 text-[#9E4F36]" /> Advance
+                        <CheckCircle2 className="w-3 h-3 text-link" /> Advance
                       </button>
                       <button
                         type="button"
@@ -482,7 +481,7 @@ function CorrectiveActionsContent() {
                           e.stopPropagation();
                           setSelected(a);
                         }}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFF4EF] text-[#29343A] cursor-pointer"
+                        className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-wash text-ink cursor-pointer"
                       >
                         Details
                       </button>
@@ -524,7 +523,7 @@ function CorrectiveActionsContent() {
               <DetailRow label="Due Date" value={selected.due_date} />
             </DetailSection>
             <DetailSection title="Verification Instructions">
-              <p className="text-xs text-[#29343A] leading-relaxed qg-surface p-3">{selected.notes}</p>
+              <p className="text-xs text-ink leading-relaxed qg-surface p-3">{selected.notes}</p>
             </DetailSection>
             <DetailSection title="Update Action Status">
               <div className="grid grid-cols-1 gap-1.5 pt-1">
@@ -540,8 +539,8 @@ function CorrectiveActionsContent() {
                     onClick={() => void updateActionStatus(selected.id, opt.val)}
                     className={`text-left px-3 py-2 text-xs rounded-md border cursor-pointer ${
                       selected.status === opt.val
-                        ? "bg-[#FFE5D9] border-[#E9A184] text-[#29343A] font-semibold"
-                        : "bg-white hover:bg-[#FFF4EF] border-[#E8E3DF] text-[#29343A]"
+                        ? "bg-signal border-signal-line text-ink font-semibold"
+                        : "bg-white hover:bg-wash border-line text-ink"
                     }`}
                   >
                     {opt.label}
@@ -558,7 +557,7 @@ function CorrectiveActionsContent() {
 
 export default function CorrectiveActionsPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading corrective actions...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-muted">Loading corrective actions...</div>}>
       <CorrectiveActionsContent />
     </Suspense>
   );

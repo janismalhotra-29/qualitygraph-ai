@@ -142,26 +142,23 @@ export default function ProductionDataImportPage() {
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="text-[11px] font-mono-tech uppercase tracking-wider text-[#556068]">
-            Schema Mapping · Foreign-Key Validation
-          </div>
-          <h1 className="text-xl font-semibold text-[#29343A] tracking-tight flex items-center gap-2 mt-0.5">
-            <FileSpreadsheet className="w-5 h-5 text-[#9E4F36]" /> Production Data Import Centre
+          <h1 className="text-ink flex items-center gap-2 mt-0.5">
+            <FileSpreadsheet className="w-5 h-5 text-link" /> Production Data Import Centre
           </h1>
-          <p className="text-xs text-[#556068] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Ingest factory CSV/Excel registers with automated column mapping and relational integrity validation.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
             href={`${API_BASE_URL}/api/import/sample/${datasetType}?fmt=csv`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E8E3DF] rounded-md hover:bg-[#FFF4EF] text-[#29343A]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line rounded-md hover:bg-wash text-ink"
           >
             <Download className="w-3.5 h-3.5" /> Sample CSV
           </a>
           <a
             href={`${API_BASE_URL}/api/import/sample/${datasetType}?fmt=xlsx`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E8E3DF] rounded-md hover:bg-[#FFF4EF] text-[#29343A]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line rounded-md hover:bg-wash text-ink"
           >
             <Download className="w-3.5 h-3.5" /> Sample Excel (.xlsx)
           </a>
@@ -169,13 +166,13 @@ export default function ProductionDataImportPage() {
       </div>
 
       {error && (
-        <div role="alert" className="qg-panel border-[#ECCACA] bg-[#FBF0EF] text-[#9E3A33] px-4 py-3 text-xs">
+        <div role="alert" className="qg-panel border-fault-line bg-fault-wash text-fault px-4 py-3 text-xs">
           {error}
         </div>
       )}
       {commitSuccess && (
-        <div role="status" aria-live="polite" className="qg-panel border-[#C6E3D7] bg-[#EDF6F2] text-[#2E6F56] px-4 py-3 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#2E6F56]" />
+        <div role="status" aria-live="polite" className="qg-panel border-ok-line bg-ok-wash text-ok px-4 py-3 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
           <span>{commitSuccess}</span>
         </div>
       )}
@@ -183,7 +180,7 @@ export default function ProductionDataImportPage() {
       {/* Upload & Dataset Type Selector */}
       <div className="qg-panel p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
         <div className="md:col-span-4">
-          <label htmlFor="import-dataset-type" className="block text-xs font-semibold text-[#29343A] mb-1.5">
+          <label htmlFor="import-dataset-type" className="block text-xs font-semibold text-ink mb-1.5">
             Target Production Register
           </label>
           <select
@@ -205,11 +202,11 @@ export default function ProductionDataImportPage() {
         </div>
 
         <div className="md:col-span-5">
-          <span className="block text-xs font-semibold text-[#29343A] mb-1.5">
+          <span className="block text-xs font-semibold text-ink mb-1.5">
             Upload CSV or Excel File (.csv, .xlsx)
           </span>
-          <label className="flex items-center gap-2 border border-[#E8E3DF] bg-[#FAF9F7] hover:bg-[#FFF4EF] hover:border-[#E9A184] rounded-md px-3 py-2 cursor-pointer text-xs text-[#29343A] transition-colors">
-            <Upload className="w-4 h-4 text-[#9E4F36] shrink-0" />
+          <label className="flex items-center gap-2 border border-line bg-surface hover:bg-wash hover:border-signal-line rounded-md px-3 py-2 cursor-pointer text-xs text-ink transition-colors">
+            <Upload className="w-4 h-4 text-link shrink-0" />
             <span className="truncate">{file ? file.name : "Choose production register file..."}</span>
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="sr-only" />
           </label>
@@ -221,7 +218,7 @@ export default function ProductionDataImportPage() {
               type="button"
               onClick={() => void handleLoadSampleIntoPreview()}
               disabled={loading}
-              className="w-full py-2 px-3 text-xs font-medium bg-[#29343A] hover:bg-[#38474F] text-white rounded-md cursor-pointer"
+              className="w-full py-2 px-3 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md cursor-pointer"
             >
               {loading ? "Validating..." : "Test With Sample File"}
             </button>
@@ -234,25 +231,25 @@ export default function ProductionDataImportPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-6 qg-panel p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#29343A]">Column Mapping Review</h2>
+              <h2 className="text-sm font-semibold text-ink">Column Mapping Review</h2>
               {file && (
                 <button
                   type="button"
                   onClick={() => void runPreview(file, mapping)}
-                  className="text-xs font-mono-tech text-[#9E4F36] hover:underline cursor-pointer"
+                  className="text-xs font-data text-link hover:underline cursor-pointer"
                 >
                   Re-Validate Mapping
                 </button>
               )}
             </div>
-            <div className="divide-y divide-[#EFECE8] border border-[#E8E3DF] rounded-lg">
+            <div className="divide-y divide-line border border-line rounded-lg">
               {preview.target_fields.map((tf) => {
                 const isReq = preview.required_fields.includes(tf);
                 return (
                   <div key={tf} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="font-mono-tech font-medium text-[#29343A]">{tf}</span>
-                      {isReq && <span className="ml-1.5 text-[10px] text-[#9C5E14] font-semibold">REQUIRED</span>}
+                      <span className="font-data font-medium text-ink">{tf}</span>
+                      {isReq && <span className="ml-1.5 text-2xs text-warn font-semibold">REQUIRED</span>}
                     </div>
                     <select
                       aria-label={`Map source column for ${tf}`}
@@ -274,36 +271,36 @@ export default function ProductionDataImportPage() {
           </div>
 
           <div className="lg:col-span-6 qg-panel p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-[#29343A]">Relational &amp; Data Validation</h2>
+            <h2 className="text-sm font-semibold text-ink">Relational &amp; Data Validation</h2>
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="qg-surface p-2.5">
-                <div className="text-[11px] text-[#556068]">Total Rows</div>
-                <div className="text-lg font-mono-tech font-semibold text-[#29343A]">{preview.total_rows}</div>
+                <div className="text-2xs text-muted">Total Rows</div>
+                <div className="text-lg font-data font-semibold text-ink">{preview.total_rows}</div>
               </div>
-              <div className="bg-[#EDF6F2] border border-[#C6E3D7] p-2.5 rounded-md">
-                <div className="text-[11px] text-[#2E6F56]">Valid Rows</div>
-                <div className="text-lg font-mono-tech font-semibold text-[#2E6F56]">{preview.valid_rows}</div>
+              <div className="bg-ok-wash border border-ok-line p-2.5 rounded-md">
+                <div className="text-2xs text-ok">Valid Rows</div>
+                <div className="text-lg font-data font-semibold text-ok">{preview.valid_rows}</div>
               </div>
-              <div className="bg-[#FFF4EF] border border-[#FFE5D9] p-2.5 rounded-md">
-                <div className="text-[11px] text-[#9A4E36]">Flagged Rows</div>
-                <div className="text-lg font-mono-tech font-semibold text-[#9E4F36]">{preview.error_rows}</div>
+              <div className="bg-wash border border-signal p-2.5 rounded-md">
+                <div className="text-2xs text-link">Flagged Rows</div>
+                <div className="text-lg font-data font-semibold text-link">{preview.error_rows}</div>
               </div>
             </div>
 
             {preview.issues.length === 0 ? (
-              <div className="bg-[#EDF6F2] border border-[#C6E3D7] rounded-md p-3 text-xs text-[#2E6F56] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#2E6F56]" />
+              <div className="bg-ok-wash border border-ok-line rounded-md p-3 text-xs text-ok flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
                 All rows passed missing-value, duplicate, and foreign-key checks.
               </div>
             ) : (
-              <div className="max-h-56 overflow-y-auto border border-[#E8E3DF] rounded-md divide-y divide-[#EFECE8]">
+              <div className="max-h-56 overflow-y-auto border border-line rounded-md divide-y divide-line">
                 {preview.issues.map((iss, idx) => (
                   <div key={idx} className="px-3 py-2 text-xs flex items-start gap-2">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9C5E14]" />
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-warn" />
                     <div>
-                      <span className="font-mono-tech font-semibold text-[#29343A]">Row {iss.row}</span>{" "}
-                      <span className="text-[#556068]">({iss.field}):</span>{" "}
-                      <span className="text-[#4B5860]">{iss.message}</span>
+                      <span className="font-data font-semibold text-ink">Row {iss.row}</span>{" "}
+                      <span className="text-muted">({iss.field}):</span>{" "}
+                      <span className="text-muted">{iss.message}</span>
                     </div>
                   </div>
                 ))}
@@ -314,7 +311,7 @@ export default function ProductionDataImportPage() {
               type="button"
               onClick={() => void handleCommit()}
               disabled={committing || preview.valid_rows === 0}
-              className="w-full py-2.5 px-4 bg-[#FFE5D9] hover:bg-[#FBD7C7] text-[#29343A] border border-[#E9A184] text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
+              className="w-full py-2.5 px-4 bg-signal hover:bg-signal-hover text-ink border border-signal-line text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
             >
               {committing
                 ? "Importing Validated Records..."
@@ -323,14 +320,14 @@ export default function ProductionDataImportPage() {
           </div>
 
           <div className="lg:col-span-12 qg-panel overflow-x-auto">
-            <div className="px-4 py-2.5 border-b border-[#E8E3DF] bg-[#FAF9F7] text-xs font-semibold text-[#29343A]">
+            <div className="px-4 py-2.5 border-b border-line bg-surface text-xs font-semibold text-ink">
               Uploaded Row Preview (First {preview.preview_rows.slice(0, 5).length} rows)
             </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="qg-table-head">
                   {preview.source_columns.map((col) => (
-                    <th key={col} className="py-2 px-3 font-mono-tech font-semibold">
+                    <th key={col} className="py-2 px-3 font-data font-semibold">
                       {col}
                     </th>
                   ))}
@@ -340,7 +337,7 @@ export default function ProductionDataImportPage() {
                 {preview.preview_rows.slice(0, 5).map((r, i) => (
                   <tr key={i} className="qg-table-row">
                     {preview.source_columns.map((col) => (
-                      <td key={col} className="py-1.5 px-3 text-[#4B5860] whitespace-nowrap">
+                      <td key={col} className="py-1.5 px-3 text-muted whitespace-nowrap">
                         {String(r[col] ?? "")}
                       </td>
                     ))}

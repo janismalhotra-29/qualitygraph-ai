@@ -92,13 +92,12 @@ function MaterialLotsContent() {
   if (viewMode === "hub") {
     return (
       <FeatureOptionHub
-        categoryTag="Materials"
         title="Materials"
         description={`Select a materials workspace for ${activeFactory?.name ?? "selected plant"} to view COA metrics, lot database, or batch consumption trace.`}
         summaryBadge={`${rows.length} material lots`}
         footerNote={
-          <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Package className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Material Lots
+          <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Package className="w-3.5 h-3.5 text-link" /> Import Material Lots
           </Link>
         }
         options={[
@@ -151,32 +150,32 @@ function MaterialLotsContent() {
         />
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Material Lot Overview</h1>
-            <p className="text-xs text-[#556068] mt-0.5">
+            <h1 className="text-xl font-semibold text-ink tracking-tight">Material Lot Overview</h1>
+            <p className="text-xs text-muted mt-0.5">
               Raw-material alloy stock and certificate verification summary at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
-          <Link href="/materials?view=database" className="qg-btn-peach px-3.5 py-2 text-xs">
+          <Link href="/materials?view=database" className="qg-btn-signal px-3.5 py-2 text-xs">
             Open Material Lot Database →
           </Link>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Material Lots</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
+            <div className="text-2xs font-data text-muted">Total Material Lots</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Verified COA</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{verifiedCount}</div>
+            <div className="text-2xs font-data text-muted">Verified COA</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ok">{verifiedCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Pending Re-assay</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{pendingLots.length}</div>
+            <div className="text-2xs font-data text-muted">Pending Re-assay</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-link">{pendingLots.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Recorded Inventory</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
+            <div className="text-2xs font-data text-muted">Recorded Inventory</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">
               {totalKg > 0 ? `${totalKg.toLocaleString()} kg` : "—"}
             </div>
           </div>
@@ -243,12 +242,12 @@ function MaterialLotsContent() {
         }}
         primaryAction={
           viewMode === "risk" ? (
-            <Link href="/intelligence?tab=blast" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Radar className="w-3.5 h-3.5 text-[#9E4F36]" /> Trace Blast Radius
+            <Link href="/intelligence?tab=blast" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+              <Radar className="w-3.5 h-3.5 text-link" /> Trace Blast Radius
             </Link>
           ) : (
-            <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Package className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Material Lots
+            <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+              <Package className="w-3.5 h-3.5 text-link" /> Import Material Lots
             </Link>
           )
         }
@@ -309,16 +308,16 @@ function MaterialLotsContent() {
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E3DF]">
+            <tbody className="divide-y divide-line">
               {loading && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#556068]">
+                  <td colSpan={7} className="py-8 text-center text-muted">
                     Loading material lot registry...
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#556068]">
+                  <td colSpan={7} className="py-8 text-center text-muted">
                     No material lots match your filter criteria.
                   </td>
                 </tr>
@@ -337,18 +336,18 @@ function MaterialLotsContent() {
                     }}
                     className={`qg-table-row cursor-pointer ${selected?.id === l.id ? "qg-table-row-selected" : ""}`}
                   >
-                    <td className="py-2.5 px-4 font-mono-tech font-semibold text-[#29343A]">{l.lot_code}</td>
+                    <td className="py-2.5 px-4 font-data font-semibold text-ink">{l.lot_code}</td>
                     <td className="py-2.5 px-4">
-                      <div className="font-medium text-[#29343A]">{l.grade}</div>
-                      <div className="text-[11px] text-[#556068]">{l.material_type || "Raw Alloy Stock"}</div>
+                      <div className="font-medium text-ink">{l.grade}</div>
+                      <div className="text-2xs text-muted">{l.material_type || "Raw Alloy Stock"}</div>
                     </td>
-                    <td className="py-2.5 px-4 text-[#29343A]">{l.supplier_name}</td>
+                    <td className="py-2.5 px-4 text-ink">{l.supplier_name}</td>
                     {viewMode === "traceability" ? (
-                      <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
+                      <td className="py-2.5 px-4 font-data text-ink">
                         {l.batchCodes.length > 0 ? l.batchCodes.join(", ") : "Unconsumed"}
                       </td>
                     ) : (
-                      <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
+                      <td className="py-2.5 px-4 font-data text-ink">
                         {l.quantity_kg ? `${l.quantity_kg.toLocaleString()} kg` : "—"}
                       </td>
                     )}
@@ -358,7 +357,7 @@ function MaterialLotsContent() {
                         label={l.certificate_status || "Verified"}
                       />
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{l.received_date}</td>
+                    <td className="py-2.5 px-4 font-data text-muted">{l.received_date}</td>
                     <td className="py-2.5 px-4 text-right">
                       <button
                         type="button"
@@ -366,7 +365,7 @@ function MaterialLotsContent() {
                           e.stopPropagation();
                           setSelected(l);
                         }}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                        className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-signal text-ink cursor-pointer"
                       >
                         View Details
                       </button>
@@ -402,7 +401,7 @@ function MaterialLotsContent() {
         footer={
           selected && (
             <>
-              <Link href="/intelligence?tab=blast" className="qg-btn-peach px-3.5 py-1.5 text-xs">
+              <Link href="/intelligence?tab=blast" className="qg-btn-signal px-3.5 py-1.5 text-xs">
                 Trace Blast Radius
               </Link>
               <Link href="/batches?view=batches" className="qg-btn-primary px-3.5 py-1.5 text-xs">
@@ -430,13 +429,13 @@ function MaterialLotsContent() {
             </DetailSection>
             <DetailSection title="Production Batches Consuming This Lot">
               {selected.batchCodes.length === 0 ? (
-                <p className="text-xs text-[#556068]">No production batches linked yet.</p>
+                <p className="text-xs text-muted">No production batches linked yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {selected.batchCodes.map((b) => (
                     <span
                       key={b}
-                      className="px-2.5 py-1 text-xs font-mono-tech rounded bg-[#FFF4EF] border border-[#E9A184] text-[#29343A]"
+                      className="px-2.5 py-1 text-xs font-data rounded bg-wash border border-link/30 text-ink"
                     >
                       {b}
                     </span>
@@ -453,7 +452,7 @@ function MaterialLotsContent() {
 
 export default function MaterialLotsPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading material lots...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-muted">Loading material lots...</div>}>
       <MaterialLotsContent />
     </Suspense>
   );

@@ -134,13 +134,12 @@ function MachinesContent() {
   if (viewMode === "hub") {
     return (
       <FeatureOptionHub
-        categoryTag="Machines"
         title="Machines"
         description={`Select an equipment workspace for ${activeFactory?.name ?? "selected plant"} to view operational summary, machine registry, or maintenance records.`}
         summaryBadge={`${rows.length} machines`}
         footerNote={
-          <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Wrench className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Maintenance CSV
+          <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Wrench className="w-3.5 h-3.5 text-link" /> Import Maintenance CSV
           </Link>
         }
         options={[
@@ -193,32 +192,32 @@ function MachinesContent() {
         />
         <div className="qg-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-[#29343A] tracking-tight">Machine Overview</h1>
-            <p className="text-xs text-[#556068] mt-0.5">
+            <h1 className="text-xl font-semibold text-ink tracking-tight">Machine Overview</h1>
+            <p className="text-xs text-muted mt-0.5">
               Shop-floor readiness and preventive maintenance summary at {activeFactory?.name ?? "plant"}.
             </p>
           </div>
-          <Link href="/machines?view=registry" className="qg-btn-peach px-3.5 py-2 text-xs">
+          <Link href="/machines?view=registry" className="qg-btn-signal px-3.5 py-2 text-xs">
             Open Machine Registry →
           </Link>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Total Machines</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">{rows.length}</div>
+            <div className="text-2xs font-data text-muted">Total Machines</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">{rows.length}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Operational</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#2E6F56]">{operationalCount}</div>
+            <div className="text-2xs font-data text-muted">Operational</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ok">{operationalCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Inspection Hold</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#9E4F36]">{holdCount}</div>
+            <div className="text-2xs font-data text-muted">Inspection Hold</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-link">{holdCount}</div>
           </div>
           <div className="qg-panel p-4">
-            <div className="text-[11px] font-mono-tech uppercase text-[#556068]">Logged Maintenance</div>
-            <div className="mt-1.5 text-2xl font-mono-tech font-semibold text-[#29343A]">
+            <div className="text-2xs font-data text-muted">Logged Maintenance</div>
+            <div className="mt-1.5 text-2xl font-data font-semibold text-ink">
               {maintRows.length} ({totalDowntime}h)
             </div>
           </div>
@@ -306,8 +305,8 @@ function MachinesContent() {
           setMaintTypeFilter("all");
         }}
         primaryAction={
-          <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Wrench className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Maintenance CSV
+          <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Wrench className="w-3.5 h-3.5 text-link" /> Import Maintenance CSV
           </Link>
         }
         filters={
@@ -376,16 +375,16 @@ function MachinesContent() {
                   <th className="py-3 px-4 font-semibold text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8E3DF]">
+              <tbody className="divide-y divide-line">
                 {loading && maintRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#556068]">
+                    <td colSpan={6} className="py-8 text-center text-muted">
                       Loading maintenance records...
                     </td>
                   </tr>
                 ) : pagedMaint.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#556068]">
+                    <td colSpan={6} className="py-8 text-center text-muted">
                       No maintenance logs match your filters.
                     </td>
                   </tr>
@@ -407,15 +406,15 @@ function MachinesContent() {
                       }`}
                     >
                       <td className="py-2.5 px-4">
-                        <div className="font-semibold text-[#29343A]">{log.machine_name}</div>
-                        <div className="text-[11px] font-mono-tech text-[#556068]">{log.machine_code}</div>
+                        <div className="font-semibold text-ink">{log.machine_name}</div>
+                        <div className="text-2xs font-data text-muted">{log.machine_code}</div>
                       </td>
-                      <td className="py-2.5 px-4 text-[#29343A] font-medium">{log.maintenance_type}</td>
-                      <td className="py-2.5 px-4 text-[#29343A]">{log.technician}</td>
-                      <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
+                      <td className="py-2.5 px-4 text-ink font-medium">{log.maintenance_type}</td>
+                      <td className="py-2.5 px-4 text-ink">{log.technician}</td>
+                      <td className="py-2.5 px-4 font-data text-ink">
                         {log.downtime_hours !== undefined ? `${log.downtime_hours} hrs` : "—"}
                       </td>
-                      <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{log.maintenance_date}</td>
+                      <td className="py-2.5 px-4 font-data text-muted">{log.maintenance_date}</td>
                       <td className="py-2.5 px-4 text-right">
                         <button
                           type="button"
@@ -423,7 +422,7 @@ function MachinesContent() {
                             e.stopPropagation();
                             setSelectedLog(log);
                           }}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                          className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-signal text-ink cursor-pointer"
                         >
                           View Details
                         </button>
@@ -453,16 +452,16 @@ function MachinesContent() {
                   <th className="py-3 px-4 font-semibold text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8E3DF]">
+              <tbody className="divide-y divide-line">
                 {loading && rows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#556068]">
+                    <td colSpan={5} className="py-8 text-center text-muted">
                       Loading equipment ledger...
                     </td>
                   </tr>
                 ) : pagedMachines.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#556068]">
+                    <td colSpan={5} className="py-8 text-center text-muted">
                       No machines match your current filter settings.
                     </td>
                   </tr>
@@ -484,18 +483,18 @@ function MachinesContent() {
                       }`}
                     >
                       <td className="py-2.5 px-4">
-                        <div className="font-semibold text-[#29343A]">{m.name}</div>
-                        <div className="text-[11px] font-mono-tech text-[#556068]">
+                        <div className="font-semibold text-ink">{m.name}</div>
+                        <div className="text-2xs font-data text-muted">
                           {m.machine_code} · {m.machine_type || "CNC / Forming"}
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 text-[#29343A]">{m.line_name}</td>
+                      <td className="py-2.5 px-4 text-ink">{m.line_name}</td>
                       {viewMode === "performance" ? (
                         <>
-                          <td className="py-2.5 px-4 font-mono-tech text-[#29343A]">
+                          <td className="py-2.5 px-4 font-data text-ink">
                             {m.inspected} ({m.defective} def.)
                           </td>
-                          <td className="py-2.5 px-4 font-mono-tech font-semibold text-[#9E4F36]">
+                          <td className="py-2.5 px-4 font-data font-semibold text-fault">
                             {m.defectRatePct}%
                           </td>
                         </>
@@ -504,7 +503,7 @@ function MachinesContent() {
                           <td className="py-2.5 px-4">
                             <StatusBadge value={m.status} />
                           </td>
-                          <td className="py-2.5 px-4 font-mono-tech text-[#556068]">{m.last_calibrated_at}</td>
+                          <td className="py-2.5 px-4 font-data text-muted">{m.last_calibrated_at}</td>
                         </>
                       )}
                       <td className="py-2.5 px-4 text-right">
@@ -514,7 +513,7 @@ function MachinesContent() {
                             e.stopPropagation();
                             setSelectedMachine(m);
                           }}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                          className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-signal text-ink cursor-pointer"
                         >
                           View Details
                         </button>
@@ -544,7 +543,7 @@ function MachinesContent() {
         footer={
           selectedMachine && (
             <>
-              <Link href="/root-cause" className="qg-btn-peach px-3.5 py-1.5 text-xs">
+              <Link href="/root-cause" className="qg-btn-signal px-3.5 py-1.5 text-xs">
                 Inspect Root Cause Risk
               </Link>
               <Link href="/intelligence?tab=blast" className="qg-btn-primary px-3.5 py-1.5 text-xs">
@@ -569,20 +568,20 @@ function MachinesContent() {
             </DetailSection>
             <DetailSection title={`Maintenance Records (${selectedMachine.logs.length})`}>
               {selectedMachine.logs.length === 0 ? (
-                <p className="text-xs text-[#556068]">No maintenance logs recorded.</p>
+                <p className="text-xs text-muted">No maintenance logs recorded.</p>
               ) : (
                 <div className="space-y-2">
                   {selectedMachine.logs.map((log) => (
                     <div key={log.id} className="qg-surface p-3 space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#29343A]">{log.maintenance_type}</span>
-                        <span className="font-mono-tech text-[11px] text-[#556068]">{log.maintenance_date}</span>
+                        <span className="font-semibold text-ink">{log.maintenance_type}</span>
+                        <span className="font-data text-2xs text-muted">{log.maintenance_date}</span>
                       </div>
-                      <div className="text-[11px] text-[#556068]">
+                      <div className="text-2xs text-muted">
                         Technician: {log.technician}
                         {log.downtime_hours !== undefined ? ` · Downtime: ${log.downtime_hours} hrs` : ""}
                       </div>
-                      <p className="text-xs text-[#29343A]">{log.notes}</p>
+                      <p className="text-xs text-ink">{log.notes}</p>
                     </div>
                   ))}
                 </div>
@@ -604,7 +603,7 @@ function MachinesContent() {
               setSelectedLog(null);
               router.push("/machines?view=registry");
             }}
-            className="qg-btn-peach px-3.5 py-1.5 text-xs cursor-pointer"
+            className="qg-btn-signal px-3.5 py-1.5 text-xs cursor-pointer"
           >
             Open Machine Registry
           </button>
@@ -623,7 +622,7 @@ function MachinesContent() {
               />
             </DetailSection>
             <DetailSection title="Work Order Notes">
-              <p className="text-xs text-[#29343A] leading-relaxed qg-surface p-3">{selectedLog.notes}</p>
+              <p className="text-xs text-ink leading-relaxed qg-surface p-3">{selectedLog.notes}</p>
             </DetailSection>
           </>
         )}
@@ -634,7 +633,7 @@ function MachinesContent() {
 
 export default function MachinesPage() {
   return (
-    <Suspense fallback={<div className="qg-panel p-8 text-xs text-[#556068]">Loading machines...</div>}>
+    <Suspense fallback={<div className="qg-panel p-8 text-xs text-muted">Loading machines...</div>}>
       <MachinesContent />
     </Suspense>
   );

@@ -8,7 +8,7 @@
 
 ## Core Capabilities
 
-1. **Executive Overview Dashboard (`/`)**: Live KPIs, 14-day defect trend, and defect concentration across machines, suppliers, and shifts computed strictly from the application database, with a Demo Factory selector (`PrecisionForge MSME — Plant A` and `ApexAuto Castings — Plant B`).
+1. **Plant Walkthrough and Overview Dashboard (`/`)**: A real-time 3D plant you walk into by scrolling, ending with a defect traced back to the selected plant's top-risk machine, material lot and supplier. Below it: Live KPIs, 14-day defect trend, and defect concentration across machines, suppliers, and shifts computed strictly from the application database, with a Demo Factory selector (`PrecisionForge MSME — Plant A` and `ApexAuto Castings — Plant B`).
 2. **Defect Detection Studio (`/studio`)**: Upload metallic component images (`PNG`/`JPG`/`WEBP`, up to 10 MB) or run built-in metallic defect samples through the modular CV pipeline (`SurfaceRF-v1.0` RandomForest trained on morphological, Sobel gradient, Laplacian, and spatial residual features) with localized bounding overlays and linked production batch lineage.
 3. **Production Data Import Centre (`/import`)**: Ingest scattered `.csv` and `.xlsx` factory registers (inspections, production batches, material lots, suppliers, maintenance logs) with automatic synonym column mapping, missing/duplicate/foreign-key validation, preview-before-commit, and downloadable sample templates.
 4. **Root-Cause Investigation Lab (`/root-cause`)**: Statistical investigation engine using two-proportion Fisher exact tests, 95% Wilson confidence intervals, and relative risk across Suppliers, Material Lots, Machines, Shifts, Time Windows, Product Categories, and `Machine × Material Lot` interactions — with explicit confounders and *"correlation does not prove causation"* safeguards.
@@ -36,6 +36,20 @@ flowchart LR
     API --> REP["Report Service\n(PyMuPDF PDF + CSV Export)"]
     API --> DB[("SQLAlchemy\nSQLite (Dev) / PostgreSQL (Prod)")]
 ```
+
+---
+
+## Frontend Structure
+
+| Path (under `frontend/src`) | What lives there |
+|---|---|
+| `features/plant-walkthrough/timeline.ts` | The whole choreography as pure functions of scroll progress. Change camera, walk or door timing here |
+| `features/plant-walkthrough/scene/` | The Three.js plant, one file per area: exterior, hall, machinery, engineer, inspection, trace |
+| `features/overview/` | Dashboard panels, data loading (`useOverview`) and calculations (`summary.ts`) |
+| `components/shell/` | Navigation, footer, guided tour and server status |
+| `app/globals.css` | Design tokens. Components use token classes such as `bg-ink` or `text-fault`, never raw hex values |
+
+The walkthrough lowers its own quality on slow devices, and falls back to the stills in `public/walkthrough` when WebGL is missing, the device is too slow, or the visitor prefers reduced motion. After changing the scene, open `/?quality=high` to hold full quality and capture new stills.
 
 ---
 
@@ -120,7 +134,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser. Click **Guided Demo** in the top bar for the 11-step hackathon walkthrough.
+Open `http://localhost:3000` in your browser. Click the **Guided tour** (play) button in the top bar for the 11-step hackathon walkthrough.
 
 ---
 

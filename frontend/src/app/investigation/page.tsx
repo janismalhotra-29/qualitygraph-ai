@@ -40,13 +40,12 @@ export default function InvestigationHubPage() {
 
   return (
     <FeatureOptionHub
-      categoryTag="Investigation Workspace"
       title="Root Cause Overview"
       description={`Select an investigation module for ${activeFactory?.name ?? "selected plant"} to explore statistical findings, Defect DNA, or verification tests.`}
       summaryBadge={counts ? `${counts.investigations} investigations` : undefined}
       footerNote={
-        <Link href="/graph" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-          <GitFork className="w-3.5 h-3.5 text-[#9E4F36]" /> Production Graph
+        <Link href="/graph" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+          <GitFork className="w-3.5 h-3.5 text-link" /> Production Graph
         </Link>
       }
       options={[

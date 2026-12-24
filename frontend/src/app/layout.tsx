@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 import { FactoryProvider } from "@/context/FactoryContext";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "QUALITYGRAPH AI — Manufacturing Quality Intelligence",
+  title: "QualityGraph AI | Manufacturing quality intelligence",
   description:
     "Industrial defect detection, production lineage reconstruction, root-cause investigation, and affected batch traceability.",
 };

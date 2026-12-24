@@ -124,8 +124,8 @@ export default function FactoriesPage() {
           </select>
         }
         primaryAction={
-          <Link href="/import" className="qg-btn-peach px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-[#9E4F36]" /> Import Plant Data
+          <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 text-link" /> Import Plant Data
           </Link>
         }
       >
@@ -141,10 +141,10 @@ export default function FactoriesPage() {
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8E3DF]">
+            <tbody className="divide-y divide-line">
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#556068]">
+                  <td colSpan={6} className="py-8 text-center text-muted">
                     No facilities match your search query.
                   </td>
                 </tr>
@@ -165,9 +165,9 @@ export default function FactoriesPage() {
                       }}
                       className={`qg-table-row cursor-pointer ${selected?.id === f.id ? "qg-table-row-selected" : ""}`}
                     >
-                      <td className="py-3 px-4 font-semibold text-[#29343A]">{f.name}</td>
-                      <td className="py-3 px-4 text-[#29343A]">{f.industry}</td>
-                      <td className="py-3 px-4 text-[#556068]">{f.location}</td>
+                      <td className="py-3 px-4 font-semibold text-ink">{f.name}</td>
+                      <td className="py-3 px-4 text-ink">{f.industry}</td>
+                      <td className="py-3 px-4 text-muted">{f.location}</td>
                       <td className="py-3 px-4">
                         <StatusBadge
                           value={f.is_demo ? "medium" : "operational"}
@@ -176,11 +176,11 @@ export default function FactoriesPage() {
                       </td>
                       <td className="py-3 px-4">
                         {isCurrent ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E6F56]">
+                          <span className="inline-flex items-center gap-1 text-2xs font-medium text-ok">
                             <Check className="w-3.5 h-3.5" /> Active
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#556068]">Standby</span>
+                          <span className="text-2xs text-muted">Standby</span>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right space-x-2">
@@ -191,7 +191,7 @@ export default function FactoriesPage() {
                               e.stopPropagation();
                               setFactoryId(f.id);
                             }}
-                            className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E9A184] bg-[#FFE5D9] text-[#29343A] cursor-pointer"
+                            className="px-2.5 py-1 text-2xs font-medium rounded border border-signal-line bg-signal text-ink cursor-pointer"
                           >
                             Switch
                           </button>
@@ -202,7 +202,7 @@ export default function FactoriesPage() {
                             e.stopPropagation();
                             setSelected(f);
                           }}
-                          className="px-2.5 py-1 text-[11px] font-medium rounded border border-[#E8E3DF] bg-white hover:bg-[#FFF4EF] text-[#29343A] cursor-pointer"
+                          className="px-2.5 py-1 text-2xs font-medium rounded border border-line bg-white hover:bg-wash text-ink cursor-pointer"
                         >
                           Details
                         </button>
@@ -243,7 +243,7 @@ export default function FactoriesPage() {
                 <button
                   type="button"
                   onClick={() => setFactoryId(selected.id)}
-                  className="qg-btn-peach px-3.5 py-1.5 text-xs cursor-pointer"
+                  className="qg-btn-signal px-3.5 py-1.5 text-xs cursor-pointer"
                 >
                   Set Active Plant
                 </button>
@@ -275,18 +275,18 @@ export default function FactoriesPage() {
                   />
                 </>
               ) : (
-                <p className="text-xs text-[#556068]">Loading plant snapshot...</p>
+                <p className="text-xs text-muted">Loading plant snapshot...</p>
               )}
             </DetailSection>
             <DetailSection title="Related Modules">
               <div className="grid grid-cols-1 gap-1.5 pt-1">
-                <Link href="/suppliers" className="px-3 py-2 rounded border border-[#E8E3DF] hover:bg-[#FFF4EF] text-xs font-medium">
+                <Link href="/suppliers" className="px-3 py-2 rounded border border-line hover:bg-wash text-xs font-medium">
                   View Plant Suppliers →
                 </Link>
-                <Link href="/machines" className="px-3 py-2 rounded border border-[#E8E3DF] hover:bg-[#FFF4EF] text-xs font-medium">
+                <Link href="/machines" className="px-3 py-2 rounded border border-line hover:bg-wash text-xs font-medium">
                   View Machines &amp; Maintenance →
                 </Link>
-                <Link href="/batches" className="px-3 py-2 rounded border border-[#E8E3DF] hover:bg-[#FFF4EF] text-xs font-medium">
+                <Link href="/batches" className="px-3 py-2 rounded border border-line hover:bg-wash text-xs font-medium">
                   View Production Batches →
                 </Link>
               </div>
