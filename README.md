@@ -39,6 +39,14 @@ flowchart LR
 
 ---
 
+## Run It on a Laptop
+
+Double-click `Start QualityGraph.bat`, or run `npm run build:site` once and then `npm run serve` in `frontend`. This serves ready-built files and uses far less memory than `npm run dev`, which is only needed while changing code. After a code change, run `npm run build:site` again.
+
+**Check a part** (`/studio`) runs the NEU-DET YOLOv8n detector in the browser, in a background worker (`public/detector`). It needs no Python or server, uploads nothing, and does not save results to the plant records. It knows six steel surface defects only, so a photo without a marked defect is never reported as a pass.
+
+---
+
 ## Frontend Structure
 
 | Path (under `frontend/src`) | What lives there |

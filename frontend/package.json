@@ -9,7 +9,11 @@
     "lint": "eslint .",
     "test": "vitest run",
     "capture-demo-data": "node scripts/capture-demo-data.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "predev": "node scripts/copy-detector-runtime.mjs",
+    "prebuild": "node scripts/copy-detector-runtime.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "serve": "node scripts/serve.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -17,6 +21,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^0.460.0",
     "next": "^15.1.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^2.13.3",

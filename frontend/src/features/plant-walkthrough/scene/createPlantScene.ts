@@ -74,6 +74,9 @@ const MAX_PIXEL_RATIO = 1.5;
 const WARM_UP_FRAMES = 12;
 const SAMPLE_EVERY_MS = 400;
 const THROTTLED_GAP_MS = 100;
+/** While nobody is moving, half the frames look the same and keep the laptop cool. */
+const RESTING_FRAME_MS = 30;
+const RESTING_GAP = 0.0005;
 
 const MIN_TAN_HALF_WIDTH = 0.675;
 
@@ -247,6 +250,9 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
 
   const tick = (now: number) => {
     if (!running) return;
+    frame = requestAnimationFrame(tick);
+    const resting = Math.abs(getProgress() - progress) < RESTING_GAP;
+    if (resting && ready && now - last < RESTING_FRAME_MS) return;
     const frameMs = last ? now - last : 16;
     last = now;
     const delta = Math.min(frameMs / 1000, 0.1);
@@ -259,7 +265,6 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
       ready = true;
       onReady();
     }
-    frame = requestAnimationFrame(tick);
   };
 
   return {

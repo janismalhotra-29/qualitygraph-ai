@@ -1,814 +1,202 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  AlertCircle,
-  ArrowRight,
-  Camera,
-  CheckCircle2,
-  Eye,
-  Info,
-  ScanSearch,
-  Upload,
-} from "lucide-react";
-import { API_BASE_URL, apiFetch, mediaUrl } from "@/lib/api";
-import { useFactory } from "@/context/FactoryContext";
-import { StatusBadge } from "@/components/StatusBadge";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
+import { useEffect, useState } from "react";
+import { Camera, Loader2, Upload } from "lucide-react";
 import { BulkExternalTestingPanel } from "@/components/BulkExternalTestingPanel";
+import { useFactory } from "@/context/FactoryContext";
+import { CheckResult, type BatchOption } from "@/features/part-check/CheckResult";
+import { checkPhoto, type PhotoCheck } from "@/features/part-check/detector";
+import { apiFetch, mediaUrl } from "@/lib/api";
 
-interface SampleItem {
+const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/bmp"];
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+interface Sample {
   key: string;
   label: string;
-  filename: string;
-  suggested_category: string;
   image_url: string;
-  dataset?: "neu_det" | "synthetic_demo";
+  dataset?: string;
 }
 
-interface ModelStatus {
-  active_detector: string;
-  active_provenance: string;
-  detector_modes?: string[];
-  synthetic_fallback_model?: {
-    model_version: string;
-    classes: string[];
-    cv_accuracy_synthetic: number;
-  };
-  neu_det_detector?: {
-    ready: boolean;
-    classes: string[];
-    contains_normal_class?: boolean;
-    note_on_normal_class?: string;
-    provenance?: {
-      model_version?: string;
-      evaluation_val_split?: {
-        precision?: number;
-        recall?: number;
-        mAP50?: number;
-        mAP50_95?: number;
-      };
-    } | null;
-  };
+interface Photo {
+  url: string;
+  name: string;
 }
 
-interface BatchItem {
-  id: string;
-  batch_code: string;
-  product_category: string;
-  product_name: string;
-  material_lot_code: string;
-  supplier_name: string;
-  machine_code: string;
-  shift: string;
-  production_date: string;
-}
+/** Real steel photos the detector never trained on. "NEU-DET Steel — Scratches (Val)" becomes "Scratches". */
+const sampleName = (label: string) => label.replace(/^.*—\s*/, "").replace(/\s*\(.*\)$/, "");
 
-interface HistoryItem {
-  id: string;
-  product_code: string;
-  batch_id: string;
-  product_category: string;
-  inspection_type: string;
-  inspection_date: string;
-  is_defective: boolean;
-  defect_category: string;
-  confidence: number | null;
-  prediction_source: string;
-  model_version: string;
-  image_path: string | null;
-  overlay_path: string | null;
-}
-
-interface VisionResult {
-  inspection_id: string;
-  product_code: string;
-  batch_id: string | null;
-  batch_code: string | null;
-  product_category: string;
-  inspection_type: string;
-  predicted_defect_category: string;
-  dataset_label?: string | null;
-  mapping_rule?: string;
-  is_defective: boolean;
-  confidence: number | null;
-  class_probabilities: Record<string, number>;
-  prediction_source: string;
-  model_provenance?: string;
-  model_version: string;
-  contains_normal_class?: boolean;
-  model_disclaimer: string;
-  highlighted_regions: Array<{ x: number; y: number; width: number; height: number; severity_score: number; confidence?: number; label: string }>;
-  original_image_url: string;
-  overlay_image_url: string;
-  image_dimensions: { width: number; height: number };
-  feature_signals: Record<string, number>;
-  linked_batch_context: {
-    batch_id: string;
-    batch_code: string;
-    production_date: string;
-    shift: string;
-    quantity_produced?: number;
-    dispatch_status?: string;
-    investigation_status?: string;
-    batch_total_inspections?: number;
-    batch_defective_count?: number;
-    batch_defect_rate_pct?: number;
-    material_lot_code: string;
-    supplier_name: string;
-    machine_code: string;
-    machine_name: string;
-    latest_maintenance_note?: string | null;
-  } | null;
-}
-
-export default function DefectDetectionStudioPage() {
-  const { factoryId, refreshTick, triggerRefresh } = useFactory();
-  const [samples, setSamples] = useState<SampleItem[]>([]);
-  const [batches, setBatches] = useState<BatchItem[]>([]);
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [selectedSample, setSelectedSample] = useState<string>("");
-  const [previewUrl, setPreviewUrl] = useState<string>("");
-
-  const [productCode, setProductCode] = useState("PRD-2026-118-99");
-  const [productCategory, setProductCategory] = useState("Valve Housing");
-  const [inspectionType, setInspectionType] = useState("Automated Optical + CV Inspection");
+export default function CheckPartPage() {
+  const { factoryId } = useFactory();
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [batches, setBatches] = useState<BatchOption[]>([]);
   const [batchId, setBatchId] = useState("");
-
-  const [analyzing, setAnalyzing] = useState(false);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [check, setCheck] = useState<PhotoCheck | null>(null);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<VisionResult | null>(null);
-  const [viewMode, setViewMode] = useState<"split" | "overlay" | "original">("split");
-  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
-  const [detector, setDetector] = useState<"neu_det_onnx" | "synthetic_rf">("neu_det_onnx");
-
-  const loadContext = useCallback(async () => {
-    try {
-      const [sampList, ctx, mStatus] = await Promise.all([
-        apiFetch<SampleItem[]>("/api/vision/samples"),
-        apiFetch<{ batches: BatchItem[]; inspections: HistoryItem[] }>(
-          `/api/factory/${encodeURIComponent(factoryId)}/context`
-        ),
-        apiFetch<ModelStatus>("/api/vision/model-status"),
-      ]);
-      setSamples(sampList);
-      setBatches(ctx.batches);
-      setHistory(ctx.inspections);
-      setModelStatus(mStatus);
-      const onnxReady = Boolean(mStatus.neu_det_detector?.ready);
-      if (!onnxReady) {
-        setDetector("synthetic_rf");
-      }
-      if (ctx.batches.length > 0) {
-        const flagged = ctx.batches.find((b) => b.batch_code === "BTH-2026-118") || ctx.batches[0];
-        setBatchId((prev) => (prev && ctx.batches.some((b) => b.id === prev) ? prev : flagged.id));
-      }
-      if (sampList.length > 0) {
-        const preferred = onnxReady
-          ? sampList.find((s) => s.dataset === "neu_det") || sampList[0]
-          : sampList.find((s) => s.dataset !== "neu_det") || sampList[0];
-        setSelectedSample((prev) => {
-          if (prev) return prev;
-          setProductCategory(preferred.suggested_category);
-          setPreviewUrl((curr) => curr || mediaUrl(preferred.image_url));
-          return preferred.filename;
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load studio context.");
-    }
-  }, [factoryId]);
 
   useEffect(() => {
-    return () => {
-      if (previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
-
-  useEffect(() => {
-    setResult(null);
+    let stale = false;
     setBatchId("");
+    Promise.all([
+      apiFetch<Sample[]>("/api/vision/samples"),
+      apiFetch<{ batches: BatchOption[] }>(`/api/factory/${encodeURIComponent(factoryId)}/context`),
+    ])
+      .then(([allSamples, context]) => {
+        if (stale) return;
+        setSamples(allSamples.filter((s) => s.dataset === "neu_det"));
+        setBatches(context.batches);
+      })
+      // Checking a photo needs neither list, so the page stays usable.
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
   }, [factoryId]);
 
   useEffect(() => {
-    void loadContext();
-  }, [loadContext, refreshTick]);
+    if (!photo?.url.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(photo.url);
+  }, [photo]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const run = async (next: Photo, load: () => Promise<Blob>) => {
+    setPhoto(next);
+    setCheck(null);
     setError(null);
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      setError("File exceeds 10 MB maximum limit.");
-      return;
-    }
-    if (!["image/png", "image/jpeg", "image/webp", "image/bmp"].includes(file.type)) {
-      setError("Unsupported file type. Upload a PNG, JPG, or WEBP image.");
-      return;
-    }
-    setSelectedFile(file);
-    setSelectedSample("");
-    setPreviewUrl(URL.createObjectURL(file));
-  };
-
-  const handlePickSample = (s: SampleItem) => {
-    setError(null);
-    setSelectedFile(null);
-    setSelectedSample(s.filename);
-    setProductCategory(s.suggested_category);
-    setPreviewUrl(mediaUrl(s.image_url));
-  };
-
-  const runAnalysis = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFile && !selectedSample) {
-      setError("Select a sample component image or upload a product photograph first.");
-      return;
-    }
-    setAnalyzing(true);
-    setError(null);
+    setChecking(true);
     try {
-      const form = new FormData();
-      form.append("factory_id", factoryId);
-      form.append("product_code", productCode);
-      form.append("product_category", productCategory);
-      form.append("inspection_type", inspectionType);
-      form.append("detector", detector);
-      if (batchId) form.append("batch_id", batchId);
-      if (selectedFile) {
-        form.append("file", selectedFile);
-      } else if (selectedSample) {
-        form.append("sample_filename", selectedSample);
-      }
-      const res = await fetch(`${API_BASE_URL}/api/vision/analyze`, {
-        method: "POST",
-        body: form,
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Analysis failed (${res.status})`);
-      }
-      const data = (await res.json()) as VisionResult;
-      setResult(data);
-      triggerRefresh();
+      setCheck(await checkPhoto(await load()));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Image analysis failed.");
+      setError(err instanceof Error ? err.message : "The photo could not be checked.");
     } finally {
-      setAnalyzing(false);
+      setChecking(false);
     }
   };
 
-  const recentRuns = history.slice(0, 4);
+  const onFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) return setError("Unsupported file type. Use a PNG, JPG or WEBP photo.");
+    if (file.size > MAX_PHOTO_BYTES) return setError("The photo is larger than 10 MB. Use a smaller one.");
+    void run({ url: URL.createObjectURL(file), name: file.name }, async () => file);
+  };
+
+  const onSample = (sample: Sample) => {
+    const url = mediaUrl(sample.image_url);
+    void run({ url, name: sampleName(sample.label) }, async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("The sample photo could not be loaded.");
+      return res.blob();
+    });
+  };
 
   return (
     <div className="space-y-5">
-      <FeatureBreadcrumb
-        sectionLabel="Inspection"
-        sectionHref="/inspections"
-        currentLabel="Defect Detection Studio"
-      />
-      <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <Camera className="w-5 h-5 text-link" /> Defect Detection Studio
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
-            Run surface CV classification on machined component photos and bind findings to batch lineage.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/inspections"
-            className="text-xs font-medium px-3 py-1.5 rounded-md bg-white border border-line hover:bg-wash text-ink"
-          >
-            Inspection History
-          </Link>
-          <span className="text-2xs font-data bg-ok-wash border border-ok-line px-3 py-1 rounded text-ok">
-            {detector === "neu_det_onnx" && modelStatus?.neu_det_detector?.ready
-              ? `Active: ${modelStatus.neu_det_detector.provenance?.model_version || "NEU-DET-YOLOv8n-ONNX-v1.0"} · mAP50 ${((modelStatus.neu_det_detector.provenance?.evaluation_val_split?.mAP50 ?? 0) * 100).toFixed(1)}%`
-              : `Fallback: ${modelStatus?.synthetic_fallback_model?.model_version || "SurfaceRF-v1.0-synthetic"}`}
-          </span>
-        </div>
+      <div className="qg-page-header">
+        <h1>Check a part</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Choose a close-up photo of a steel surface. The check starts by itself and runs on this device.
+        </p>
       </div>
 
       {error && (
-        <div role="alert" className="qg-panel border-fault-line bg-fault-wash text-fault px-4 py-3 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-fault" />
-          <span>{error}</span>
-        </div>
+        <p role="alert" className="rounded-md border border-fault-line bg-fault-wash p-4 text-sm text-fault">
+          {error}
+        </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <form onSubmit={runAnalysis} className="lg:col-span-5 qg-panel p-4 space-y-4">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-ink">
-              Active Vision Detector
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="Active Vision Detector">
-              <button
-                type="button"
-                aria-pressed={detector === "neu_det_onnx"}
-                disabled={!modelStatus?.neu_det_detector?.ready}
-                onClick={() => {
-                  setDetector("neu_det_onnx");
-                  const neuSample = samples.find((s) => s.dataset === "neu_det");
-                  if (neuSample && !selectedFile) {
-                    handlePickSample(neuSample);
-                  }
-                }}
-                className={`text-left px-3 py-2 rounded-md border text-xs transition-colors cursor-pointer disabled:opacity-50 ${
-                  detector === "neu_det_onnx"
-                    ? "bg-signal/80 border-signal-line text-ink"
-                    : "bg-surface border-line text-muted hover:bg-wash"
-                }`}
-              >
-                <div className="font-semibold">NEU-DET YOLOv8n (ONNX)</div>
-                <div className="text-2xs text-muted">6 steel defect classes · No normal class</div>
-              </button>
-              <button
-                type="button"
-                aria-pressed={detector === "synthetic_rf"}
-                onClick={() => {
-                  setDetector("synthetic_rf");
-                  const synSample = samples.find((s) => s.dataset !== "neu_det");
-                  if (synSample && !selectedFile) {
-                    handlePickSample(synSample);
-                  }
-                }}
-                className={`text-left px-3 py-2 rounded-md border text-xs transition-colors cursor-pointer ${
-                  detector === "synthetic_rf"
-                    ? "bg-signal/80 border-signal-line text-ink"
-                    : "bg-surface border-line text-muted hover:bg-wash"
-                }`}
-              >
-                <div className="font-semibold">SurfaceRF Fallback (RF)</div>
-                <div className="text-2xs text-muted">6 synthetic classes · Baseline</div>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-xs font-semibold text-ink mb-1.5">
-              1. Upload Component Image (PNG / JPG / WEBP, max 10 MB)
-            </span>
-            <label className="flex flex-col items-center justify-center border border-dashed border-line bg-surface hover:bg-wash hover:border-signal-line rounded-md p-4 cursor-pointer transition-colors">
-              <Upload className="w-5 h-5 text-link mb-1.5" />
-              <span className="text-xs font-medium text-ink">
-                {selectedFile ? selectedFile.name : "Click to upload inspection photograph"}
-              </span>
-              <span className="text-2xs text-muted mt-0.5 text-center">
-                {detector === "neu_det_onnx"
-                  ? "NEU-DET classes: crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches"
-                  : "Synthetic RF classes: normal, scratches, cracks, pitting, surface_defect, dents"}
-              </span>
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={handleFileChange} className="sr-only" />
-            </label>
-          </div>
-
-          <div>
-            <div className="text-xs font-semibold text-ink mb-1.5">
-              Or Select Reference Component Sample
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {samples.map((s) => {
-                const active = selectedSample === s.filename && !selectedFile;
-                return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => handlePickSample(s)}
-                    className={`text-left border rounded-md p-1.5 transition-colors cursor-pointer ${
-                      active
-                        ? "border-signal-line bg-signal/65"
-                        : "border-line hover:border-signal-line bg-surface"
-                    }`}
-                  >
-                    <img
-                      src={mediaUrl(s.image_url)}
-                      alt={s.label}
-                      className="w-full h-14 object-cover rounded border border-line mb-1"
-                    />
-                    <div className="text-2xs font-medium text-ink leading-tight line-clamp-2">
-                      {s.label}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {previewUrl && (
-            <div className="qg-surface p-2.5">
-              <div className="text-2xs font-medium text-muted mb-1.5 flex items-center justify-between">
-                <span>Selected Input Preview</span>
-                <span className="font-data text-2xs text-muted">
-                  {selectedFile ? "Uploaded File" : selectedSample}
-                </span>
-              </div>
-              <img
-                src={previewUrl}
-                alt="Inspection input preview"
-                className="w-full max-h-44 object-contain bg-ink rounded"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="studio-product-code" className="block text-2xs font-semibold text-ink mb-1">
-                Product / Serial Code *
-              </label>
-              <input
-                id="studio-product-code"
-                type="text"
-                required
-                value={productCode}
-                onChange={(e) => setProductCode(e.target.value)}
-                className="qg-input w-full text-xs font-data px-2.5 py-1.5"
-              />
-            </div>
-            <div>
-              <label htmlFor="studio-product-category" className="block text-2xs font-semibold text-ink mb-1">
-                Product Category *
-              </label>
-              <select
-                id="studio-product-category"
-                value={productCategory}
-                onChange={(e) => setProductCategory(e.target.value)}
-                className="qg-input w-full text-xs px-2.5 py-1.5"
-              >
-                <option value="Valve Housing">Valve Housing</option>
-                <option value="Hydraulic Flange">Hydraulic Flange</option>
-                <option value="Mounting Bracket">Mounting Bracket</option>
-                <option value="Drive Shaft">Drive Shaft</option>
-                <option value="Gearbox Cover">Gearbox Cover</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="studio-inspection-type" className="block text-2xs font-semibold text-ink mb-1">
-                Inspection Type
-              </label>
-              <select
-                id="studio-inspection-type"
-                value={inspectionType}
-                onChange={(e) => setInspectionType(e.target.value)}
-                className="qg-input w-full text-xs px-2.5 py-1.5"
-              >
-                <option value="Automated Optical + CV Inspection">Automated Optical + CV Inspection</option>
-                <option value="Pre-Dispatch Final QC">Pre-Dispatch Final QC</option>
-                <option value="In-Process First-Piece Check">In-Process First-Piece Check</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="studio-batch-id" className="block text-2xs font-semibold text-ink mb-1">
-                Production Batch
-              </label>
-              <select
-                id="studio-batch-id"
-                value={batchId}
-                onChange={(e) => setBatchId(e.target.value)}
-                className="qg-input w-full text-xs font-data px-2.5 py-1.5"
-              >
-                {batches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.batch_code} ({b.material_lot_code})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={analyzing}
-            className="w-full py-2.5 px-4 bg-signal hover:bg-signal-hover text-ink border border-signal-line text-xs font-semibold rounded-md flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer transition-colors"
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="qg-panel space-y-6 p-5">
+          <label
+            className={`flex cursor-pointer flex-col items-center rounded-md border-2 border-dashed border-line-strong px-4 py-8 text-center transition-colors focus-within:border-link hover:border-ink hover:bg-surface ${
+              checking ? "pointer-events-none opacity-60" : ""
+            }`}
           >
-            <ScanSearch className="w-4 h-4 text-link" />
-            {analyzing
-              ? detector === "neu_det_onnx"
-                ? "Running YOLOv8n ONNX Inference..."
-                : "Running Morphological RF Pipeline..."
-              : "Analyze Component Image"}
-          </button>
-        </form>
+            <Upload className="h-7 w-7 text-link" aria-hidden="true" />
+            <span className="mt-2 text-base font-semibold">Choose or take a photo</span>
+            <span className="mt-0.5 text-xs text-muted">PNG, JPG or WEBP, up to 10 MB</span>
+            <input
+              type="file"
+              accept={PHOTO_TYPES.join(",")}
+              disabled={checking}
+              onChange={(e) => {
+                onFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+              className="sr-only"
+            />
+          </label>
 
-        <div className="lg:col-span-7 space-y-4">
-          {!result ? (
-            <div className="qg-panel p-10 text-center">
-              <Eye className="w-8 h-8 text-link mx-auto mb-2" />
-              <h2 className="text-sm font-semibold text-ink">
-                Ready for Surface Defect Inspection
-              </h2>
-              <p className="text-xs text-muted mt-1 max-w-md mx-auto">
-                Upload a metallic component image or select a reference sample on the left and click
-                &ldquo;Analyze Component Image&rdquo; to inspect predicted defect class, localized anomaly overlay,
-                and linked production batch lineage.
-              </p>
+          {samples.length > 0 && (
+            <div>
+              <h2 className="text-sm font-semibold">No photo? Try a real sample</h2>
+              <ul className="mt-2 grid grid-cols-3 gap-2">
+                {samples.map((sample) => (
+                  <li key={sample.key}>
+                    <button
+                      type="button"
+                      disabled={checking}
+                      onClick={() => onSample(sample)}
+                      className="w-full cursor-pointer rounded border border-line p-1.5 text-left text-xs font-medium transition-colors hover:border-ink disabled:opacity-60"
+                    >
+                      <img src={mediaUrl(sample.image_url)} alt="" className="mb-1.5 aspect-square w-full rounded-sm object-cover" />
+                      {sampleName(sample.label)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          ) : (
-            <>
-              <div className="qg-panel p-4 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
-                  <div>
-                    <div className="text-2xs font-data text-muted uppercase">
-                      Part: {result.product_code} · Batch {result.batch_code || "Unlinked"}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5 mt-1">
-                      <h2 className="text-base font-semibold text-ink capitalize">
-                        Predicted: {(result.dataset_label || result.predicted_defect_category).replace(/_/g, " ")}
-                      </h2>
-                      <StatusBadge
-                        value={
-                          result.is_defective
-                            ? "verified_defect"
-                            : result.model_provenance === "neu_det_real_onnx"
-                              ? "pending"
-                              : "cleared_after_inspection"
-                        }
-                        label={
-                          result.is_defective
-                            ? "Defective"
-                            : result.model_provenance === "neu_det_real_onnx"
-                              ? "No Defect Box Detected"
-                              : "Normal / Pass"
-                        }
-                      />
-                    </div>
-                    {result.dataset_label && (
-                      <div className="text-2xs text-muted mt-1">
-                        App Mapping: <span className="font-data text-ink">{result.predicted_defect_category}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xs text-muted">Model Confidence</div>
-                    <div className="text-xl font-semibold font-data text-ok">
-                      {result.confidence !== null ? `${(result.confidence * 100).toFixed(1)}%` : "N/A"}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-wash border border-link/30 rounded-md px-3 py-2 text-2xs text-ink flex items-start gap-2">
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
-                  <div>
-                    <span className="font-semibold">Model Provenance ({result.model_version}): </span>
-                    {result.model_disclaimer}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-ink">
-                      Surface Inspection Comparison ({result.highlighted_regions.length} localized region
-                      {result.highlighted_regions.length === 1 ? "" : "s"})
-                    </span>
-                    <div role="group" aria-label="Image comparison view mode" className="inline-flex border border-line rounded-md overflow-hidden text-2xs">
-                      {(["split", "overlay", "original"] as const).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          aria-pressed={viewMode === m}
-                          onClick={() => setViewMode(m)}
-                          className={`px-2.5 py-1 capitalize cursor-pointer ${
-                            viewMode === m ? "bg-signal text-ink font-semibold" : "bg-white text-muted hover:bg-wash"
-                          }`}
-                        >
-                          {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className={`grid gap-3 ${viewMode === "split" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
-                    {(viewMode === "split" || viewMode === "original") && (
-                      <div className="qg-surface p-2">
-                        <div className="text-2xs font-data text-muted mb-1">
-                          Original Capture ({result.image_dimensions.width}×{result.image_dimensions.height})
-                        </div>
-                        <img
-                          src={mediaUrl(result.original_image_url)}
-                          alt="Original inspection"
-                          className="w-full max-h-56 object-contain bg-ink rounded"
-                        />
-                      </div>
-                    )}
-                    {(viewMode === "split" || viewMode === "overlay") && (
-                      <div className="qg-surface p-2">
-                        <div className="text-2xs font-data text-muted mb-1">
-                          Localized Anomaly Overlay
-                        </div>
-                        <img
-                          src={mediaUrl(result.overlay_image_url)}
-                          alt="Anomaly overlay"
-                          className="w-full max-h-56 object-contain bg-ink rounded"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  {result.highlighted_regions.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      {result.highlighted_regions.map((box, idx) => (
-                        <span
-                          key={`${box.label}-${idx}`}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface border border-line text-2xs text-ink"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-link" />
-                          <span className="font-semibold">{box.label}</span>
-                          <span className="font-data text-muted">
-                            {((box.confidence ?? box.severity_score) * 100).toFixed(1)}% · ({box.x},{box.y}) {box.width}×{box.height}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div>
-                    <div className="text-xs font-semibold text-ink mb-2">
-                      {result.model_provenance === "neu_det_real_onnx"
-                        ? "NEU-DET Class Confidences (6 Steel Classes)"
-                        : "Class Probability Distribution"}
-                    </div>
-                    <div className="space-y-1.5">
-                      {Object.entries(result.class_probabilities)
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([cls, prob]) => (
-                          <div key={cls} className="text-xs">
-                            <div className="flex justify-between mb-0.5">
-                              <span className="capitalize text-muted">{cls.replace("_", " ")}</span>
-                              <span className="font-data text-ink">{(prob * 100).toFixed(1)}%</span>
-                            </div>
-                            <div className="h-1.5 bg-line rounded-sm overflow-hidden">
-                              <div
-                                className={`h-full ${
-                                  cls === (result.dataset_label || result.predicted_defect_category)
-                                    ? "bg-link"
-                                    : "bg-muted"
-                                }`}
-                                style={{ width: `${Math.max(2, prob * 100)}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-semibold text-ink mb-2">
-                      Extracted CV Surface Signals
-                    </div>
-                    <div className="qg-surface p-2.5 space-y-1.5 text-2xs">
-                      {Object.entries(result.feature_signals).map(([k, v]) => (
-                        <div key={k} className="flex justify-between">
-                          <span className="text-muted capitalize">{k.replace(/_/g, " ")}</span>
-                          <span className="font-data font-medium text-ink">{v}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {result.linked_batch_context && (
-                <div className="qg-panel p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-ink flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-ok" /> Reconstructed Batch Lineage
-                    </h3>
-                    <span className="font-data text-xs font-semibold text-link">
-                      {result.linked_batch_context.batch_code}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="qg-surface p-2.5">
-                      <div className="text-2xs font-data text-muted uppercase">Material Lot</div>
-                      <div className="font-data font-semibold text-ink mt-0.5">
-                        {result.linked_batch_context.material_lot_code}
-                      </div>
-                    </div>
-                    <div className="qg-surface p-2.5">
-                      <div className="text-2xs font-data text-muted uppercase">Supplier</div>
-                      <div className="font-medium text-ink mt-0.5">
-                        {result.linked_batch_context.supplier_name}
-                      </div>
-                    </div>
-                    <div className="qg-surface p-2.5">
-                      <div className="text-2xs font-data text-muted uppercase">Machine</div>
-                      <div className="font-data font-semibold text-ink mt-0.5">
-                        {result.linked_batch_context.machine_code}
-                      </div>
-                    </div>
-                    <div className="qg-surface p-2.5">
-                      <div className="text-2xs font-data text-muted uppercase">Shift &amp; Date</div>
-                      <div className="font-medium text-ink mt-0.5">
-                        {result.linked_batch_context.shift} · {result.linked_batch_context.production_date}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 pt-3 border-t border-line flex flex-wrap gap-2">
-                    <Link
-                      href="/root-cause"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-signal hover:bg-signal-hover text-ink border border-signal-line rounded-md"
-                    >
-                      Investigate Root Cause <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                    <Link
-                      href="/batches"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md"
-                    >
-                      View Batches <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                    <Link
-                      href="/graph"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line text-ink rounded-md hover:bg-wash"
-                    >
-                      Open Production Graph
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </>
           )}
+
+          <div>
+            <label htmlFor="part-batch" className="text-sm font-semibold">
+              Which batch is it from? <span className="font-normal text-muted">Optional</span>
+            </label>
+            <select
+              id="part-batch"
+              value={batchId}
+              onChange={(e) => setBatchId(e.target.value)}
+              className="qg-input mt-1.5 w-full px-3 py-2 text-sm"
+            >
+              <option value="">Not sure</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.batch_code}, {b.product_name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {check && photo ? (
+          <CheckResult photoUrl={photo.url} check={check} batch={batches.find((b) => b.id === batchId)} />
+        ) : (
+          <div role="status" className="qg-panel flex min-h-72 flex-col items-center justify-center p-8 text-center">
+            {checking ? (
+              <>
+                <Loader2 className="h-8 w-8 animate-spin text-link motion-reduce:animate-none" aria-hidden="true" />
+                <p className="mt-3 text-base font-semibold">Checking {photo?.name}</p>
+                <p className="mt-1 text-sm text-muted">The first check also loads the detector, so it takes longer.</p>
+              </>
+            ) : (
+              <>
+                <Camera className="h-8 w-8 text-link" aria-hidden="true" />
+                <p className="mt-3 text-base font-semibold">The result appears here</p>
+                <p className="mt-1 max-w-sm text-sm text-muted">
+                  It finds scratches, pitting, patches, inclusions, crazing and rolled-in scale on steel.
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      <BulkExternalTestingPanel />
-
-      {/* Compact Recent Studio Runs Preview (Max 4 rows, link to full Inspection History) */}
-      <section className="qg-panel overflow-hidden">
-        <div className="px-4 py-3 border-b border-line bg-surface flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-ink">Recent Studio Captures</h2>
-            <span className="text-2xs text-muted">
-              Latest {recentRuns.length} runs of {history.length} total inspection records
-            </span>
-          </div>
-          <Link
-            href="/inspections"
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-white hover:bg-wash text-link border border-line rounded-md"
-          >
-            Open Full Inspection History <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+      <details className="qg-panel p-5">
+        <summary className="cursor-pointer text-sm font-semibold">Test many photos at once (needs the plant server)</summary>
+        <div className="mt-4">
+          <BulkExternalTestingPanel />
         </div>
-        <div className="overflow-x-auto">
-          {recentRuns.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted">
-              No inspection history logged yet for this facility.
-            </div>
-          ) : (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="qg-table-head">
-                  <th className="py-2.5 px-4">Capture</th>
-                  <th className="py-2.5 px-4">Product Code</th>
-                  <th className="py-2.5 px-4">Category</th>
-                  <th className="py-2.5 px-4">Defect Class</th>
-                  <th className="py-2.5 px-4">Confidence</th>
-                  <th className="py-2.5 px-4">Model</th>
-                  <th className="py-2.5 px-4">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentRuns.map((h) => (
-                  <tr key={h.id} className="qg-table-row">
-                    <td className="py-2.5 px-4">
-                      {h.overlay_path || h.image_path ? (
-                        <img
-                          src={mediaUrl(h.overlay_path || h.image_path)}
-                          alt={`Recent inspection thumbnail for ${h.product_code} (${h.defect_category})`}
-                          className="w-10 h-8 object-cover border border-line rounded"
-                        />
-                      ) : (
-                        <div className="w-10 h-8 bg-surface rounded" />
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 font-data font-medium text-ink">{h.product_code}</td>
-                    <td className="py-2.5 px-4 text-muted">{h.product_category}</td>
-                    <td className="py-2.5 px-4">
-                      <StatusBadge
-                        value={h.is_defective ? "verified_defect" : "cleared_after_inspection"}
-                        label={h.defect_category}
-                      />
-                    </td>
-                    <td className="py-2.5 px-4 font-data text-ink">
-                      {h.confidence !== null ? `${(h.confidence * 100).toFixed(1)}%` : "—"}
-                    </td>
-                    <td className="py-2.5 px-4 text-muted text-2xs">{h.model_version}</td>
-                    <td className="py-2.5 px-4 font-data text-muted">{h.inspection_date}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </section>
+      </details>
     </div>
   );
 }

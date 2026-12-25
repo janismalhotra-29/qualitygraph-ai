@@ -118,6 +118,21 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByRole("heading", { name: /Check material lot/ })).toBeInViewport();
   });
 
+  test("Checks a photo on the device, with the server down", async ({ page }) => {
+    await page.route("**/api/**", (route) => route.abort());
+    await page.goto("/studio");
+    for (const [sample, verdict] of [["Scratches", "scratches"], ["Patches", "patches"], ["Inclusion", "inclusion"]]) {
+      await page.getByRole("button", { name: sample }).click();
+      await expect(page.getByRole("heading", { name: `Defect found: ${verdict}` })).toBeVisible({ timeout: 30_000 });
+    }
+    // The detector was never taught cracks, so a miss must not read as a pass.
+    await page.locator('input[type="file"]').first().setInputFiles("public/demo-data/media/sample_crack_flange.png");
+    await expect(page.getByText("This is not a pass")).toBeVisible();
+
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+
   test("Reduced motion shows still scenes and never starts the 3D canvas", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });

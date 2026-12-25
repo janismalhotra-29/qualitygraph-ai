@@ -55,3 +55,7 @@ backend/data/external_testing/
 backend/data/neu_det_artifacts/
 backend/data/neu_det_yolov8n.onnx
 backend/data/*.pt
+
+# Built site and vendored detector runtime
+frontend/out/
+frontend/public/detector/runtime/
