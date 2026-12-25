@@ -267,6 +267,24 @@ textarea:focus-visible,
 }
 
 @media print {
+  /* Screen height, padding and flex layout would add an empty sheet at the end. */
+  .min-h-screen {
+    display: block !important;
+    min-height: 0 !important;
+  }
+  main,
+  main .qg-panel {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  tr,
+  img {
+    break-inside: avoid;
+  }
   .no-print {
     display: none !important;
   }

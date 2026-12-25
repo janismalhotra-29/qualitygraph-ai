@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { shortDate } from "@/engine/dates";
 import { SegmentedControl } from "./SegmentedControl";
 import { trendInWindow, type DateWindow } from "./summary";
 import type { TrendPoint } from "./types";
@@ -21,9 +22,6 @@ const WINDOWS: ReadonlyArray<{ id: DateWindow; label: string }> = [
 ];
 
 const AXIS_TICK = { fontSize: 12, fill: "var(--color-muted)" };
-
-const shortDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 const describe = (p: TrendPoint) =>
   `${p.defect_rate_pct}% defect rate, ${p.defective} defective of ${p.total_inspected} inspected`;

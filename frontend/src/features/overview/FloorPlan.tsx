@@ -80,10 +80,12 @@ function MachineTile({ machine, overAverage, selected, onSelect }: MachineTilePr
     >
       <span className="min-w-0">
         <span className="flex items-center gap-2 text-xs font-medium sm:text-sm">
-          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${overAverage ? "qg-lamp-alert bg-fault" : "bg-ok"}`} />
+          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${machine.total === 0 ? "bg-line-strong" : overAverage ? "qg-lamp-alert bg-fault" : "bg-ok"}`} />
           <span className="truncate">{machine.machine_code}</span>
         </span>
-        <span className="mt-0.5 block text-2xs text-muted">{overAverage ? "Above plant average" : "Within plant average"}</span>
+        <span className="mt-0.5 block text-2xs text-muted">
+          {machine.total === 0 ? "No parts inspected yet" : overAverage ? "Above plant average" : "Within plant average"}
+        </span>
       </span>
       <span className={`font-data text-lg font-semibold sm:text-2xl ${overAverage ? "text-fault" : ""}`}>
         {machine.defect_rate_pct}%
@@ -136,8 +138,11 @@ function MachineDetail({ machine, plantRatePct }: { machine: MachineDefects; pla
         ))}
       </ul>
       <p className="mt-4 text-sm leading-relaxed">
-        {machine.defective} of {machine.total} inspected parts were defective
-        {ratio > 1 ? `, ${ratio.toFixed(1)} times the plant average.` : ", within the plant average."}
+        {machine.total === 0
+          ? "No parts from this machine have been inspected yet."
+          : `${machine.defective} of ${machine.total} inspected parts were defective, ${
+              ratio > 1 ? `${ratio.toFixed(1)} times` : "within"
+            } the plant average.`}
       </p>
       <Link href="/machines?view=performance" className="mt-auto pt-4 text-sm font-medium text-link hover:underline">
         Open machine performance

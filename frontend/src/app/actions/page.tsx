@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, FileText, LayoutDashboard, Plus, ShieldCheck, Sliders } from "lucide-react";
+import { addDays, today } from "@/engine/dates";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
@@ -34,7 +35,7 @@ function CorrectiveActionsContent() {
       ? rawView
       : "hub";
 
-  const { factoryId, activeFactory, refreshTick, triggerRefresh } = useFactory();
+  const { factoryId, activeFactory, refreshTick } = useFactory();
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [investigations, setInvestigations] = useState<Array<{ id: string; title: string }>>([]);
   const [search, setSearch] = useState("");
@@ -50,7 +51,7 @@ function CorrectiveActionsContent() {
   const [invId, setInvId] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [newOwner, setNewOwner] = useState("M. Patil (QC Lead)");
-  const [newDue, setNewDue] = useState("2026-12-08");
+  const [newDue, setNewDue] = useState(() => addDays(today(), 5));
   const [newType, setNewType] = useState("Containment & Inspection");
   const [newNotes, setNewNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -95,10 +96,8 @@ function CorrectiveActionsContent() {
     try {
       await apiFetch(`/api/actions/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ factory_id: factoryId, status: nextStatus }),
       });
-      triggerRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update action status.");
     }
@@ -111,7 +110,6 @@ function CorrectiveActionsContent() {
     try {
       await apiFetch("/api/actions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           factory_id: factoryId,
           investigation_id: invId,
@@ -125,7 +123,6 @@ function CorrectiveActionsContent() {
       setNewTitle("");
       setNewNotes("");
       setCreateOpen(false);
-      triggerRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add corrective action.");
     } finally {

@@ -18,7 +18,7 @@ const VIEWS: ReadonlyArray<{ id: View; label: string }> = [
 /** One chart at a time. Each tab answers a single question. */
 export function LookCloser({ overview, factors }: { overview: Overview; factors: RiskFactor[] }) {
   const [view, setView] = useState<View>("trend");
-  const mix = overview.defect_distribution ?? [];
+  const mix = overview.defect_distribution;
 
   const move = (step: number) => {
     const index = VIEWS.findIndex((v) => v.id === view);

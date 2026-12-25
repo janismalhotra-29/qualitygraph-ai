@@ -221,7 +221,7 @@ export function BlastRadiusTab() {
     <div className="space-y-4">
       <div className="qg-panel p-4 flex flex-wrap items-center gap-3">
         <Network className="w-4 h-4 text-link" />
-        <label htmlFor="blast-source-type" className="text-xs font-semibold text-ink">Suspected Source Type:</label>
+        <label htmlFor="blast-source-type" className="text-xs font-semibold text-ink">Start from a</label>
         <select
           id="blast-source-type"
           value={sourceType}
@@ -238,7 +238,7 @@ export function BlastRadiusTab() {
           <option value="shift">Production Shift</option>
         </select>
 
-        <label htmlFor="blast-source-id" className="text-xs font-semibold text-ink">Entity:</label>
+        <label htmlFor="blast-source-id" className="text-xs font-semibold text-ink">Which one?</label>
         <select
           id="blast-source-id"
           value={sourceId}
@@ -264,8 +264,8 @@ export function BlastRadiusTab() {
           <div className="bg-wash border border-link/30 rounded-lg px-4 py-2.5 text-xs text-ink flex items-start gap-2">
             <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
             <div>
-              <span className="font-semibold">Exposure &amp; Uncertainty Audit: </span>
-              {data.uncertainty_report.note} Uninspected units in scope:{" "}
+              <span className="font-semibold">Good to know: </span>
+              {data.uncertainty_report.note} Not inspected yet:{" "}
               <span className="font-data font-semibold text-ink">
                 {data.uncertainty_report.uninspected_units_total}
               </span>
@@ -285,31 +285,31 @@ export function BlastRadiusTab() {
               </div>
             </div>
             <div className="qg-panel p-3">
-              <div className="text-2xs font-data text-muted">Linked Products</div>
+              <div className="text-2xs font-data text-muted">Parts made</div>
               <div className="text-xl font-data font-semibold text-ink mt-1">
                 {data.summary.linked_products_count}
               </div>
             </div>
             <div className="qg-panel border-l-4 border-l-signal-line p-3">
-              <div className="text-2xs font-data text-fault">Confirmed Defects</div>
+              <div className="text-2xs font-data text-fault">Defective</div>
               <div className="text-xl font-data font-semibold text-link mt-1">
                 {data.summary.confirmed_defective_count}
               </div>
             </div>
             <div className="qg-panel border-l-4 border-l-ok p-3">
-              <div className="text-2xs font-data text-ok">Inspected Cleared</div>
+              <div className="text-2xs font-data text-ok">Passed</div>
               <div className="text-xl font-data font-semibold text-ok mt-1">
                 {data.summary.inspected_and_cleared_quantity}
               </div>
             </div>
             <div className="qg-panel p-3">
-              <div className="text-2xs font-data text-link">Uninspected Qty</div>
+              <div className="text-2xs font-data text-link">Not inspected</div>
               <div className="text-xl font-data font-semibold text-link mt-1">
                 {data.summary.uninspected_quantity}
               </div>
             </div>
             <div className="qg-panel p-3">
-              <div className="text-2xs font-data text-muted">Dispatched Qty</div>
+              <div className="text-2xs font-data text-muted">Shipped</div>
               <div className="text-xl font-data font-semibold text-warn mt-1">
                 {data.summary.dispatched_quantity}
               </div>
@@ -368,7 +368,7 @@ export function BlastRadiusTab() {
                   </div>
 
                   <div className="bg-wash border border-signal rounded-md p-2.5 text-2xs text-ink">
-                    <span className="font-semibold block mb-0.5">Relationship Evidence:</span>
+                    <span className="font-semibold block mb-0.5">Why it is here:</span>
                     {selectedNode.data.evidence}
                   </div>
 
@@ -398,15 +398,15 @@ export function BlastRadiusTab() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="qg-table-head">
-                    <th className="py-2.5 px-3">Batch ID</th>
-                    <th className="py-2.5 px-3">Suspected Source</th>
-                    <th className="py-2.5 px-3">Linked</th>
+                    <th className="py-2.5 px-3">Batch</th>
+                    <th className="py-2.5 px-3">Source</th>
+                    <th className="py-2.5 px-3">Parts</th>
                     <th className="py-2.5 px-3">Defects</th>
                     <th className="py-2.5 px-3">Cleared</th>
-                    <th className="py-2.5 px-3">Uninspected</th>
-                    <th className="py-2.5 px-3">Dispatched</th>
-                    <th className="py-2.5 px-3">Explicit Status</th>
-                    <th className="py-2.5 px-3">Inclusion Evidence</th>
+                    <th className="py-2.5 px-3">Not inspected</th>
+                    <th className="py-2.5 px-3">Shipped</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Why</th>
                   </tr>
                 </thead>
                 <tbody>

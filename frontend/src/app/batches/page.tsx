@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { GitFork, History, Layers, LayoutDashboard } from "lucide-react";
+import { rupees } from "@/engine/money";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
@@ -20,7 +21,7 @@ interface BatchRow {
   production_date: string;
   shift: string;
   quantity_produced: number;
-  unit_cost_usd?: number;
+  unit_cost: number;
   dispatch_status: string;
   investigation_status: string;
   material_lot_code: string;
@@ -38,7 +39,7 @@ function ProductionBatchesContent() {
   const viewMode: BatchView =
     rawView === "overview" || rawView === "batches" || rawView === "history" ? rawView : "hub";
 
-  const { factoryId, activeFactory, refreshTick, triggerRefresh } = useFactory();
+  const { factoryId, activeFactory, refreshTick } = useFactory();
   const [rows, setRows] = useState<BatchRow[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -80,10 +81,8 @@ function ProductionBatchesContent() {
     try {
       await apiFetch(`/api/batches/${batchId}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ factory_id: factoryId, investigation_status: nextStatus }),
       });
-      triggerRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update batch disposition.");
     } finally {
@@ -409,8 +408,8 @@ function ProductionBatchesContent() {
               <DetailRow label="Product" value={selected.product_name} />
               <DetailRow label="Category" value={selected.product_category} />
               <DetailRow label="Quantity Produced" value={`${selected.quantity_produced} units`} />
-              {selected.unit_cost_usd !== undefined && (
-                <DetailRow label="Unit Cost" value={`$${selected.unit_cost_usd.toFixed(2)}`} />
+              {selected.unit_cost > 0 && (
+                <DetailRow label="Cost of one part" value={rupees(selected.unit_cost)} />
               )}
             </DetailSection>
             <DetailSection title="Production Details">

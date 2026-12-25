@@ -1,93 +1,62 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Camera, Loader2, Upload } from "lucide-react";
-import { BulkExternalTestingPanel } from "@/components/BulkExternalTestingPanel";
-import { useFactory } from "@/context/FactoryContext";
-import { CheckResult, type BatchOption } from "@/features/part-check/CheckResult";
-import { checkPhoto, type PhotoCheck } from "@/features/part-check/detector";
-import { apiFetch, mediaUrl } from "@/lib/api";
+import { CheckResult } from "@/features/part-check/CheckResult";
+import { PhotoList } from "@/features/part-check/PhotoList";
+import { SaveResult } from "@/features/part-check/SaveResult";
+import { usePhotoChecks } from "@/features/part-check/usePhotoChecks";
+import { usePlant } from "@/lib/usePlant";
 
 const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/bmp"];
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
-interface Sample {
-  key: string;
-  label: string;
-  image_url: string;
-  dataset?: string;
-}
+const MAX_PHOTOS = 50;
 
-interface Photo {
-  url: string;
-  name: string;
-}
-
-/** Real steel photos the detector never trained on. "NEU-DET Steel — Scratches (Val)" becomes "Scratches". */
-const sampleName = (label: string) => label.replace(/^.*—\s*/, "").replace(/\s*\(.*\)$/, "");
+/** Real steel photos the detector never trained on. */
+const SAMPLES = [
+  { name: "Scratches", url: "/plants/media/neu_det_val_scratches.jpg" },
+  { name: "Patches", url: "/plants/media/neu_det_val_patches.jpg" },
+  { name: "Inclusion", url: "/plants/media/neu_det_val_inclusion.jpg" },
+];
 
 export default function CheckPartPage() {
-  const { factoryId } = useFactory();
-  const [samples, setSamples] = useState<Sample[]>([]);
-  const [batches, setBatches] = useState<BatchOption[]>([]);
+  const { plant, change } = usePlant();
+  const { photos, start } = usePhotoChecks();
   const [batchId, setBatchId] = useState("");
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [check, setCheck] = useState<PhotoCheck | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [selectedId, setSelectedId] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let stale = false;
-    setBatchId("");
-    Promise.all([
-      apiFetch<Sample[]>("/api/vision/samples"),
-      apiFetch<{ batches: BatchOption[] }>(`/api/factory/${encodeURIComponent(factoryId)}/context`),
-    ])
-      .then(([allSamples, context]) => {
-        if (stale) return;
-        setSamples(allSamples.filter((s) => s.dataset === "neu_det"));
-        setBatches(context.batches);
-      })
-      // Checking a photo needs neither list, so the page stays usable.
-      .catch(() => undefined);
-    return () => {
-      stale = true;
-    };
-  }, [factoryId]);
+  const batches = plant ? [...plant.batches].sort((a, b) => b.production_date.localeCompare(a.production_date)) : [];
+  const batch = batches.find((b) => b.id === batchId);
+  const photo = photos.at(selectedId);
+  const checking = photos.some((p) => !p.check && !p.error);
 
-  useEffect(() => {
-    if (!photo?.url.startsWith("blob:")) return;
-    return () => URL.revokeObjectURL(photo.url);
-  }, [photo]);
-
-  const run = async (next: Photo, load: () => Promise<Blob>) => {
-    setPhoto(next);
-    setCheck(null);
+  const check = (sources: Array<{ name: string; source: Blob }>) => {
     setError(null);
-    setChecking(true);
-    try {
-      setCheck(await checkPhoto(await load()));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The photo could not be checked.");
-    } finally {
-      setChecking(false);
+    setSelectedId(0);
+    void start(sources);
+  };
+
+  const onFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    if (files.length > MAX_PHOTOS) return setError(`Choose up to ${MAX_PHOTOS} photos at a time.`);
+    if (files.some((f) => !PHOTO_TYPES.includes(f.type))) {
+      return setError("Unsupported file type. Use PNG, JPG or WEBP photos.");
     }
+    if (files.some((f) => f.size > MAX_PHOTO_BYTES))
+      return setError("A photo is larger than 10 MB. Use a smaller one.");
+    check(files.map((source) => ({ name: source.name, source })));
   };
 
-  const onFile = (file: File | undefined) => {
-    if (!file) return;
-    if (!PHOTO_TYPES.includes(file.type)) return setError("Unsupported file type. Use a PNG, JPG or WEBP photo.");
-    if (file.size > MAX_PHOTO_BYTES) return setError("The photo is larger than 10 MB. Use a smaller one.");
-    void run({ url: URL.createObjectURL(file), name: file.name }, async () => file);
-  };
-
-  const onSample = (sample: Sample) => {
-    const url = mediaUrl(sample.image_url);
-    void run({ url, name: sampleName(sample.label) }, async () => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("The sample photo could not be loaded.");
-      return res.blob();
-    });
+  const onSample = async (sample: (typeof SAMPLES)[number]) => {
+    try {
+      const res = await fetch(sample.url);
+      if (!res.ok) throw new Error();
+      check([{ name: sample.name, source: await res.blob() }]);
+    } catch {
+      setError("The sample photo could not be loaded.");
+    }
   };
 
   return (
@@ -95,7 +64,8 @@ export default function CheckPartPage() {
       <div className="qg-page-header">
         <h1>Check a part</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Choose a close-up photo of a steel surface. The check starts by itself and runs on this device.
+          Choose close-up photos of a steel surface. The check starts by itself and runs on this device. Then save your
+          decision to the batch.
         </p>
       </div>
 
@@ -113,44 +83,43 @@ export default function CheckPartPage() {
             }`}
           >
             <Upload className="h-7 w-7 text-link" aria-hidden="true" />
-            <span className="mt-2 text-base font-semibold">Choose or take a photo</span>
-            <span className="mt-0.5 text-xs text-muted">PNG, JPG or WEBP, up to 10 MB</span>
+            <span className="mt-2 text-base font-semibold">Choose photos or take one</span>
+            <span className="mt-0.5 text-xs text-muted">One or many. PNG, JPG or WEBP, up to 10 MB each</span>
             <input
               type="file"
+              multiple
               accept={PHOTO_TYPES.join(",")}
               disabled={checking}
               onChange={(e) => {
-                onFile(e.target.files?.[0]);
+                onFiles([...(e.target.files ?? [])]);
                 e.target.value = "";
               }}
               className="sr-only"
             />
           </label>
 
-          {samples.length > 0 && (
-            <div>
-              <h2 className="text-sm font-semibold">No photo? Try a real sample</h2>
-              <ul className="mt-2 grid grid-cols-3 gap-2">
-                {samples.map((sample) => (
-                  <li key={sample.key}>
-                    <button
-                      type="button"
-                      disabled={checking}
-                      onClick={() => onSample(sample)}
-                      className="w-full cursor-pointer rounded border border-line p-1.5 text-left text-xs font-medium transition-colors hover:border-ink disabled:opacity-60"
-                    >
-                      <img src={mediaUrl(sample.image_url)} alt="" className="mb-1.5 aspect-square w-full rounded-sm object-cover" />
-                      {sampleName(sample.label)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <div>
+            <h2 className="text-sm font-semibold">No photo? Try a real sample</h2>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {SAMPLES.map((sample) => (
+                <li key={sample.name}>
+                  <button
+                    type="button"
+                    disabled={checking}
+                    onClick={() => void onSample(sample)}
+                    className="w-full cursor-pointer rounded border border-line p-1.5 text-left text-xs font-medium transition-colors hover:border-ink disabled:opacity-60"
+                  >
+                    <img src={sample.url} alt="" className="mb-1.5 aspect-square w-full rounded-sm object-cover" />
+                    {sample.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
 
           <div>
             <label htmlFor="part-batch" className="text-sm font-semibold">
-              Which batch is it from? <span className="font-normal text-muted">Optional</span>
+              Which batch is it from?
             </label>
             <select
               id="part-batch"
@@ -158,7 +127,7 @@ export default function CheckPartPage() {
               onChange={(e) => setBatchId(e.target.value)}
               className="qg-input mt-1.5 w-full px-3 py-2 text-sm"
             >
-              <option value="">Not sure</option>
+              <option value="">Choose a batch to save the result</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.batch_code}, {b.product_name}
@@ -168,35 +137,53 @@ export default function CheckPartPage() {
           </div>
         </div>
 
-        {check && photo ? (
-          <CheckResult photoUrl={photo.url} check={check} batch={batches.find((b) => b.id === batchId)} />
-        ) : (
-          <div role="status" className="qg-panel flex min-h-72 flex-col items-center justify-center p-8 text-center">
-            {checking ? (
-              <>
-                <Loader2 className="h-8 w-8 animate-spin text-link motion-reduce:animate-none" aria-hidden="true" />
-                <p className="mt-3 text-base font-semibold">Checking {photo?.name}</p>
-                <p className="mt-1 text-sm text-muted">The first check also loads the detector, so it takes longer.</p>
-              </>
-            ) : (
-              <>
-                <Camera className="h-8 w-8 text-link" aria-hidden="true" />
-                <p className="mt-3 text-base font-semibold">The result appears here</p>
-                <p className="mt-1 max-w-sm text-sm text-muted">
-                  It finds scratches, pitting, patches, inclusions, crazing and rolled-in scale on steel.
+        <div className="space-y-4">
+          {photos.length > 1 && <PhotoList photos={photos} selectedId={selectedId} onSelect={setSelectedId} />}
+          {photo?.check ? (
+            <CheckResult photoUrl={photo.url} check={photo.check}>
+              {batch ? (
+                <SaveResult
+                  // Starts fresh for another photo or batch.
+                  key={`${photo.url}-${batch.id}`}
+                  source={photo.source}
+                  check={photo.check}
+                  batch={batch}
+                  onChange={change}
+                />
+              ) : (
+                <p className="text-sm">
+                  Choose the batch this part came from, and you can save the result to the plant records.
                 </p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      <details className="qg-panel p-5">
-        <summary className="cursor-pointer text-sm font-semibold">Test many photos at once (needs the plant server)</summary>
-        <div className="mt-4">
-          <BulkExternalTestingPanel />
+              )}
+            </CheckResult>
+          ) : (
+            <div role="status" className="qg-panel flex min-h-72 flex-col items-center justify-center p-8 text-center">
+              {photo?.error ? (
+                <>
+                  <p className="text-base font-semibold">{photo.name} could not be checked</p>
+                  <p className="mt-1 max-w-sm text-sm text-muted">{photo.error}</p>
+                </>
+              ) : checking ? (
+                <>
+                  <Loader2 className="h-8 w-8 animate-spin text-link motion-reduce:animate-none" aria-hidden="true" />
+                  <p className="mt-3 text-base font-semibold">Checking {photo?.name}</p>
+                  <p className="mt-1 text-sm text-muted">
+                    The first check also loads the detector, so it takes longer.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Camera className="h-8 w-8 text-link" aria-hidden="true" />
+                  <p className="mt-3 text-base font-semibold">The result appears here</p>
+                  <p className="mt-1 max-w-sm text-sm text-muted">
+                    It finds scratches, pitting, patches, inclusions, crazing and rolled-in scale on steel.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
         </div>
-      </details>
+      </div>
     </div>
   );
 }

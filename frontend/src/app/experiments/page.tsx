@@ -44,8 +44,18 @@ interface InvestigationOption {
   status: string;
 }
 
+/** Kept as typed, so an empty box stays empty instead of becoming 0. */
+interface OutcomeForm {
+  aTested: string;
+  aDef: string;
+  bTested: string;
+  bDef: string;
+  notes: string;
+}
+const EMPTY_OUTCOME: OutcomeForm = { aTested: "", aDef: "", bTested: "", bDef: "", notes: "" };
+
 export default function ExperimentPlannerPage() {
-  const { factoryId, refreshTick, triggerRefresh } = useFactory();
+  const { factoryId, refreshTick } = useFactory();
   const [experiments, setExperiments] = useState<ExperimentItem[]>([]);
   const [investigations, setInvestigations] = useState<InvestigationOption[]>([]);
   const [lots, setLots] = useState<Array<{ id: string; lot_code: string }>>([]);
@@ -59,7 +69,7 @@ export default function ExperimentPlannerPage() {
   const [generating, setGenerating] = useState(false);
 
   const [outcomeForm, setOutcomeForm] = useState<
-    Record<string, { aTested: number; aDef: number; bTested: number; bDef: number; notes: string }>
+    Record<string, OutcomeForm>
   >({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,17 +93,6 @@ export default function ExperimentPlannerPage() {
         setInvId(invList[0].id);
       }
 
-      const initForms: Record<string, { aTested: number; aDef: number; bTested: number; bDef: number; notes: string }> = {};
-      for (const e of expList) {
-        initForms[e.id] = {
-          aTested: 15,
-          aDef: 4,
-          bTested: 15,
-          bDef: 0,
-          notes: "Controlled test completed per protocol; parts inspected in Defect Detection Studio.",
-        };
-      }
-      setOutcomeForm((prev) => ({ ...initForms, ...prev }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load experiments.");
     }
@@ -116,7 +115,6 @@ export default function ExperimentPlannerPage() {
     try {
       await apiFetch("/api/experiments/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           factory_id: factoryId,
           investigation_id: invId || undefined,
@@ -128,7 +126,6 @@ export default function ExperimentPlannerPage() {
       });
       setHypA("");
       setHypB("");
-      triggerRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate experiment plan.");
     } finally {
@@ -137,10 +134,9 @@ export default function ExperimentPlannerPage() {
   };
 
   const handleRecordOutcome = async (expId: string) => {
-    const f = outcomeForm[expId];
-    if (!f) return;
-    if (f.aDef > f.aTested || f.bDef > f.bTested) {
-      setError("Defective count cannot exceed total tested units.");
+    const f = outcomeForm[expId] ?? EMPTY_OUTCOME;
+    if ([f.aTested, f.aDef, f.bTested, f.bDef].some((n) => n.trim() === "")) {
+      setError("Fill in how many parts were tested and how many failed, for both groups.");
       return;
     }
     setSubmittingId(expId);
@@ -148,7 +144,6 @@ export default function ExperimentPlannerPage() {
     try {
       await apiFetch(`/api/experiments/${expId}/outcome`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           factory_id: factoryId,
           group_a_tested: Number(f.aTested),
@@ -158,7 +153,6 @@ export default function ExperimentPlannerPage() {
           outcome_notes: f.notes,
         }),
       });
-      triggerRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to record experiment outcome.");
     } finally {
@@ -171,31 +165,30 @@ export default function ExperimentPlannerPage() {
       <FeatureBreadcrumb
         sectionLabel="Investigation"
         sectionHref="/investigation"
-        currentLabel="Evidence and Findings"
+        currentLabel="Test a theory"
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <FlaskConical className="w-5 h-5 text-link" /> Experiment Planner
+            <FlaskConical className="w-5 h-5 text-link" /> Test a theory
           </h1>
           <p className="text-xs text-muted mt-0.5">
-            Design controlled shop-floor verification tests to isolate competing causes and record verified outcomes.
+            Is it the material or the machine? A small swap test tells you, before you return stock or stop a line.
           </p>
         </div>
         <Link
           href="/reports"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line text-ink rounded-md hover:bg-wash"
         >
-          View Investigation Report
+          Open the report
         </Link>
       </div>
 
       <div className="bg-wash border border-link/30 rounded-lg px-4 py-2.5 text-xs text-ink flex items-start gap-2">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
         <div>
-          <span className="font-semibold">Evidence Integrity Rule: </span>
-          Proposed tests are hypotheses and verification protocols ONLY. An experiment is never treated as verified
-          evidence until shop-floor outcomes are logged.
+          <span className="font-semibold">Good to know: </span>
+          A planned test is only a plan. It counts as evidence after you run it and enter the results.
         </div>
       </div>
 
@@ -207,11 +200,11 @@ export default function ExperimentPlannerPage() {
 
       <form onSubmit={handleGenerate} className="qg-panel p-4 space-y-3">
         <div className="text-sm font-semibold text-ink flex items-center gap-2">
-          <Plus className="w-4 h-4 text-link" /> Generate Controlled Verification Experiment
+          <Plus className="w-4 h-4 text-link" /> Plan a new test
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="exp-inv" className="block text-2xs font-semibold text-ink mb-1">Target Investigation</label>
+            <label htmlFor="exp-inv" className="block text-2xs font-semibold text-ink mb-1">Investigation</label>
             <select id="exp-inv" value={invId} onChange={(e) => setInvId(e.target.value)} className="qg-input w-full text-xs px-2.5 py-1.5">
               {investigations.map((i) => (
                 <option key={i.id} value={i.id}>
@@ -222,7 +215,7 @@ export default function ExperimentPlannerPage() {
           </div>
           <div>
             <label htmlFor="exp-lot" className="block text-2xs font-semibold text-ink mb-1">
-              Suspected Material Lot (Optional)
+              Suspected lot (optional)
             </label>
             <select
               id="exp-lot"
@@ -230,7 +223,7 @@ export default function ExperimentPlannerPage() {
               onChange={(e) => setLotId(e.target.value)}
               className="qg-input w-full text-xs font-data px-2.5 py-1.5"
             >
-              <option value="">Auto from Investigation</option>
+              <option value="">From the investigation</option>
               {lots.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.lot_code}
@@ -240,7 +233,7 @@ export default function ExperimentPlannerPage() {
           </div>
           <div>
             <label htmlFor="exp-machine" className="block text-2xs font-semibold text-ink mb-1">
-              Suspected Machine (Optional)
+              Suspected machine (optional)
             </label>
             <select
               id="exp-machine"
@@ -248,7 +241,7 @@ export default function ExperimentPlannerPage() {
               onChange={(e) => setMachineId(e.target.value)}
               className="qg-input w-full text-xs font-data px-2.5 py-1.5"
             >
-              <option value="">Auto from Investigation</option>
+              <option value="">From the investigation</option>
               {machines.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.machine_code} ({m.name})
@@ -261,12 +254,12 @@ export default function ExperimentPlannerPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label htmlFor="exp-hyp-a" className="block text-2xs font-semibold text-ink mb-1">
-              Hypothesis A Override (Optional)
+              Theory A (optional)
             </label>
             <input
               id="exp-hyp-a"
               type="text"
-              placeholder="e.g., Raw-material lot porosity is driving cracks..."
+              placeholder="The material is porous"
               value={hypA}
               onChange={(e) => setHypA(e.target.value)}
               className="qg-input w-full text-xs px-2.5 py-1.5"
@@ -274,12 +267,12 @@ export default function ExperimentPlannerPage() {
           </div>
           <div>
             <label htmlFor="exp-hyp-b" className="block text-2xs font-semibold text-ink mb-1">
-              Hypothesis B Override (Optional)
+              Theory B (optional)
             </label>
             <input
               id="exp-hyp-b"
               type="text"
-              placeholder="e.g., Machine spindle runout or coolant drop is driving defects..."
+              placeholder="The spindle is out of true"
               value={hypB}
               onChange={(e) => setHypB(e.target.value)}
               className="qg-input w-full text-xs px-2.5 py-1.5"
@@ -292,18 +285,17 @@ export default function ExperimentPlannerPage() {
           disabled={generating || investigations.length === 0}
           className="px-4 py-2 bg-signal hover:bg-signal-hover text-ink border border-signal-line text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
         >
-          {generating ? "Generating Protocol..." : "Generate Controlled Experiment Plan"}
+          {generating ? "Planning" : "Plan the test"}
         </button>
       </form>
 
       <div className="space-y-4">
         {experiments.map((exp) => {
-          const form = outcomeForm[exp.id] || { aTested: 15, aDef: 4, bTested: 15, bDef: 0, notes: "" };
+          const form = outcomeForm[exp.id] ?? EMPTY_OUTCOME;
           return (
             <section key={exp.id} className="qg-panel p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
                 <div>
-                  <div className="text-2xs font-data text-muted">EXPERIMENT PROTOCOL</div>
                   <h2 className="text-base font-semibold text-ink mt-0.5">{exp.title}</h2>
                 </div>
                 <StatusBadge
@@ -314,32 +306,32 @@ export default function ExperimentPlannerPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div className="qg-surface p-3">
-                  <div className="font-semibold text-ink mb-1">Hypothesis A</div>
+                  <div className="font-semibold text-ink mb-1">Theory A</div>
                   <p className="text-muted leading-relaxed">{exp.hypothesis_a}</p>
                 </div>
                 <div className="qg-surface p-3">
-                  <div className="font-semibold text-ink mb-1">Hypothesis B</div>
+                  <div className="font-semibold text-ink mb-1">Theory B</div>
                   <p className="text-muted leading-relaxed">{exp.hypothesis_b}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div>
-                  <div className="font-semibold text-ink mb-1">Purpose</div>
+                  <div className="font-semibold text-ink mb-1">Why</div>
                   <p className="text-muted leading-relaxed">{exp.purpose}</p>
                 </div>
                 <div>
-                  <div className="font-semibold text-ink mb-1">Required Resources</div>
+                  <div className="font-semibold text-ink mb-1">What you need</div>
                   <p className="text-muted leading-relaxed">{exp.required_resources}</p>
                 </div>
                 <div>
-                  <div className="font-semibold text-ink mb-1">Expected Observation</div>
+                  <div className="font-semibold text-ink mb-1">What to look for</div>
                   <p className="text-muted leading-relaxed">{exp.expected_observation}</p>
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-ink mb-1.5">Controlled Test Protocol</div>
+                <div className="text-xs font-semibold text-ink mb-1.5">Steps</div>
                 <ol className="space-y-1 text-xs text-muted qg-surface p-3">
                   {exp.test_protocol.map((step, i) => (
                     <li key={i}>{step}</li>
@@ -362,57 +354,57 @@ export default function ExperimentPlannerPage() {
               ) : (
                 <div className="border-t border-line pt-3 space-y-3">
                   <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                    <ClipboardCheck className="w-4 h-4 text-link" /> Log Shop-Floor Test Outcomes
+                    <ClipboardCheck className="w-4 h-4 text-link" /> Enter the results
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     <div>
-                      <label htmlFor={`exp-a-tested-${exp.id}`} className="block text-2xs text-muted mb-1">Group A Tested</label>
+                      <label htmlFor={`exp-a-tested-${exp.id}`} className="block text-2xs text-muted mb-1">Group A, parts tested</label>
                       <input
                         id={`exp-a-tested-${exp.id}`}
                         type="number"
                         min={1}
                         value={form.aTested}
                         onChange={(e) =>
-                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, aTested: Number(e.target.value) } })
+                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, aTested: e.target.value } })
                         }
                         className="qg-input w-full font-data px-2 py-1.5"
                       />
                     </div>
                     <div>
-                      <label htmlFor={`exp-a-def-${exp.id}`} className="block text-2xs text-muted mb-1">Group A Defects</label>
+                      <label htmlFor={`exp-a-def-${exp.id}`} className="block text-2xs text-muted mb-1">Group A, parts failed</label>
                       <input
                         id={`exp-a-def-${exp.id}`}
                         type="number"
                         min={0}
                         value={form.aDef}
                         onChange={(e) =>
-                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, aDef: Number(e.target.value) } })
+                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, aDef: e.target.value } })
                         }
                         className="qg-input w-full font-data px-2 py-1.5"
                       />
                     </div>
                     <div>
-                      <label htmlFor={`exp-b-tested-${exp.id}`} className="block text-2xs text-muted mb-1">Group B Tested</label>
+                      <label htmlFor={`exp-b-tested-${exp.id}`} className="block text-2xs text-muted mb-1">Group B, parts tested</label>
                       <input
                         id={`exp-b-tested-${exp.id}`}
                         type="number"
                         min={1}
                         value={form.bTested}
                         onChange={(e) =>
-                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, bTested: Number(e.target.value) } })
+                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, bTested: e.target.value } })
                         }
                         className="qg-input w-full font-data px-2 py-1.5"
                       />
                     </div>
                     <div>
-                      <label htmlFor={`exp-b-def-${exp.id}`} className="block text-2xs text-muted mb-1">Group B Defects</label>
+                      <label htmlFor={`exp-b-def-${exp.id}`} className="block text-2xs text-muted mb-1">Group B, parts failed</label>
                       <input
                         id={`exp-b-def-${exp.id}`}
                         type="number"
                         min={0}
                         value={form.bDef}
                         onChange={(e) =>
-                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, bDef: Number(e.target.value) } })
+                          setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, bDef: e.target.value } })
                         }
                         className="qg-input w-full font-data px-2 py-1.5"
                       />
@@ -421,21 +413,21 @@ export default function ExperimentPlannerPage() {
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
-                      aria-label="Physical observations from controlled run"
+                      aria-label="Notes"
                       value={form.notes}
                       onChange={(e) =>
                         setOutcomeForm({ ...outcomeForm, [exp.id]: { ...form, notes: e.target.value } })
                       }
-                      placeholder="Summarize physical observations from controlled run..."
+                      placeholder="Anything you noticed (optional)"
                       className="qg-input flex-1 text-xs px-2.5 py-1.5"
                     />
                     <button
                       type="button"
                       disabled={submittingId === exp.id}
                       onClick={() => void handleRecordOutcome(exp.id)}
-                      className="px-4 py-1.5 bg-ok hover:bg-ok text-white text-xs font-semibold rounded-md shrink-0 disabled:opacity-50 cursor-pointer"
+                      className="px-4 py-1.5 qg-btn-signal text-xs font-semibold rounded-md shrink-0 disabled:opacity-50 cursor-pointer"
                     >
-                      {submittingId === exp.id ? "Updating Evidence..." : "Submit Outcome & Update Investigation"}
+                      {submittingId === exp.id ? "Saving" : "Save the results"}
                     </button>
                   </div>
                 </div>

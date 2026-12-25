@@ -5,7 +5,7 @@ export interface MachineFact {
   ratePct: number;
 }
 
-/** Live figures shown inside the plant. Any of them may be missing while the server starts. */
+/** Real figures shown inside the plant. Any of them may be missing while the records load. */
 export interface PlantFacts {
   inspected?: number;
   defective?: number;

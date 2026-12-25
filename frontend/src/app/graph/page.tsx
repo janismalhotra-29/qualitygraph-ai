@@ -15,7 +15,7 @@ import "@xyflow/react/dist/style.css";
 
 const ReactFlow = dynamic<ReactFlowProps<Node<GraphNodeData>, Edge>>(
   () => import("@xyflow/react").then((m) => m.ReactFlow as React.ComponentType<ReactFlowProps<Node<GraphNodeData>, Edge>>),
-  { ssr: false, loading: () => <div className="h-full flex items-center justify-center text-xs text-muted">Loading graph canvas...</div> }
+  { ssr: false, loading: () => <div className="h-full flex items-center justify-center text-xs text-muted">Loading the map</div> }
 );
 const Background = dynamic(() => import("@xyflow/react").then((m) => m.Background), { ssr: false });
 const Controls = dynamic(() => import("@xyflow/react").then((m) => m.Controls), { ssr: false });
@@ -161,15 +161,15 @@ export default function ProductionGraphPage() {
       <FeatureBreadcrumb
         sectionLabel="Production"
         sectionHref="/batches"
-        currentLabel="Production Lineage"
+        currentLabel="Production map"
       />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <GitFork className="w-5 h-5 text-link" /> Production Relationship Graph
+            <GitFork className="w-5 h-5 text-link" /> Production map
           </h1>
           <p className="text-xs text-muted mt-0.5">
-            Trace Suppliers → Material Lots → Production Batches → Machines &amp; Shifts → Defect Clusters.
+            Read it from left to right: supplier, material lot, batch, machine and shift, type of defect.
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export default function ProductionGraphPage() {
             }`}
           >
             <Filter className="w-3.5 h-3.5 text-link" />
-            {onlySuspicious ? "Showing Suspicious Paths" : "Filter Suspicious Only"}
+            {onlySuspicious ? "Showing problem paths" : "Show only problem paths"}
           </button>
 
           {focusNodeId && (
@@ -197,7 +197,7 @@ export default function ProductionGraphPage() {
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Clear Focus
+              <RotateCcw className="w-3.5 h-3.5" /> Show all
             </button>
           )}
         </div>
@@ -207,13 +207,13 @@ export default function ProductionGraphPage() {
       <div className="qg-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-2xs text-muted">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 bg-fault-wash border-2 border-fault inline-block rounded-xs" /> High / Elevated Defect Rate (≥8%)
+            <span className="w-3 h-3 bg-fault-wash border-2 border-fault inline-block rounded-xs" /> 8% defective or more
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 bg-white border border-line inline-block rounded-xs" /> Normal Baseline (&lt;8%)
+            <span className="w-3 h-3 bg-white border border-line inline-block rounded-xs" /> Below 8%
           </span>
         </div>
-        <span className="font-data">Click any node to isolate upstream &amp; downstream lineage</span>
+        <span className="font-data">Select anything to see what it is connected to</span>
       </div>
 
       {error && (
@@ -230,7 +230,7 @@ export default function ProductionGraphPage() {
         >
           {loading && (
             <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-data text-ink">
-              Constructing Production Relationship Graph...
+              Drawing the map
             </div>
           )}
           <ReactFlow
@@ -238,6 +238,7 @@ export default function ProductionGraphPage() {
             edges={edges}
             nodeTypes={nodeTypes}
             fitView
+            minZoom={0.2}
             onNodeClick={(_evt, node) => {
               setSelectedNode(node);
               setFocusNodeId(node.id);
@@ -268,12 +269,11 @@ export default function ProductionGraphPage() {
         {/* Node Detail Inspector */}
         <div className="lg:col-span-3 qg-panel p-4 space-y-4">
           <h2 className="text-sm font-semibold text-ink border-b border-line pb-2">
-            Node Lineage Inspector
+            Details
           </h2>
           {!selectedNode ? (
             <p className="text-xs text-muted leading-relaxed">
-              Select any Supplier, Material Lot, Production Batch, Machine, Shift, or Defect Cluster node in the graph to
-              isolate connected paths and inspect telemetry.
+              Select a supplier, lot, batch, machine, shift or defect to see its numbers and everything connected to it.
             </p>
           ) : (
             <div className="space-y-3 text-xs">

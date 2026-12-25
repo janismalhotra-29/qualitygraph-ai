@@ -14,15 +14,15 @@ const BlastRadiusTab = dynamic(
 
 const WhatIfSimulatorTab = dynamic(
   () => import("@/components/intelligence/WhatIfSimulatorTab").then((m) => m.WhatIfSimulatorTab),
-  { ssr: false, loading: () => <div className="qg-panel p-6 text-xs text-muted" role="status">Loading What-If Simulator...</div> }
+  { ssr: false, loading: () => <div className="qg-panel p-6 text-xs text-muted" role="status">Loading</div> }
 );
 
 type TabId = "dna" | "blast" | "simulator";
 
 const TABS: Array<{ id: TabId; label: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: "dna", label: "Defect DNA", subtitle: "Morphological Fingerprints & Visual Matches", icon: Fingerprint },
-  { id: "blast", label: "Blast Radius", subtitle: "Multi-Hop Lineage & Uncertainty Trace", icon: Network },
-  { id: "simulator", label: "What-if Simulator", subtitle: "Deterministic Intervention & Workload Modeling", icon: Sliders },
+  { id: "dna", label: "Similar defects", subtitle: "Past defects that look like this one", icon: Fingerprint },
+  { id: "blast", label: "Trace the spread", subtitle: "Follow one bad lot or machine to every batch", icon: Network },
+  { id: "simulator", label: "What-if planner", subtitle: "Compare the work and cost of each response", icon: Sliders },
 ];
 
 function IntelligenceTabsContent() {
@@ -41,19 +41,18 @@ function IntelligenceTabsContent() {
       <FeatureBreadcrumb
         sectionLabel="Investigation"
         sectionHref="/investigation"
-        currentLabel={TABS.find((t) => t.id === activeTab)?.label || "Defect Intelligence"}
+        currentLabel={TABS.find((t) => t.id === activeTab)?.label || "Dig deeper"}
       />
       <div className="qg-page-header">
         <h1 className="text-ink flex items-center gap-2 mt-0.5">
-          <Radar className="w-5 h-5 text-link" /> Defect Intelligence Workspace
+          <Radar className="w-5 h-5 text-link" /> Dig deeper
         </h1>
         <p className="text-xs text-muted mt-0.5">
-          Inspect visual Defect DNA signatures, trace downstream production Blast Radius, and simulate containment
-          actions.
+          Compare defects, trace where a bad source went, and plan the response.
         </p>
       </div>
 
-      <div role="tablist" aria-label="Defect Intelligence workspaces" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div role="tablist" aria-label="Tools" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -96,7 +95,7 @@ export default function DefectIntelligencePage() {
     <Suspense
       fallback={
         <div className="qg-panel p-8 text-xs font-data text-muted">
-          Loading Defect Intelligence Workspace...
+          Loading
         </div>
       }
     >

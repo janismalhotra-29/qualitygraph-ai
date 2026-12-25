@@ -8,7 +8,6 @@
     "start": "next start -p 3000",
     "lint": "eslint .",
     "test": "vitest run",
-    "capture-demo-data": "node scripts/capture-demo-data.mjs",
     "test:e2e": "playwright test",
     "predev": "node scripts/copy-detector-runtime.mjs",
     "prebuild": "node scripts/copy-detector-runtime.mjs",
@@ -24,6 +23,7 @@
     "onnxruntime-web": "^1.31.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "^9.3.32",
     "recharts": "^2.13.3",
     "tailwind-merge": "^2.5.5",
     "three": "^0.180.0"

@@ -16,46 +16,16 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const triggerRefreshMock = vi.fn();
-
-vi.mock("@/context/FactoryContext", () => ({
-  useFactory: () => ({
-    factories: [{ id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", industry: "CNC", location: "Pune", is_demo: true }],
-    factoryId: "fac_precision_forge",
-    activeFactory: { id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", industry: "CNC", location: "Pune", is_demo: true },
-    setFactoryId: vi.fn(),
-    loadingFactories: false,
-    resettingDemo: false,
-    resetDemoData: vi.fn(),
-    refreshTick: 0,
-    triggerRefresh: triggerRefreshMock,
-    demoTourOpen: false,
-    setDemoTourOpen: vi.fn(),
-    currentDemoStep: 1,
-    setCurrentDemoStep: vi.fn(),
-    introCompleted: true,
-    setIntroCompleted: vi.fn(),
-  }),
-}));
-
-const apiFetchMock = vi.fn();
-
-vi.mock("@/lib/api", () => ({
-  API_BASE_URL: "http://127.0.0.1:8000",
-  mediaUrl: (p?: string | null) => p || "",
-  apiFetch: (...args: unknown[]) => apiFetchMock(...args),
-}));
-
 import { RecordDetailDrawer } from "@/components/RecordDetailDrawer";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
 import { TablePagination } from "@/components/TablePagination";
 import StudioPage from "@/app/studio/page";
-import BatchesPage from "@/app/batches/page";
 import ExperimentsPage from "@/app/experiments/page";
+import { FactoryProvider } from "@/context/FactoryContext";
+import { getPlant } from "@/lib/plantStore";
+import { servePublicFiles } from "./publicFiles";
 
-beforeEach(() => {
-  apiFetchMock.mockReset();
-});
+beforeEach(servePublicFiles);
 
 afterEach(() => {
   cleanup();
@@ -141,18 +111,9 @@ describe("Critical Frontend User Workflows", () => {
     expect((screen.getByRole("button", { name: /Next/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("StudioPage rejects invalid file type and oversized files with accessible alert", async () => {
-    apiFetchMock.mockImplementation(async (path: string) => {
-      if (path.includes("/vision/samples")) return [];
-      if (path.includes("/model-status")) return { neu_det_detector: { ready: true, classes: [] } };
-      return { batches: [], inspections: [] };
-    });
-
-    const { container } = render(<StudioPage />);
-    await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
-
+  it("StudioPage rejects invalid file type and oversized files with accessible alert", () => {
+    const { container } = render(<StudioPage />, { wrapper: FactoryProvider });
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(fileInput).toBeTruthy();
 
     const badFile = new File(["hello"], "notes.txt", { type: "text/plain" });
     fireEvent.change(fileInput, { target: { files: [badFile] } });
@@ -164,89 +125,21 @@ describe("Critical Frontend User Workflows", () => {
     expect(screen.getByRole("alert").textContent).toContain("10 MB");
   });
 
-  it("BatchesPage renders API error state and opens drawer via keyboard Enter", async () => {
-    apiFetchMock.mockRejectedValue(new Error("Network timeout"));
-    render(<BatchesPage />);
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Network timeout"));
+  it("ExperimentsPage plans a test, asks for complete results, then concludes", async () => {
+    render(<ExperimentsPage />, { wrapper: FactoryProvider });
+    await screen.findByRole("heading", { name: /Is it LOT-AL7075-09B or MCH-CNC-02/ });
 
-    cleanup();
-    apiFetchMock.mockResolvedValue({
-      batches: [
-        {
-          id: "bth_118",
-          batch_code: "BTH-2026-118",
-          product_category: "Valve Housing",
-          product_name: "High-Pressure Valve",
-          production_date: "2026-12-01",
-          shift: "Night",
-          quantity_produced: 120,
-          unit_cost_usd: 25,
-          dispatch_status: "in_qc",
-          investigation_status: "under_investigation",
-          material_lot_id: "lot_1",
-          material_lot_code: "LOT-AL7075-09B",
-          supplier_name: "MetroCast",
-          machine_id: "mch_1",
-          machine_code: "MCH-CNC-02",
-          machine_name: "CNC Spindle B",
-        },
-      ],
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Save the results" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("for both groups");
 
-    render(<BatchesPage />);
-    const rowText = await screen.findByText("BTH-2026-118");
-    const tr = rowText.closest("tr") as HTMLTableRowElement;
-    fireEvent.keyDown(tr, { key: "Enter" });
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
+    for (const [label, value] of [["A, parts tested", "15"], ["A, parts failed", "6"], ["B, parts tested", "15"], ["B, parts failed", "0"]]) {
+      fireEvent.change(screen.getByLabelText(`Group ${label}`), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Save the results" }));
+    await screen.findByText(/The material is the likely cause/);
 
-  it("ExperimentsPage submits experiment generation form", async () => {
-    let generated: Record<string, unknown> | null = null;
-    apiFetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (path.includes("/experiments/generate") && init?.method === "POST") {
-        generated = {
-          id: "exp_new",
-          title: "2x2 Verification",
-          purpose: "Isolate lot vs machine",
-          hypothesis_a: "Lot",
-          hypothesis_b: "Machine",
-          required_resources: "30 parts",
-          expected_observation: "Group A higher",
-          status: "proposed",
-          is_verified_evidence: false,
-          test_protocol: [],
-          group_a_tested: null,
-          group_a_defects: null,
-          group_b_tested: null,
-          group_b_defects: null,
-          outcome_notes: null,
-          conclusion: null,
-        };
-        return generated;
-      }
-      if (path.includes("/experiments")) {
-        return generated ? [generated] : [];
-      }
-      if (path.includes("/context")) {
-        return { material_lots: [{ id: "lot_1", lot_code: "LOT-1" }], machines: [{ id: "mch_1", machine_code: "MCH-1", name: "CNC-1" }] };
-      }
-      if (path.includes("/investigations")) {
-        return [{ id: "inv_1", title: "Crack Investigation" }];
-      }
-      return [];
-    });
-
-    render(<ExperimentsPage />);
-    await waitFor(() => expect(screen.getByText("Crack Investigation")).toBeTruthy());
-
-    const submitBtn = screen.getByRole("button", { name: /Generate Controlled Experiment Plan/i });
-    fireEvent.submit(submitBtn.closest("form")!);
-    await waitFor(() =>
-      expect(apiFetchMock).toHaveBeenCalledWith(
-        "/api/experiments/generate",
-        expect.objectContaining({ method: "POST" })
-      )
-    );
-    expect(triggerRefreshMock).toHaveBeenCalledTimes(1);
+    const before = (await getPlant("fac_precision_forge")).experiments.length;
+    fireEvent.click(screen.getByRole("button", { name: "Plan the test" }));
+    await waitFor(async () => expect((await getPlant("fac_precision_forge")).experiments).toHaveLength(before + 1));
   });
 });

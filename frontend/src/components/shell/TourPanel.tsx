@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { HACKATHON_DEMO_STEPS, useFactory } from "@/context/FactoryContext";
+import { useFactory } from "@/context/FactoryContext";
+import { TOUR_STEPS } from "./tour";
 
 /** Step-by-step guide that follows the visitor from page to page. */
 export function TourPanel() {
   const pathname = usePathname();
   const router = useRouter();
   const { setDemoTourOpen, currentDemoStep, setCurrentDemoStep } = useFactory();
-  const total = HACKATHON_DEMO_STEPS.length;
-  const current = HACKATHON_DEMO_STEPS.find((s) => s.step === currentDemoStep) ?? HACKATHON_DEMO_STEPS[0];
+  const total = TOUR_STEPS.length;
+  const current = TOUR_STEPS[currentDemoStep - 1] ?? TOUR_STEPS[0];
 
   const goTo = (step: number) => {
-    const next = HACKATHON_DEMO_STEPS.find((s) => s.step === step);
+    const next = TOUR_STEPS[step - 1];
     if (!next) return;
     setCurrentDemoStep(step);
-    if (next.route !== pathname) router.push(next.route);
+    if (next.route.split("#")[0] !== pathname) router.push(next.route);
   };
 
   return (
@@ -28,7 +29,7 @@ export function TourPanel() {
     >
       <div className="flex items-center justify-between text-xs text-steel-200">
         <span>
-          Step {current.step} of {total}
+          Step {currentDemoStep} of {total}
         </span>
         <button
           type="button"
@@ -40,15 +41,15 @@ export function TourPanel() {
         </button>
       </div>
       <div className="mt-2 h-1 bg-steel-700" aria-hidden="true">
-        <div className="h-full bg-signal" style={{ width: `${(current.step / total) * 100}%` }} />
+        <div className="h-full bg-signal" style={{ width: `${(currentDemoStep / total) * 100}%` }} />
       </div>
       <p className="mt-3 text-base font-semibold">{current.title}</p>
       <p className="mt-1 text-xs leading-relaxed text-steel-100">{current.instruction}</p>
       <div className="mt-4 flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => goTo(current.step - 1)}
-          disabled={current.step <= 1}
+          onClick={() => goTo(currentDemoStep - 1)}
+          disabled={currentDemoStep <= 1}
           className="cursor-pointer rounded px-3 py-1.5 text-xs font-medium hover:bg-steel-700 disabled:cursor-default disabled:opacity-40"
         >
           Back
@@ -58,8 +59,8 @@ export function TourPanel() {
         </Link>
         <button
           type="button"
-          onClick={() => goTo(current.step + 1)}
-          disabled={current.step >= total}
+          onClick={() => goTo(currentDemoStep + 1)}
+          disabled={currentDemoStep >= total}
           className="qg-btn-signal px-3 py-1.5 text-xs disabled:opacity-40"
         >
           Next

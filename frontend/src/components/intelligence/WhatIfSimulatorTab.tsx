@@ -12,47 +12,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { API_BASE_URL, apiFetch } from "@/lib/api";
+import { addDays, today } from "@/engine/dates";
+import { rupees } from "@/engine/money";
+import { scenariosToCsv, type Scenario } from "@/engine/scenarios";
+import { apiFetch } from "@/lib/api";
+import { downloadText } from "@/lib/download";
 import { useFactory } from "@/context/FactoryContext";
 
-interface ScenarioItem {
-  scenario_id: string;
-  name: string;
-  action_type: string;
-  target_type: string;
-  target_id: string;
-  target_label: string;
-  metrics: {
-    affected_batches_count: number;
-    connected_products_count: number;
-    units_requiring_inspection: number;
-    units_already_cleared: number;
-    inventory_awaiting_inspection: number;
-    products_already_dispatched: number;
-    confirmed_defects_count: number;
-    estimated_workload_hours: number;
-    estimated_cost_usd: number | null;
-    cost_data_complete: boolean;
-  };
-  batch_breakdown: Array<{
-    batch_id: string;
-    batch_code: string;
-    production_date: string;
-    dispatch_status: string;
-    explicit_status: string;
-    linked_products: number;
-    cleared_units: number;
-    uninspected_in_plant: number;
-    dispatched_units: number;
-    units_to_inspect: number;
-  }>;
-  assumptions: string[];
-  methodology_note: string;
-  created_at: string;
-}
+type ScenarioItem = Scenario;
 
 export function WhatIfSimulatorTab() {
-  const { factoryId, refreshTick } = useFactory();
+  const { factoryId, activeFactory, refreshTick } = useFactory();
   const [context, setContext] = useState<{
     suppliers: Array<{ id: string; supplier_code: string; name: string }>;
     material_lots: Array<{ id: string; lot_code: string; grade: string }>;
@@ -62,11 +32,11 @@ export function WhatIfSimulatorTab() {
 
   const [actionType, setActionType] = useState<string>("quarantine_lot");
   const [targetId, setTargetId] = useState<string>("");
-  const [startDate, setStartDate] = useState<string>("2026-11-26");
-  const [endDate, setEndDate] = useState<string>("2026-12-03");
+  const [startDate, setStartDate] = useState(() => addDays(today(), -7));
+  const [endDate, setEndDate] = useState(today);
   const [coveragePct, setCoveragePct] = useState<number>(100);
   const [minutesPerUnit, setMinutesPerUnit] = useState<number>(2.5);
-  const [inspCostPerUnit, setInspCostPerUnit] = useState<string>("1.5");
+  const [inspCostPerUnit, setInspCostPerUnit] = useState<string>("25");
 
   const [scenarios, setScenarios] = useState<ScenarioItem[]>([]);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioItem | null>(null);
@@ -144,7 +114,6 @@ export function WhatIfSimulatorTab() {
     try {
       const created = await apiFetch<ScenarioItem>("/api/scenarios/run", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           factory_id: factoryId,
           action_type: actionType,
@@ -153,7 +122,7 @@ export function WhatIfSimulatorTab() {
           end_date: actionType === "machine_outage" ? endDate : undefined,
           coverage_pct: Number(coveragePct),
           minutes_per_unit_inspection: Number(minutesPerUnit),
-          inspection_cost_per_unit_usd:
+          inspection_cost_per_unit:
             inspCostPerUnit.trim() !== "" ? Number(inspCostPerUnit) : null,
         }),
       });
@@ -170,7 +139,7 @@ export function WhatIfSimulatorTab() {
     name: s.name.length > 22 ? `${s.name.slice(0, 20)}..` : s.name,
     "To Inspect": s.metrics.units_requiring_inspection,
     Cleared: s.metrics.units_already_cleared,
-    Dispatched: s.metrics.products_already_dispatched,
+    Shipped: s.metrics.products_already_dispatched,
   }));
 
   return (
@@ -178,9 +147,8 @@ export function WhatIfSimulatorTab() {
       <div className="bg-wash border border-link/30 rounded-lg px-4 py-2.5 text-xs text-ink flex items-start gap-2">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
         <div>
-          <span className="font-semibold">Deterministic Simulation Discipline: </span>
-          All quantities are computed deterministically from recorded batch lineage, inspections, and dispatch states.
-          The simulator never claims an intervention reduces defects by an unverified percentage.
+          Compare the work and cost of each response before you choose one. The numbers are counted from your batches and
+          inspections. They do not predict how many defects a response would prevent.
         </div>
       </div>
 
@@ -193,27 +161,23 @@ export function WhatIfSimulatorTab() {
       <form onSubmit={handleRun} className="qg-panel p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-ink flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-link" /> Configure Intervention Scenario
+            <Sliders className="w-4 h-4 text-link" /> What would you like to try?
           </div>
           <div className="flex flex-wrap gap-2">
-            <a
-              href={`${API_BASE_URL}/api/scenarios/export/pdf?factory_id=${encodeURIComponent(factoryId)}`}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-signal hover:bg-signal-hover text-ink border border-signal-line rounded-md"
+            <button
+              type="button"
+              disabled={scenarios.length === 0}
+              onClick={() => downloadText("what-if-comparison.csv", scenariosToCsv(activeFactory?.name ?? "", scenarios))}
+              className="qg-btn-quiet inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 text-link" /> Export Scenario PDF
-            </a>
-            <a
-              href={`${API_BASE_URL}/api/scenarios/export/csv?factory_id=${encodeURIComponent(factoryId)}`}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md"
-            >
-              <Download className="w-3.5 h-3.5" /> Export CSV
-            </a>
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Download as CSV
+            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div>
-            <label htmlFor="sim-action" className="block text-2xs font-semibold text-ink mb-1">Action</label>
+            <label htmlFor="sim-action" className="block text-2xs font-semibold text-ink mb-1">Response</label>
             <select
               id="sim-action"
               value={actionType}
@@ -223,15 +187,15 @@ export function WhatIfSimulatorTab() {
               }}
               className="qg-input w-full px-2.5 py-1.5"
             >
-              <option value="quarantine_lot">A. Quarantine Material Lot</option>
-              <option value="machine_outage">B. Take Machine Out of Production</option>
-              <option value="increase_inspection">C. Increase Inspection Coverage</option>
-              <option value="hold_dispatch">D. Hold Pre-Dispatch Inventory</option>
+              <option value="quarantine_lot">Hold a material lot</option>
+              <option value="machine_outage">Stop a machine</option>
+              <option value="increase_inspection">Inspect more parts</option>
+              <option value="hold_dispatch">Hold stock before it ships</option>
             </select>
           </div>
 
           <div>
-            <label htmlFor="sim-target" className="block text-2xs font-semibold text-ink mb-1">Target Entity</label>
+            <label htmlFor="sim-target" className="block text-2xs font-semibold text-ink mb-1">On what?</label>
             <select id="sim-target" value={targetId} onChange={(e) => setTargetId(e.target.value)} className="qg-input w-full font-data px-2.5 py-1.5">
               {targetOptions.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -243,7 +207,7 @@ export function WhatIfSimulatorTab() {
 
           <div>
             <label htmlFor="sim-coverage" className="block text-2xs font-semibold text-ink mb-1">
-              Inspection Coverage (%)
+              Parts to inspect (%)
             </label>
             <input
               id="sim-coverage"
@@ -259,28 +223,28 @@ export function WhatIfSimulatorTab() {
 
           <div>
             <span className="block text-2xs font-semibold text-ink mb-1">
-              Mins/Unit &amp; Insp. Cost ($/unit)
+              Minutes and cost (₹) to check one part
             </span>
             <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="number"
                 step="0.5"
                 min={0.5}
-                aria-label="Minutes per unit inspection"
+                aria-label="Minutes to inspect one part"
                 value={minutesPerUnit}
                 onChange={(e) => setMinutesPerUnit(Number(e.target.value))}
                 className="qg-input font-data px-2 py-1.5"
-                title="Minutes per unit inspection"
+                title="Minutes to inspect one part"
               />
               <input
                 type="number"
                 step="0.5"
                 min={0}
-                aria-label="Inspection cost per unit in USD"
+                aria-label="Cost to inspect one part, in rupees"
                 value={inspCostPerUnit}
                 onChange={(e) => setInspCostPerUnit(e.target.value)}
                 className="qg-input font-data px-2 py-1.5"
-                title="Inspection cost per unit (USD)"
+                title="Cost to inspect one part, in rupees"
               />
             </div>
           </div>
@@ -289,11 +253,11 @@ export function WhatIfSimulatorTab() {
         {actionType === "machine_outage" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs max-w-md">
             <div>
-              <label htmlFor="sim-start" className="block text-2xs font-semibold text-ink mb-1">Outage Window Start</label>
+              <label htmlFor="sim-start" className="block text-2xs font-semibold text-ink mb-1">Stopped from</label>
               <input id="sim-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="qg-input w-full font-data px-2.5 py-1.5" />
             </div>
             <div>
-              <label htmlFor="sim-end" className="block text-2xs font-semibold text-ink mb-1">Outage Window End</label>
+              <label htmlFor="sim-end" className="block text-2xs font-semibold text-ink mb-1">Stopped until</label>
               <input id="sim-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="qg-input w-full font-data px-2.5 py-1.5" />
             </div>
           </div>
@@ -305,7 +269,7 @@ export function WhatIfSimulatorTab() {
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-signal hover:bg-signal-hover text-ink border border-signal-line text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 text-link" />
-          {running ? "Running Deterministic Simulation..." : "Run What-If Scenario"}
+          {running ? "Calculating" : "Calculate"}
         </button>
       </form>
 
@@ -314,21 +278,21 @@ export function WhatIfSimulatorTab() {
           <div className="lg:col-span-7 qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-line bg-surface flex items-center justify-between">
               <h2 className="text-sm font-semibold text-ink">
-                Side-by-Side Scenario Comparison ({scenarios.length})
+                Compare responses
               </h2>
-              <span className="text-xs font-data text-muted">Click row for breakdown</span>
+              <span className="text-xs font-data text-muted">Select a row for its batches</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="qg-table-head">
-                    <th className="py-2 px-3">Scenario</th>
+                    <th className="py-2 px-3">Response</th>
                     <th className="py-2 px-3">Batches</th>
                     <th className="py-2 px-3">To Inspect</th>
                     <th className="py-2 px-3">Cleared</th>
-                    <th className="py-2 px-3">Dispatched</th>
-                    <th className="py-2 px-3">Workload</th>
-                    <th className="py-2 px-3">Est. Cost</th>
+                    <th className="py-2 px-3">Shipped</th>
+                    <th className="py-2 px-3">Work</th>
+                    <th className="py-2 px-3">Cost</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -361,9 +325,7 @@ export function WhatIfSimulatorTab() {
                         </td>
                         <td className="py-2 px-3 font-data text-ink">{s.metrics.estimated_workload_hours}h</td>
                         <td className="py-2 px-3 font-data text-ink">
-                          {s.metrics.estimated_cost_usd !== null
-                            ? `$${s.metrics.estimated_cost_usd.toLocaleString()}`
-                            : "N/A"}
+                          {s.metrics.estimated_cost !== null ? rupees(s.metrics.estimated_cost) : "Cost missing"}
                         </td>
                       </tr>
                     );
@@ -374,7 +336,7 @@ export function WhatIfSimulatorTab() {
           </div>
 
           <div className="lg:col-span-5 qg-panel p-4">
-            <h2 className="text-sm font-semibold text-ink mb-3">Inspection &amp; Exposure Comparison</h2>
+            <h2 className="text-sm font-semibold text-ink mb-3">Parts affected by each response</h2>
             <div className="h-56 w-full" role="img" aria-label="Bar chart comparing To Inspect, Cleared, and Dispatched unit counts across scenarios">
               <div className="w-full h-full" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
@@ -394,7 +356,7 @@ export function WhatIfSimulatorTab() {
                   <Legend wrapperStyle={{ fontSize: "11px", color: "var(--color-muted)" }} />
                   <Bar dataKey="To Inspect" fill="var(--color-link)" />
                   <Bar dataKey="Cleared" fill="var(--color-ok)" />
-                  <Bar dataKey="Dispatched" fill="var(--color-link)" />
+                  <Bar dataKey="Shipped" fill="var(--color-steel-300)" />
                 </BarChart>
               </ResponsiveContainer>
               </div>
@@ -411,13 +373,13 @@ export function WhatIfSimulatorTab() {
               <p className="text-xs text-muted">{selectedScenario.methodology_note}</p>
             </div>
             <span className="font-data text-xs bg-ok-wash border border-ok-line text-ok font-semibold px-2.5 py-1 rounded">
-              Workload: {selectedScenario.metrics.estimated_workload_hours} hrs
+              Work: {selectedScenario.metrics.estimated_workload_hours} hrs
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
-              <div className="font-semibold text-ink mb-1">Deterministic Assumptions</div>
+              <div className="font-semibold text-ink mb-1">How this was worked out</div>
               <ul className="list-disc pl-4 space-y-1 text-muted">
                 {selectedScenario.assumptions.map((a, i) => (
                   <li key={i}>{a}</li>
@@ -432,7 +394,7 @@ export function WhatIfSimulatorTab() {
                     <th className="py-1.5 px-2.5">Batch</th>
                     <th className="py-1.5 px-2.5">Status</th>
                     <th className="py-1.5 px-2.5">To Inspect</th>
-                    <th className="py-1.5 px-2.5">Dispatched</th>
+                    <th className="py-1.5 px-2.5">Shipped</th>
                   </tr>
                 </thead>
                 <tbody>

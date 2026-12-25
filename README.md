@@ -23,19 +23,28 @@
 
 ---
 
-## System Architecture
+## How It Works
+
+Everything runs in the browser. There is no server to start, wait for or pay for, and no factory data leaves the device.
 
 ```mermaid
 flowchart LR
-    UI["Next.js 15 + React + TypeScript\n(9 Pages including Defect Intelligence)"] -->|REST JSON & Multipart| API["FastAPI Backend\n(Pydantic + Uvicorn)"]
-    API --> CV["SurfaceVisionService & Defect DNA\n(Pillow + NumPy + SciPy + RandomForest)"]
-    API --> ING["Ingestion Service\n(Pandas + OpenPyXL + FK Validator)"]
-    API --> RCA["Root-Cause Engine\n(SciPy Fisher Exact + Wilson CI)"]
-    API --> GRF["Graph, Blast Radius & Impact\n(NetworkX Multi-Hop Lineage)"]
-    API --> SIM["What-If Simulator & Experiment Planner\n(Deterministic Modeling + Optional Gemini)"]
-    API --> REP["Report Service\n(PyMuPDF PDF + CSV Export)"]
-    API --> DB[("SQLAlchemy\nSQLite (Dev) / PostgreSQL (Prod)")]
+    Excel["Excel or CSV log"] --> Store
+    Photo["Photo of a part"] --> Detector["Defect detector\n(YOLOv8n, ONNX, in a worker)"]
+    Detector --> Person["Inspector decides"] --> Store
+    Store[("Plant records\n(IndexedDB)")] --> Engine["Engine\n(plain TypeScript)"]
+    Engine --> Pages["Dashboard, cause, affected batches,\nwhat-if, tests, report"]
+    Pages -->|"hold, clear, assign"| Store
 ```
+
+- **One set of records.** Every number on every page is computed from the same plant records, so pages cannot disagree. A saved photo check or an import shows up everywhere at once.
+- **Same answers as the Python service.** `frontend/src/engine` replaces the calculations of the FastAPI service in `backend/`. `engineParity.test.ts` compares both on the demo plants, for every lot, machine, supplier, shift and defect type.
+- **Early warning.** The dashboard replays the records day by day to find the first day from which they kept pointing at today's suspect, and counts what was made from it afterwards.
+- **A link is not a cause.** The app names what bad parts share and offers a swap test to prove it.
+
+Limits to know about: records live in one browser on one device (use "Download all records" as a backup), so several people cannot share them yet. That needs a shared server and sign-in. `lib/api.ts` is the one place to connect it, and `backend/` is a starting point. The website no longer calls `backend/`.
+
+The two demo plants are made-up data. Their dates move forward so the last inspection is always yesterday, until you change something.
 
 ---
 
@@ -43,7 +52,9 @@ flowchart LR
 
 Double-click `Start QualityGraph.bat`, or run `npm run build:site` once and then `npm run serve` in `frontend`. This serves ready-built files and uses far less memory than `npm run dev`, which is only needed while changing code. After a code change, run `npm run build:site` again.
 
-**Check a part** (`/studio`) runs the NEU-DET YOLOv8n detector in the browser, in a background worker (`public/detector`). It needs no Python or server, uploads nothing, and does not save results to the plant records. It knows six steel surface defects only, so a photo without a marked defect is never reported as a pass.
+**Check a part** (`/studio`) knows six steel surface defects only, so a photo without a marked defect is never reported as a pass, and a person always decides what goes on record.
+
+**Import your records** (`/import`) reads one sheet with a row per inspected part. Only the batch and the result are needed. Lot, supplier, machine, shift and date let the app find what bad parts share.
 
 ---
 
@@ -51,16 +62,16 @@ Double-click `Start QualityGraph.bat`, or run `npm run build:site` once and then
 
 | Path (under `frontend/src`) | What lives there |
 |---|---|
-| `features/plant-walkthrough/timeline.ts` | The whole choreography as pure functions of scroll progress. Change camera, walk or door timing here |
-| `features/plant-walkthrough/scene/` | The Three.js plant, one file per area: exterior, hall, machinery, engineer, inspection, trace |
-| `features/overview/` | Dashboard panels, data loading (`useOverview`) and calculations (`summary.ts`) |
-| `lib/api.ts`, `lib/savedData.ts` | API access. When the server is asleep or offline, reads fall back to the saved demo copy in `public/demo-data` and return to live data by themselves |
-| `components/shell/` | Navigation, footer, guided tour and server status |
+| `engine/` | All calculations and changes to records, as pure functions without React or browser code |
+| `lib/plantStore.ts` | Loads and saves plants on the device |
+| `lib/api.ts` | Connects the pages to the engine |
+| `features/overview/` | Dashboard |
+| `features/part-check/` | Photo checking and saving the result |
+| `features/plant-walkthrough/` | The 3D entrance. `timeline.ts` holds the whole choreography, `scene/` one file per area of the plant |
+| `components/shell/` | Navigation, footer and guided tour |
 | `app/globals.css` | Design tokens. Components use token classes such as `bg-ink` or `text-fault`, never raw hex values |
 
 The walkthrough lowers its own quality on slow devices, and falls back to the stills in `public/walkthrough` when WebGL is missing, the device is too slow, or the visitor prefers reduced motion. After changing the scene, open `/?quality=high` to hold full quality and capture new stills.
-
-If the demo dataset or an API response changes, refresh the saved copy with `npm run capture-demo-data` while the local backend is running.
 
 ---
 
@@ -105,7 +116,7 @@ If the demo dataset or an API response changes, refresh the saved copy with `npm
 
 ---
 
-## Key Backend API Endpoints
+## Python Service Endpoints (Reference)
 
 - `GET /api/health` & `GET /api/vision/model-status` — Service health, active CV provenance, and NEU-DET readiness/blocker diagnostics.
 - `GET /api/factories`, `POST /api/demo/reset`, `GET /api/dashboard/overview`, `GET /api/factory/{factory_id}/context` — Factory management and live executive KPIs.
@@ -140,12 +151,11 @@ python -m pytest -v
 
 ```bash
 cd frontend
-cp .env.example .env.local
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser. Click the **Guided tour** (play) button in the top bar for the 11-step hackathon walkthrough.
+Open `http://localhost:3000`. The **Guided tour** (play) button in the top bar tells the whole story in six steps.
 
 ---
 

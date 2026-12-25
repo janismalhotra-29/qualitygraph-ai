@@ -2,8 +2,8 @@ const WORDS = [
   { word: "Material lot", meaning: "Raw metal that arrived together from one supplier. If it is bad, everything made from it is suspect." },
   { word: "Batch", meaning: "Parts made together in one run, from one lot, on one machine, in one shift." },
   { word: "Defect rate", meaning: "Defective parts out of every 100 inspected." },
-  { word: "Units at risk", meaning: "Parts that share a suspected lot or machine. They may be fine, but should be checked." },
-  { word: "Held batch", meaning: "A batch that should not ship until someone has checked it." },
+  { word: "Batches to check", meaning: "Batches that share a suspected lot or machine. They may be fine, but someone should look." },
+  { word: "On hold", meaning: "A batch that should not ship until someone has checked it." },
   { word: "6 times as often", meaning: "Parts from that source fail 6 times as much as all other parts. It is a clue, not proof." },
 ] as const;
 

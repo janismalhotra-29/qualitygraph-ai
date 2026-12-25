@@ -2,19 +2,24 @@
 
 import { useMemo } from "react";
 import { useFactory } from "@/context/FactoryContext";
+import { buildOverview } from "@/engine/overview";
+import { analyzeRootCause } from "@/engine/rootCause";
 import { Dashboard } from "@/features/overview/Dashboard";
 import { plantFacts } from "@/features/overview/summary";
-import { useOverview } from "@/features/overview/useOverview";
 import { PlantWalkthrough } from "@/features/plant-walkthrough/PlantWalkthrough";
+import { usePlant } from "@/lib/usePlant";
 
 const DASHBOARD_ID = "dashboard";
-const DEFAULT_PLANT = "PrecisionForge MSME — Plant A";
+const DEFAULT_PLANT = "PrecisionForge, Plant A";
 
 export default function HomePage() {
   const { activeFactory } = useFactory();
-  const { overview, factors, error, updatingActionId, advanceAction, retry } = useOverview();
+  const { plant, error, retry, change } = usePlant();
 
-  const facts = useMemo(() => plantFacts(overview, factors), [overview, factors]);
+  const facts = useMemo(
+    () => (plant ? plantFacts(buildOverview(plant), analyzeRootCause(plant).ranked_factors) : plantFacts(null, [])),
+    [plant]
+  );
 
   return (
     <>
@@ -26,20 +31,16 @@ export default function HomePage() {
       <div id={DASHBOARD_ID} className="mx-auto min-h-[70vh] max-w-[1440px] scroll-mt-(--header-height) px-4 py-10 lg:px-6">
         {error && (
           <div role="alert" className="mb-4 rounded-md border border-fault-line bg-fault-wash p-4 text-sm">
-            <h2 className="font-semibold text-fault">The plant server did not respond</h2>
+            <h2 className="font-semibold text-fault">The plant records could not be opened</h2>
             <p className="mt-1">{error}</p>
             <button type="button" onClick={retry} className="qg-btn-quiet mt-3 px-4 py-2 text-xs">
               Try again
             </button>
           </div>
         )}
-        {overview ? (
-          <Dashboard
-            overview={overview}
-            factors={factors}
-            updatingActionId={updatingActionId}
-            onAdvanceAction={(id, status) => void advanceAction(id, status)}
-          />
+        {plant ? (
+          // Remounts per plant, so a replay or selection never carries over to another one.
+          <Dashboard key={plant.factory.id} plant={plant} onChange={change} />
         ) : (
           !error && <DashboardSkeleton />
         )}

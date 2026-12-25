@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { shortDate } from "@/engine/dates";
 import { StatusBadge } from "@/components/StatusBadge";
-import type { PriorityAction } from "./types";
+import type { Action } from "@/engine/types";
 
 interface ActionListProps {
-  actions: PriorityAction[];
-  updatingId: string | null;
+  actions: Action[];
   onAdvance: (id: string, status: string) => void;
 }
 
@@ -14,7 +14,7 @@ const ADVANCE_LABEL: Record<string, string> = {
   verified: "Reopen",
 };
 
-export function ActionList({ actions, updatingId, onAdvance }: ActionListProps) {
+export function ActionList({ actions, onAdvance }: ActionListProps) {
   return (
     <section aria-labelledby="actions-heading" className="qg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -34,16 +34,15 @@ export function ActionList({ actions, updatingId, onAdvance }: ActionListProps) 
               <div>
                 <p className="text-sm font-semibold">{action.title}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {action.owner}, due {action.due_date}
+                  {action.owner}, due {shortDate(action.due_date)}
                 </p>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-3">
                 <StatusBadge value={action.status} />
                 <button
                   type="button"
-                  disabled={updatingId === action.id}
                   onClick={() => onAdvance(action.id, action.status)}
-                  className="qg-btn-quiet min-w-28 px-3 py-1.5 text-xs disabled:opacity-50"
+                  className="qg-btn-quiet min-w-28 px-3 py-1.5 text-xs"
                 >
                   {ADVANCE_LABEL[action.status] ?? "Update status"}
                 </button>

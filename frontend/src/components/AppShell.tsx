@@ -3,10 +3,11 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, PlayCircle, RefreshCw, X } from "lucide-react";
+import { Menu, PlayCircle, X } from "lucide-react";
 import { PrimaryNav } from "@/components/shell/PrimaryNav";
-import { ServerStatusBanner } from "@/components/shell/ServerStatusBanner";
+import { ResetDemoButton } from "@/components/shell/ResetDemoButton";
 import { SiteFooter } from "@/components/shell/SiteFooter";
+import { StorageNotice } from "@/components/shell/StorageNotice";
 import { TourPanel } from "@/components/shell/TourPanel";
 import { useFactory } from "@/context/FactoryContext";
 
@@ -16,9 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     factories,
     factoryId,
     setFactoryId,
-    resettingDemo,
-    resetDemoError,
-    clearResetDemoError,
+    activeFactory,
     resetDemoData,
     demoTourOpen,
     setDemoTourOpen,
@@ -102,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onChange={(e) => setFactoryId(e.target.value)}
               className="max-w-[8.5rem] cursor-pointer truncate rounded-md border border-steel-300/50 bg-steel-800 px-2 py-1.5 text-xs font-medium text-white sm:max-w-[10rem]"
             >
-              {factories.length === 0 && <option value={factoryId}>PrecisionForge MSME — Plant A</option>}
+              {factories.length === 0 && <option value={factoryId}>PrecisionForge, Plant A</option>}
               {factories.map((factory) => (
                 <option key={factory.id} value={factory.id}>
                   {factory.name}
@@ -121,38 +120,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <PlayCircle className="h-4 w-4" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => void resetDemoData()}
-              disabled={resettingDemo}
-              aria-label="Reload demo dataset"
-              title="Reload demo dataset"
-              className="inline-flex cursor-pointer rounded-md p-2 text-steel-100 transition-colors hover:bg-steel-700 hover:text-white disabled:opacity-60"
-            >
-              <RefreshCw className={`h-4 w-4 ${resettingDemo ? "animate-spin" : ""}`} aria-hidden="true" />
-            </button>
+            {activeFactory?.is_demo && <ResetDemoButton onReset={resetDemoData} />}
           </div>
         </div>
         </div>
-        <ServerStatusBanner />
+        <StorageNotice />
       </header>
-
-      {resetDemoError && (
-        <div
-          role="alert"
-          className="no-print flex items-center justify-between gap-3 border-b border-fault-line bg-fault-wash px-4 py-2.5 text-sm text-fault lg:px-6"
-        >
-          <span>{resetDemoError}</span>
-          <button
-            type="button"
-            onClick={clearResetDemoError}
-            aria-label="Dismiss reset error"
-            className="cursor-pointer rounded px-2 py-1 font-medium hover:bg-white"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       <main
         id="main-content"

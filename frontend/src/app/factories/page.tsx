@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { useFactory, FactoryInfo } from "@/context/FactoryContext";
+import { removeChanges } from "@/lib/plantStore";
 import { apiFetch } from "@/lib/api";
+import { AddPlantDialog } from "@/components/AddPlantDialog";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
 import { DetailRow, DetailSection, RecordDetailDrawer } from "@/components/RecordDetailDrawer";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -124,9 +126,7 @@ export default function FactoriesPage() {
           </select>
         }
         primaryAction={
-          <Link href="/import" className="qg-btn-signal px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-link" /> Import Plant Data
-          </Link>
+          <AddPlantDialog className="qg-btn-signal px-4 py-2 text-xs" />
         }
       >
         <div className="overflow-x-auto">
@@ -248,9 +248,22 @@ export default function FactoriesPage() {
                   Set Active Plant
                 </button>
               )}
-              <Link href="/" className="qg-btn-primary px-3.5 py-1.5 text-xs">
-                Open Executive Overview
+              <Link href="/#dashboard" className="qg-btn-primary px-3.5 py-1.5 text-xs">
+                Open dashboard
               </Link>
+              {!selected.is_demo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(`Delete ${selected.name} and all its records? This cannot be undone.`)) return;
+                    void removeChanges(selected.id);
+                    setSelected(null);
+                  }}
+                  className="cursor-pointer px-3.5 py-1.5 text-xs font-medium text-fault hover:underline"
+                >
+                  Delete plant
+                </button>
+              )}
             </>
           )
         }

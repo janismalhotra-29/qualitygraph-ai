@@ -1,353 +1,265 @@
 "use client";
 
-import React, { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { Download, Upload } from "lucide-react";
+import { AddPlantDialog } from "@/components/AddPlantDialog";
+import { today } from "@/engine/dates";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  FileSpreadsheet,
-  Upload,
-} from "lucide-react";
-import { API_BASE_URL, apiFetch } from "@/lib/api";
-import { useFactory } from "@/context/FactoryContext";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
+  exportLog,
+  importRows,
+  sampleLog,
+  SHEETS,
+  suggestMapping,
+  type ImportResult,
+  type Mapping,
+  type SheetKind,
+} from "@/engine/importer";
+import type { Plant } from "@/engine/types";
+import { downloadText } from "@/lib/download";
+import { newId } from "@/lib/plantStore";
+import { readSheet, type SheetFile } from "@/lib/readSheet";
+import { usePlant } from "@/lib/usePlant";
 
-interface PreviewResponse {
-  dataset_type: string;
-  total_rows: number;
-  valid_rows: number;
-  error_rows: number;
-  source_columns: string[];
-  target_fields: string[];
-  required_fields: string[];
-  suggested_mapping: Record<string, string>;
-  issues: Array<{ row: number; severity: string; field: string; message: string }>;
-  preview_rows: Array<Record<string, unknown>>;
-  all_rows: Array<Record<string, unknown>>;
+const KINDS = Object.keys(SHEETS) as SheetKind[];
+const MAX_ISSUES_SHOWN = 50;
+
+interface OpenedFile extends SheetFile {
+  name: string;
 }
 
-const DATASET_TYPES = [
-  { value: "inspections", label: "Product Inspection Records" },
-  { value: "batches", label: "Production Batch Logs" },
-  { value: "material_lots", label: "Raw-Material Batch / Lot Records" },
-  { value: "suppliers", label: "Supplier Master Records" },
-  { value: "maintenance", label: "Machine Maintenance Records" },
-];
-
-export default function ProductionDataImportPage() {
-  const { factoryId, triggerRefresh } = useFactory();
-  const [datasetType, setDatasetType] = useState("inspections");
-  const [file, setFile] = useState<File | null>(null);
-  const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [committing, setCommitting] = useState(false);
+export default function ImportPage() {
+  const { plant, change } = usePlant();
+  const [kind, setKind] = useState<SheetKind>("log");
+  const [file, setFile] = useState<OpenedFile | null>(null);
+  const [mapping, setMapping] = useState<Mapping>({});
   const [error, setError] = useState<string | null>(null);
-  const [commitSuccess, setCommitSuccess] = useState<string | null>(null);
+  const [imported, setImported] = useState<{ added: number; skipped: number } | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const reading = useRef(0);
 
-  React.useEffect(() => {
-    setPreview(null);
-    setCommitSuccess(null);
-    setError(null);
-  }, [factoryId]);
+  // The same code runs for the preview and the import, so what you see is what is added.
+  const preview = useMemo(
+    () => (plant && file ? tryImport(plant, kind, mapping, file) : null),
+    [plant, file, kind, mapping]
+  );
 
-  const runPreview = async (targetFile: File, customMap?: Record<string, string>) => {
-    setLoading(true);
+  const open = async (chosen: File) => {
+    const thisRead = ++reading.current;
     setError(null);
-    setCommitSuccess(null);
+    setImported(null);
+    setFile(null);
     try {
-      const form = new FormData();
-      form.append("factory_id", factoryId);
-      form.append("dataset_type", datasetType);
-      form.append("file", targetFile);
-      if (customMap) {
-        form.append("custom_mapping_json", JSON.stringify(customMap));
-      }
-      const res = await fetch(`${API_BASE_URL}/api/import/preview`, {
-        method: "POST",
-        body: form,
+      const sheet = await readSheet(chosen);
+      if (reading.current !== thisRead) return;
+      setMapping(suggestMapping(kind, sheet.columns));
+      setFile({ ...sheet, name: chosen.name });
+    } catch (err) {
+      if (reading.current === thisRead) setError(err instanceof Error ? err.message : "This file could not be read.");
+    }
+  };
+
+  const changeKind = (next: SheetKind) => {
+    setKind(next);
+    if (file) setMapping(suggestMapping(next, file.columns));
+  };
+
+  const confirm = async () => {
+    if (!file) return;
+    setIsImporting(true);
+    try {
+      let result: ImportResult | undefined;
+      await change((current) => {
+        result = tryImport(current, kind, mapping, file);
+        return result.plant;
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Preview failed (${res.status})`);
-      }
-      const data = (await res.json()) as PreviewResponse;
-      setPreview(data);
-      setMapping(data.suggested_mapping);
+      if (result) setImported({ added: result.added, skipped: result.issues.length });
+      setFile(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to parse file.");
+      setError(err instanceof Error ? err.message : "The records could not be saved.");
     } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setFile(f);
-    void runPreview(f);
-  };
-
-  const handleLoadSampleIntoPreview = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/import/sample/${datasetType}?fmt=csv`);
-      if (!res.ok) throw new Error("Sample download failed.");
-      const blob = await res.blob();
-      const sampleFile = new File([blob], `sample_${datasetType}.csv`, { type: "text/csv" });
-      setFile(sampleFile);
-      await runPreview(sampleFile);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load sample CSV.");
-      setLoading(false);
-    }
-  };
-
-  const handleCommit = async () => {
-    if (!preview) return;
-    setCommitting(true);
-    setError(null);
-    try {
-      const res = await apiFetch<{ inserted: number; skipped: number; dataset_type: string }>(
-        "/api/import/commit",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            factory_id: factoryId,
-            dataset_type: preview.dataset_type,
-            column_mapping: mapping,
-            rows: preview.all_rows,
-          }),
-        }
-      );
-      setCommitSuccess(
-        `Imported ${res.inserted} record(s) into ${res.dataset_type} (${res.skipped} invalid or duplicate row(s) skipped).`
-      );
-      triggerRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Import commit failed.");
-    } finally {
-      setCommitting(false);
+      setIsImporting(false);
     }
   };
 
   return (
     <div className="space-y-5">
-      <FeatureBreadcrumb
-        sectionLabel="Inspection"
-        sectionHref="/inspections"
-        currentLabel="Production Data Import"
-      />
-      <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="qg-page-header flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <FileSpreadsheet className="w-5 h-5 text-link" /> Production Data Import Centre
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
-            Ingest factory CSV/Excel registers with automated column mapping and relational integrity validation.
+          <h1>Import your records</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Use the Excel or CSV sheet you already keep. The app matches your column names and checks every row before
+            anything is added. The file stays on this device.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={`${API_BASE_URL}/api/import/sample/${datasetType}?fmt=csv`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line rounded-md hover:bg-wash text-ink"
+        {plant && (
+          <button
+            type="button"
+            onClick={() => downloadText("inspection-log.csv", exportLog(plant))}
+            className="qg-btn-quiet inline-flex items-center gap-2 px-4 py-2 text-sm"
           >
-            <Download className="w-3.5 h-3.5" /> Sample CSV
-          </a>
-          <a
-            href={`${API_BASE_URL}/api/import/sample/${datasetType}?fmt=xlsx`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-line rounded-md hover:bg-wash text-ink"
-          >
-            <Download className="w-3.5 h-3.5" /> Sample Excel (.xlsx)
-          </a>
-        </div>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download all records
+          </button>
+        )}
       </div>
 
+      {plant?.factory.is_demo && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-wash px-4 py-3 text-sm">
+          <p>
+            You are adding to the demo plant <strong>{plant.factory.name}</strong>. For real records, add your own plant first.
+          </p>
+          <AddPlantDialog className="qg-btn-primary px-4 py-2 text-sm" />
+        </div>
+      )}
       {error && (
-        <div role="alert" className="qg-panel border-fault-line bg-fault-wash text-fault px-4 py-3 text-xs">
+        <p role="alert" className="rounded-md border border-fault-line bg-fault-wash p-4 text-sm text-fault">
           {error}
-        </div>
+        </p>
       )}
-      {commitSuccess && (
-        <div role="status" aria-live="polite" className="qg-panel border-ok-line bg-ok-wash text-ok px-4 py-3 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
-          <span>{commitSuccess}</span>
-        </div>
-      )}
+      <div role="status">
+        {imported && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ok-line bg-ok-wash p-4 text-sm">
+            <p>
+              <strong>{countRows(imported.added)} added.</strong>{" "}
+              {imported.skipped > 0 && `${countRows(imported.skipped)} skipped. `}The dashboard already includes them.
+            </p>
+            <Link href="/#dashboard" className="qg-btn-signal px-4 py-2 text-sm">
+              See the dashboard
+            </Link>
+          </div>
+        )}
+      </div>
 
-      {/* Upload & Dataset Type Selector */}
-      <div className="qg-panel p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-        <div className="md:col-span-4">
-          <label htmlFor="import-dataset-type" className="block text-xs font-semibold text-ink mb-1.5">
-            Target Production Register
+      <section aria-label="Choose a file" className="qg-panel grid gap-6 p-5 lg:grid-cols-2">
+        <div>
+          <label htmlFor="sheet-kind" className="text-sm font-semibold">
+            What is in the sheet?
           </label>
           <select
-            id="import-dataset-type"
-            value={datasetType}
-            onChange={(e) => {
-              setDatasetType(e.target.value);
-              setPreview(null);
-              setFile(null);
-            }}
-            className="qg-input w-full text-xs px-3 py-2"
+            id="sheet-kind"
+            value={kind}
+            onChange={(e) => changeKind(e.target.value as SheetKind)}
+            className="qg-input mt-1.5 w-full px-3 py-2.5 text-sm"
           >
-            {DATASET_TYPES.map((d) => (
-              <option key={d.value} value={d.value}>
-                {d.label}
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {SHEETS[k].label}
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="md:col-span-5">
-          <span className="block text-xs font-semibold text-ink mb-1.5">
-            Upload CSV or Excel File (.csv, .xlsx)
-          </span>
-          <label className="flex items-center gap-2 border border-line bg-surface hover:bg-wash hover:border-signal-line rounded-md px-3 py-2 cursor-pointer text-xs text-ink transition-colors">
-            <Upload className="w-4 h-4 text-link shrink-0" />
-            <span className="truncate">{file ? file.name : "Choose production register file..."}</span>
-            <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileSelect} className="sr-only" />
-          </label>
-        </div>
-
-        <div className="md:col-span-3">
-          {["inspections", "batches", "maintenance"].includes(datasetType) && (
-            <button
-              type="button"
-              onClick={() => void handleLoadSampleIntoPreview()}
-              disabled={loading}
-              className="w-full py-2 px-3 text-xs font-medium bg-ink hover:bg-steel-800 text-white rounded-md cursor-pointer"
-            >
-              {loading ? "Validating..." : "Test With Sample File"}
-            </button>
+          <p className="mt-2 text-sm text-muted">{SHEETS[kind].description}</p>
+          {kind === "log" && plant && (
+            <p className="mt-4 text-sm">
+              No sheet at hand?{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  void open(new File([sampleLog(plant, today())], "sample-inspection-log.csv", { type: "text/csv" }))
+                }
+                className="cursor-pointer font-medium text-link hover:underline"
+              >
+                Try a sample
+              </button>{" "}
+              or{" "}
+              <button
+                type="button"
+                onClick={() => downloadText("sample-inspection-log.csv", sampleLog(plant, today()))}
+                className="cursor-pointer font-medium text-link hover:underline"
+              >
+                download it
+              </button>{" "}
+              to see the format.
+            </p>
           )}
         </div>
-      </div>
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-line-strong px-4 py-8 text-center transition-colors focus-within:border-link hover:border-ink hover:bg-surface">
+          <Upload className="h-7 w-7 text-link" aria-hidden="true" />
+          <span className="mt-2 max-w-full truncate text-base font-semibold">{file?.name ?? "Choose your file"}</span>
+          <span className="mt-0.5 text-xs text-muted">Excel (.xlsx) or CSV, up to 10 MB</span>
+          <input
+            type="file"
+            accept=".csv,.xlsx"
+            className="sr-only"
+            onChange={(e) => {
+              const chosen = e.target.files?.[0];
+              if (chosen) void open(chosen);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </section>
 
-      {/* Column Mapping & Validation Results */}
-      {preview && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-6 qg-panel p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">Column Mapping Review</h2>
-              {file && (
-                <button
-                  type="button"
-                  onClick={() => void runPreview(file, mapping)}
-                  className="text-xs font-data text-link hover:underline cursor-pointer"
-                >
-                  Re-Validate Mapping
-                </button>
-              )}
-            </div>
-            <div className="divide-y divide-line border border-line rounded-lg">
-              {preview.target_fields.map((tf) => {
-                const isReq = preview.required_fields.includes(tf);
-                return (
-                  <div key={tf} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      <span className="font-data font-medium text-ink">{tf}</span>
-                      {isReq && <span className="ml-1.5 text-2xs text-warn font-semibold">REQUIRED</span>}
-                    </div>
-                    <select
-                      aria-label={`Map source column for ${tf}`}
-                      value={mapping[tf] || ""}
-                      onChange={(e) => setMapping({ ...mapping, [tf]: e.target.value })}
-                      className="qg-input text-xs px-2 py-1 min-w-[170px]"
-                    >
-                      <option value="">-- Unmapped --</option>
-                      {preview.source_columns.map((sc) => (
-                        <option key={sc} value={sc}>
-                          {sc}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+      {file && preview && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <section aria-labelledby="columns-heading" className="qg-panel p-5">
+            <h2 id="columns-heading" className="qg-display text-xl">
+              Check the columns
+            </h2>
+            <p className="mt-1 text-sm text-muted">Change any that were matched wrongly.</p>
+            <ul className="mt-3 divide-y divide-line">
+              {SHEETS[kind].fields.map((field) => (
+                <li key={field.id} className="grid grid-cols-2 items-center gap-3 py-2">
+                  <label htmlFor={`column-${field.id}`} className="text-sm font-medium">
+                    {field.label}
+                    {field.required && <span className="block text-xs font-normal text-muted">Needed</span>}
+                  </label>
+                  <select
+                    id={`column-${field.id}`}
+                    value={mapping[field.id] ?? ""}
+                    onChange={(e) => setMapping({ ...mapping, [field.id]: e.target.value })}
+                    className={`qg-input w-full px-2.5 py-1.5 text-sm ${mapping[field.id] ? "" : "text-muted"}`}
+                  >
+                    <option value="">Not in my sheet</option>
+                    {file.columns.map((column) => (
+                      <option key={column} value={column}>
+                        {column}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-          <div className="lg:col-span-6 qg-panel p-4 space-y-3">
-            <h2 className="text-sm font-semibold text-ink">Relational &amp; Data Validation</h2>
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="qg-surface p-2.5">
-                <div className="text-2xs text-muted">Total Rows</div>
-                <div className="text-lg font-data font-semibold text-ink">{preview.total_rows}</div>
-              </div>
-              <div className="bg-ok-wash border border-ok-line p-2.5 rounded-md">
-                <div className="text-2xs text-ok">Valid Rows</div>
-                <div className="text-lg font-data font-semibold text-ok">{preview.valid_rows}</div>
-              </div>
-              <div className="bg-wash border border-signal p-2.5 rounded-md">
-                <div className="text-2xs text-link">Flagged Rows</div>
-                <div className="text-lg font-data font-semibold text-link">{preview.error_rows}</div>
-              </div>
-            </div>
-
+          <section aria-labelledby="rows-heading" className="qg-panel p-5">
+            <h2 id="rows-heading" className="qg-display text-xl">
+              {countRows(preview.added)} ready to add
+            </h2>
             {preview.issues.length === 0 ? (
-              <div className="bg-ok-wash border border-ok-line rounded-md p-3 text-xs text-ok flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" />
-                All rows passed missing-value, duplicate, and foreign-key checks.
-              </div>
+              <p className="mt-1 text-sm text-muted">Every row passed the checks.</p>
             ) : (
-              <div className="max-h-56 overflow-y-auto border border-line rounded-md divide-y divide-line">
-                {preview.issues.map((iss, idx) => (
-                  <div key={idx} className="px-3 py-2 text-xs flex items-start gap-2">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-warn" />
-                    <div>
-                      <span className="font-data font-semibold text-ink">Row {iss.row}</span>{" "}
-                      <span className="text-muted">({iss.field}):</span>{" "}
-                      <span className="text-muted">{iss.message}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <>
+                <p className="mt-1 text-sm text-muted">{countRows(preview.issues.length)} will be skipped:</p>
+                <ul className="mt-3 max-h-64 divide-y divide-line overflow-y-auto border-y border-line text-sm" tabIndex={0} aria-label="Skipped rows">
+                  {preview.issues.slice(0, MAX_ISSUES_SHOWN).map((issue) => (
+                    <li key={issue.row} className="flex gap-3 py-2">
+                      <span className="font-data w-16 shrink-0 font-semibold">Row {issue.row}</span>
+                      <span className={issue.isDuplicate ? "text-muted" : "text-fault"}>{issue.message}</span>
+                    </li>
+                  ))}
+                  {preview.issues.length > MAX_ISSUES_SHOWN && (
+                    <li className="py-2 text-muted">And {preview.issues.length - MAX_ISSUES_SHOWN} more.</li>
+                  )}
+                </ul>
+              </>
             )}
-
             <button
               type="button"
-              onClick={() => void handleCommit()}
-              disabled={committing || preview.valid_rows === 0}
-              className="w-full py-2.5 px-4 bg-signal hover:bg-signal-hover text-ink border border-signal-line text-xs font-semibold rounded-md disabled:opacity-50 cursor-pointer"
+              onClick={() => void confirm()}
+              disabled={preview.added === 0 || isImporting}
+              className="qg-btn-signal mt-5 px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {committing
-                ? "Importing Validated Records..."
-                : `Confirm & Import ${preview.valid_rows} Validated Record(s)`}
+              Add {countRows(preview.added)}
             </button>
-          </div>
-
-          <div className="lg:col-span-12 qg-panel overflow-x-auto">
-            <div className="px-4 py-2.5 border-b border-line bg-surface text-xs font-semibold text-ink">
-              Uploaded Row Preview (First {preview.preview_rows.slice(0, 5).length} rows)
-            </div>
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="qg-table-head">
-                  {preview.source_columns.map((col) => (
-                    <th key={col} className="py-2 px-3 font-data font-semibold">
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {preview.preview_rows.slice(0, 5).map((r, i) => (
-                  <tr key={i} className="qg-table-row">
-                    {preview.source_columns.map((col) => (
-                      <td key={col} className="py-1.5 px-3 text-muted whitespace-nowrap">
-                        {String(r[col] ?? "")}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          </section>
         </div>
       )}
     </div>
   );
 }
+
+const tryImport = (plant: Plant, kind: SheetKind, mapping: Mapping, { rows }: SheetFile): ImportResult =>
+  importRows(plant, { kind, mapping, rows, today: today(), newId });
+
+const countRows = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "row" : "rows"}`;

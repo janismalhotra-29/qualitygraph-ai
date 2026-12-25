@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { clamp01, scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tourAt } from "./timeline";
+import { scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tourAt } from "./timeline";
 
 const TAKES_OVER = ["wheel", "touchstart", "keydown"] as const;
 const JUMP_SECONDS = { min: 1, max: 3, wholeWay: 6 } as const;

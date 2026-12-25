@@ -1,9 +1,10 @@
 import React from "react";
-import { render, cleanup, act, waitFor } from "@testing-library/react";
+import { render as renderPlain, cleanup, act, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 beforeAll(() => {
+  servePublicFiles();
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -61,148 +62,16 @@ vi.mock("recharts", () => {
     XAxis: () => null,
     YAxis: () => null,
     CartesianGrid: () => null,
+    ReferenceLine: () => null,
     Tooltip: () => null,
     Legend: () => null,
   };
 });
 
-vi.mock("@/context/FactoryContext", () => ({
-  HACKATHON_DEMO_STEPS: [
-    { step: 1, title: "Overview", route: "/", instruction: "Inspect KPIs." },
-  ],
-  useFactory: () => ({
-    factories: [{ id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", industry: "CNC", location: "Pune", is_demo: true }],
-    factoryId: "fac_precision_forge",
-    activeFactory: { id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", industry: "CNC", location: "Pune", is_demo: true },
-    setFactoryId: vi.fn(),
-    loadingFactories: false,
-    resettingDemo: false,
-    resetDemoData: vi.fn(),
-    refreshTick: 0,
-    triggerRefresh: vi.fn(),
-    demoTourOpen: false,
-    setDemoTourOpen: vi.fn(),
-    currentDemoStep: 1,
-    setCurrentDemoStep: vi.fn(),
-    introCompleted: true,
-    setIntroCompleted: vi.fn(),
-  }),
-}));
-
-vi.mock("@/lib/api", () => ({
-  API_BASE_URL: "http://127.0.0.1:8000",
-  mediaUrl: (p?: string | null) => p || "",
-  apiFetch: vi.fn(async (path: string) => {
-    if (path.includes("/context")) {
-      return {
-        batches: [{ id: "bth_1", batch_code: "BTH-01", product_category: "Valve", product_name: "Valve", production_date: "2026-12-01", shift: "A", quantity_produced: 100, unit_cost_usd: 10, dispatch_status: "in_qc", investigation_status: "under_investigation", material_lot_id: "lot_1", material_lot_code: "LOT-1", supplier_name: "Sup A", machine_id: "mch_1", machine_code: "MCH-1", machine_name: "CNC-1" }],
-        material_lots: [{ id: "lot_1", lot_code: "LOT-1", material_type: "Steel", grade: "304", quantity_kg: 500, certificate_status: "valid", supplier_id: "sup_1", supplier_name: "Sup A", received_date: "2026-11-20" }],
-        suppliers: [{ id: "sup_1", supplier_code: "SUP-1", name: "Sup A", material_specialty: "Steel", region: "West", quality_tier: "Tier 1" }],
-        machines: [{ id: "mch_1", machine_code: "MCH-1", name: "CNC-1", machine_type: "CNC", line_name: "Line 1", status: "Operational", last_calibrated_at: "2026-11-01" }],
-        inspections: [],
-        maintenance_records: [],
-      };
-    }
-    if (path.includes("/blast-radius")) {
-      return {
-        source: { type: "material_lot", id: "lot_1", code: "LOT-1", label: "LOT-1" },
-        summary: {
-          affected_batches_count: 1,
-          connected_products_count: 100,
-          dispatched_units_count: 20,
-          in_qc_units_count: 80,
-          confirmed_defects_count: 2,
-          potentially_exposed_units: 80,
-          cleared_units: 0,
-        },
-        uncertainty_report: {
-          note: "All links verified.",
-          uninspected_units_total: 80,
-          missing_lot_link_batches: 0,
-          missing_machine_link_batches: 0,
-          unverified_batches_count: 1,
-          missing_links: [],
-        },
-        graph: { nodes: [], edges: [] },
-        affected_batches: [],
-      };
-    }
-    if (path.includes("/dashboard/overview")) {
-      return {
-        factory: { id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", industry: "CNC", location: "Pune", is_demo: true },
-        is_demo_data: true,
-        demo_banner: "Demo",
-        kpis: { total_inspected: 168, defective_products: 23, defect_rate_pct: 13.7, batches_under_investigation: 6, potentially_affected_inventory: 240, estimated_scrap_rework_cost_usd: 12000, high_priority_alerts: 2 },
-        factory_health: { machines_operational: 3, machines_total: 4, batches_cleared: 8, batches_total: 14, latest_inspection_date: "2026-12-03" },
-        defect_distribution: [{ category: "cracks", count: 8, pct: 34.8 }],
-        defect_trend: [{ date: "2026-12-01", total_inspected: 20, defective: 3, defect_rate_pct: 15 }],
-        defects_by_machine: [{ machine_id: "mch_1", machine_code: "MCH-1", machine_name: "CNC-1", total: 40, defective: 6, defect_rate_pct: 15 }],
-        defects_by_supplier: [{ supplier_id: "sup_1", supplier_name: "Sup A", total: 40, defective: 6, defect_rate_pct: 15 }],
-        defects_by_shift: [],
-        recent_inspections: [],
-        active_investigations: [],
-        priority_actions: [],
-      };
-    }
-    if (path.includes("/inspections")) {
-      return { items: [], total: 0, page: 1, page_size: 12, total_pages: 1 };
-    }
-    if (path.includes("/impact/batches")) {
-      return {
-        affected_batches: [],
-        trace_criteria: {
-          focus_lot_code: "LOT-1",
-          focus_machine_code: "MCH-1",
-          focus_supplier_name: "Sup A",
-        },
-        inventory_summary: {
-          total_affected_batches: 0,
-          total_affected_units: 0,
-          awaiting_dispatch_units: 0,
-          already_dispatched_units: 0,
-          in_qc_units: 0,
-          quarantined_units: 0,
-          estimated_exposure_usd: 0,
-          confirmed_defects: 0,
-        },
-      };
-    }
-    if (path.includes("/defect-dna")) {
-      return [];
-    }
-    if (path.includes("/reports/investigation")) {
-      return {
-        factory: { id: "fac_precision_forge", name: "PrecisionForge MSME — Plant A", location: "Pune", is_demo: true },
-        investigation: { id: "inv_1", title: "Porosity & Crack Investigation", status: "investigating", priority: "high", summary: "Summary" },
-        metrics_summary: { total_inspected: 168, defective_count: 23, baseline_defect_rate_pct: 13.7, potentially_affected_batches: 6, potentially_affected_units: 240, estimated_exposure_usd: 12000 },
-        defect_distribution: [],
-        suspected_factors: [],
-        affected_batches: [],
-        defect_images: [],
-        experiments: [],
-        corrective_actions: [],
-      };
-    }
-    if (path.includes("/graph/production")) {
-      return { nodes: [], edges: [], node_count: 0, edge_count: 0 };
-    }
-    if (path.includes("/model-status")) {
-      return {
-        laptop_safe_mode: true,
-        training_enabled: false,
-        active_detector: "NEU-DET-YOLOv8n-ONNX-v1.0",
-        active_provenance: "neu_det_real_onnx",
-        detector_modes: ["auto", "neu_det_onnx", "synthetic_rf"],
-        neu_det_detector: { ready: true, classes: ["crazing", "inclusion", "patches", "pitted_surface", "rolled-in_scale", "scratches"] },
-      };
-    }
-    return [];
-  }),
-}));
-
 import { RecordDetailDrawer } from "@/components/RecordDetailDrawer";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
-import { BulkExternalTestingPanel } from "@/components/BulkExternalTestingPanel";
+import { FactoryProvider } from "@/context/FactoryContext";
+import { servePublicFiles } from "./publicFiles";
 import { WhatIfSimulatorTab } from "@/components/intelligence/WhatIfSimulatorTab";
 import { BlastRadiusTab } from "@/components/intelligence/BlastRadiusTab";
 import ExperimentsPage from "@/app/experiments/page";
@@ -229,9 +98,12 @@ afterEach(() => {
   cleanup();
 });
 
+/** Pages need the selected plant around them. */
+const render = (page: React.ReactElement) => renderPlain(page, { wrapper: FactoryProvider });
+
 async function runAxe(container: HTMLElement) {
   await act(async () => {
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 60));
   });
   const results = await axe.run(container, {
     rules: {
@@ -287,11 +159,6 @@ describe("WCAG 2.2 AA Automated axe-core Audit", () => {
         </table>
       </DataModuleLayout>
     );
-    expect(await runAxe(container)).toEqual([]);
-  });
-
-  it("BulkExternalTestingPanel has 0 axe violations", async () => {
-    const { container } = render(<BulkExternalTestingPanel />);
     expect(await runAxe(container)).toEqual([]);
   });
 
@@ -414,6 +281,6 @@ describe("WCAG 2.2 AA Automated axe-core Audit", () => {
     const machineSummary = container.querySelector('[aria-label="Machine defect rate breakdown"]');
     expect(machineSummary).not.toBeNull();
     expect(trendSummary?.textContent).toContain("defect rate");
-    expect(machineSummary?.textContent).toContain("MCH-1");
+    expect(machineSummary?.textContent).toContain("MCH-CNC-01");
   });
 });

@@ -51,10 +51,7 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
       // Heading hierarchy check (at least 1 h1; no skipped heading levels)
       const headings = await page.evaluate(() =>
         Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6"))
-          .filter((el) => {
-            const style = window.getComputedStyle(el);
-            return style.display !== "none" && style.visibility !== "hidden";
-          })
+          .filter((el) => el.checkVisibility())
           .map((el) => Number(el.tagName.slice(1)))
       );
       expect(headings.length).toBeGreaterThan(0);
@@ -86,19 +83,64 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(stageButtons.nth(1)).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("With the server down, the dashboard and data pages still work from saved data", async ({ page }) => {
-    await page.route("**/api/**", (route) => route.abort());
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "Walk into the plant" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Check material lot/ })).toBeVisible();
-    await expect(page.getByText("Showing saved demo data")).toBeVisible();
-
-    await page.goto("/inspections?view=records", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("tbody tr").first()).toBeVisible();
-    for (const route of ["/graph", "/root-cause", "/impact", "/reports", "/intelligence?tab=blast", "/experiments"]) {
+  test("Data pages open without errors and without asking a server", async ({ page }) => {
+    const outside: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/") || !/^(blob|data):|127\.0\.0\.1|localhost/.test(r.url())) outside.push(r.url());
+    });
+    for (const route of ["/", "/graph", "/root-cause", "/impact", "/reports", "/intelligence?tab=blast", "/experiments"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       await expect(page.locator("main [role=alert]"), `error shown on ${route}`).toHaveCount(0);
     }
+    expect(outside).toEqual([]);
+  });
+
+  test("From a photo to a held batch, saved after a reload", async ({ page }) => {
+    await page.goto("/studio");
+    await page.getByRole("button", { name: "Scratches" }).click();
+    await expect(page.getByRole("heading", { name: "Defect found: scratches" })).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel("Which batch is it from?").selectOption({ label: "BTH-2026-119, VH-72 CNC Housing" });
+    await page.getByRole("button", { name: "Save as defective" }).click();
+    await expect(page.getByText("2 of its 13 inspected parts have now failed")).toBeVisible();
+    await page.getByRole("button", { name: "Hold this batch" }).click();
+    await expect(page.getByText("on hold and will not ship")).toBeVisible();
+
+    await page.goto("/");
+    await expect(page.getByText("19 of its 61 inspected parts were defective")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear BTH-2026-119 after inspection" })).toBeVisible();
+    await page.getByRole("button", { name: /^Hold all 2/ }).click();
+    await expect(page.getByText("2 batches on hold.")).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: /^Hold all 2/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Start the demo again" }).click();
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(page.getByText("18 of its 60 inspected parts were defective")).toBeVisible();
+  });
+
+  test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /first warning/ }).click();
+    await expect(page.getByText("4 of its 12 inspected parts were defective")).toBeVisible();
+    await page.getByRole("button", { name: "Replay day by day" }).click();
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Replay day by day" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("18 of its 60 inspected parts were defective")).toBeVisible();
+  });
+
+  test("A visitor adds a plant and imports an Excel file into it", async ({ page }) => {
+    await page.goto("/import", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add your plant" }).click();
+    await page.getByLabel("Plant name").fill("Sharma Engineering");
+    await page.getByRole("button", { name: "Add plant" }).click();
+    await expect(page.getByLabel("Select plant")).toContainText("Sharma Engineering");
+    await page.locator('input[type="file"]').setInputFiles("e2e/inspection-log.xlsx");
+    await expect(page.getByRole("heading", { name: "40 rows ready to add" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+    await page.getByRole("button", { name: "Add 40 rows" }).click();
+    await page.getByRole("link", { name: "See the dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Check material lot HEAT-22 first" })).toBeVisible();
   });
 
   test("Floor plan shows the details of the selected machine", async ({ page }) => {
@@ -118,15 +160,14 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByRole("heading", { name: /Check material lot/ })).toBeInViewport();
   });
 
-  test("Checks a photo on the device, with the server down", async ({ page }) => {
-    await page.route("**/api/**", (route) => route.abort());
+  test("Checks photos on the device", async ({ page }) => {
     await page.goto("/studio");
     for (const [sample, verdict] of [["Scratches", "scratches"], ["Patches", "patches"], ["Inclusion", "inclusion"]]) {
       await page.getByRole("button", { name: sample }).click();
       await expect(page.getByRole("heading", { name: `Defect found: ${verdict}` })).toBeVisible({ timeout: 30_000 });
     }
     // The detector was never taught cracks, so a miss must not read as a pass.
-    await page.locator('input[type="file"]').first().setInputFiles("public/demo-data/media/sample_crack_flange.png");
+    await page.locator('input[type="file"]').first().setInputFiles("public/plants/media/sample_crack_flange.png");
     await expect(page.getByText("This is not a pass")).toBeVisible();
 
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
