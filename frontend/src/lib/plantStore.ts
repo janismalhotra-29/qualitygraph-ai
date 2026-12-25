@@ -87,6 +87,14 @@ async function save(id: string, entry: StoredPlant) {
   announce();
 }
 
+/** Closing the page in the middle of a save would lose the change, so the browser asks first. */
+let unsavedChanges = 0;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", (event) => {
+    if (unsavedChanges > 0) event.preventDefault();
+  });
+}
+
 function announce() {
   listeners.forEach((listener) => listener());
   otherTabs?.postMessage("changed");
@@ -109,7 +117,10 @@ export function dismissNotice() {
 let queue: Promise<unknown> = Promise.resolve();
 
 function inTurn<T>(task: () => Promise<T>): Promise<T> {
-  const result = queue.then(task);
+  unsavedChanges += 1;
+  const result = queue.then(task).finally(() => {
+    unsavedChanges -= 1;
+  });
   queue = result.catch(() => undefined);
   return result;
 }

@@ -130,9 +130,11 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await page.getByRole("tab", { name: "Control chart" }).click();
     await expect(page.getByText(/^3 days set off the alarm/)).toBeVisible();
     await page.getByRole("button", { name: /^Hold all 3/ }).click();
+    // The app confirms a change once it is saved.
+    await expect(page.getByRole("status").getByText("3 batches on hold")).toBeVisible();
 
     await page.goto("/history");
-    await expect(page.getByText("3 batches on hold")).toBeVisible();
+    await expect(page.locator("main").getByText("3 batches on hold")).toBeVisible();
     await page.locator("main").getByRole("button", { name: "Undo" }).click();
     await expect(page.locator("main").getByText(/^Undone/)).toBeVisible();
     await page.goto("/");

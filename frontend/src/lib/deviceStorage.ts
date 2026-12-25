@@ -26,6 +26,8 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
     // A write only counts once its transaction completes.
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    // Finishes at once instead of waiting for more requests that never come.
+    transaction.commit();
   });
 }
 
