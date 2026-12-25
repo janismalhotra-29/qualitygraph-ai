@@ -62,8 +62,9 @@ export const holdBatches =
     };
   };
 
+/** `reason` is needed when the inspection was not completed, and stays in the history. */
 export const releaseBatch =
-  (id: string): Change =>
+  (id: string, reason?: string): Change =>
   (plant) => {
     const batch = find(plant.batches, id, "batch");
     const next: Batch = {
@@ -71,7 +72,7 @@ export const releaseBatch =
       dispatch_status: "awaiting_dispatch",
       investigation_status: "cleared_after_inspection",
     };
-    return { plant: { ...plant, batches: swap(plant.batches, next) }, what: `${batch.batch_code} cleared and ready to ship` };
+    return { plant: { ...plant, batches: swap(plant.batches, next) }, what: `${batch.batch_code} cleared ${reason ? `without a complete check: ${reason}` : "and ready to ship"}` };
   };
 
 export const addInspection =

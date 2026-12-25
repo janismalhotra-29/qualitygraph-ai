@@ -1,3 +1,4 @@
+import type { Backup } from "@/engine/backup";
 import type { Change } from "@/engine/changes";
 import { moveToPresent, today } from "@/engine/dates";
 import { compare, newestChange, record, undo, type HistoryEntry } from "@/engine/history";
@@ -167,6 +168,19 @@ export async function createPlant(details: Pick<Factory, "name" | "industry" | "
   });
   return factory;
 }
+
+/** Adds a plant from a backup. It never replaces a plant that is already here. */
+export async function restorePlant({ plant, history }: Backup): Promise<Factory> {
+  const taken = (await listPlants()).some((f) => f.id === plant.factory.id);
+  const factory = taken
+    ? { ...plant.factory, id: newId("plant"), name: `${plant.factory.name} (restored)` }
+    : plant.factory;
+  await save(factory.id, { plant: { ...plant, factory }, history, datedOn: today(), isEdited: true });
+  return factory;
+}
+
+/** Built-in plants can be started again, but not deleted. */
+export const isBuiltIn = (id: string) => DEMO_PLANTS.includes(id);
 
 /** Puts a demo plant back to how it started, or deletes one of the user's own. */
 export async function removeChanges(id: string): Promise<void> {

@@ -12,6 +12,7 @@ import {
   GitFork,
   History,
   Layers,
+  ListChecks,
   Mail,
   Microscope,
   Package,
@@ -46,9 +47,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "inspect",
     label: "Inspect",
-    routes: ["/studio", "/inspections", "/import"],
+    routes: ["/studio", "/how-many", "/inspections", "/import"],
     items: [
       { href: "/studio", label: "Check a part", description: "Upload a photo and see if it has a defect", icon: Camera },
+      { href: "/how-many", label: "How many to check", description: "The right sample size for a batch", icon: ListChecks },
       {
         href: "/inspections?view=history",
         label: "Past inspections",
@@ -108,7 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/actions?view=register", label: "Actions", description: "Who fixes what, and by when", icon: CheckCircle2 },
       { href: "/reports", label: "Reports", description: "Download the investigation as PDF or CSV", icon: FileText },
       { href: "/supplier-letter", label: "Supplier letter", description: "Complain about a bad lot, with the evidence", icon: Mail },
-      { href: "/history", label: "Change history", description: "Everything changed here, with undo", icon: Undo2 },
+      { href: "/history", label: "History and backup", description: "Every change, with undo and a backup file", icon: Undo2 },
     ],
   },
   {

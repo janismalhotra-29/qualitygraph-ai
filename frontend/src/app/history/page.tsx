@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download } from "lucide-react";
+import { BackupPanel } from "@/components/BackupPanel";
 import { toCsv } from "@/engine/csv";
 import { shortDate } from "@/engine/dates";
 import { newestChange, type HistoryEntry } from "@/engine/history";
@@ -25,7 +26,7 @@ export default function HistoryPage() {
     <div className="space-y-5">
       <div className="qg-page-header flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1>Change history</h1>
+          <h1>History and backup</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             Every hold, decision, import and result saved on this device. Undo starts with the newest change, because later
             ones may depend on it.
@@ -47,6 +48,7 @@ export default function HistoryPage() {
           {error}
         </p>
       )}
+      {plant && <BackupPanel plant={plant} history={history} />}
       <section aria-label="Changes" className="qg-panel px-5 py-2">
         {history.length === 0 ? (
           <p className="py-6 text-sm text-muted">

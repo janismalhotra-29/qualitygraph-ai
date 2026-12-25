@@ -29,6 +29,13 @@ def _resolve_database_url() -> str:
     return raw
 
 
+def _default_detector_path() -> Path:
+    """A freshly trained model if there is one, otherwise the copy that ships with the website."""
+    trained = BASE_DIR / "data" / "neu_det_yolov8n.onnx"
+    shipped = BASE_DIR.parent / "frontend" / "public" / "detector" / "steel-defects.onnx"
+    return trained if trained.exists() or not shipped.exists() else shipped
+
+
 class Settings:
     """Centralized settings with safe defaults for local dev and Cloud Run."""
 
@@ -42,7 +49,7 @@ class Settings:
     DEMO_IMG_DIR: Path = _resolve_backend_path("DEMO_IMG_DIR", BASE_DIR / "data" / "demo_images")
     MODEL_PATH: Path = _resolve_backend_path("MODEL_PATH", BASE_DIR / "data" / "surface_defect_rf.joblib")
     NEU_DET_DIR: Path = _resolve_backend_path("NEU_DET_DIR", BASE_DIR / "data" / "neu_det")
-    NEU_DET_ONNX_PATH: Path = _resolve_backend_path("NEU_DET_ONNX_PATH", BASE_DIR / "data" / "neu_det_yolov8n.onnx")
+    NEU_DET_ONNX_PATH: Path = _resolve_backend_path("NEU_DET_ONNX_PATH", _default_detector_path())
     NEU_DET_ONNX_URL: str = os.getenv("NEU_DET_ONNX_URL", "").strip()
     NEU_DET_ONNX_SHA256: str = os.getenv(
         "NEU_DET_ONNX_SHA256",

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { canHold, holdBatches, releaseBatch, type Change } from "@/engine/changes";
+import { canHold, holdBatches, type Change } from "@/engine/changes";
 import { roughRupees } from "@/engine/money";
 import { unitsAndValue } from "@/engine/suspect";
-import type { Batch, DispatchStatus } from "@/engine/types";
+import type { Batch, DispatchStatus, Plant } from "@/engine/types";
+import { ClearBatchDialog } from "./ClearBatchDialog";
 
 const WHERE: Record<DispatchStatus, string> = {
   awaiting_dispatch: "Ready to ship",
@@ -19,11 +20,12 @@ interface HoldPanelProps {
   /** Name of the suspect, or null when the list is every batch still marked for a check. */
   source: string | null;
   batches: Batch[];
+  plant: Plant;
   onChange: (change: Change) => Promise<unknown>;
 }
 
 /** Stops suspect stock from shipping, in one click. */
-export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
+export function HoldPanel({ source, batches, plant, onChange }: HoldPanelProps) {
   const rows = [...batches].sort((a, b) => ORDER.indexOf(a.dispatch_status) - ORDER.indexOf(b.dispatch_status));
   const holdable = rows.filter(canHold);
   const shipped = unitsAndValue(rows.filter((b) => b.dispatch_status === "dispatched"));
@@ -77,14 +79,7 @@ export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
                   </button>
                 )}
                 {batch.dispatch_status === "quarantined" && (
-                  <button
-                    type="button"
-                    onClick={() => void onChange(releaseBatch(batch.id))}
-                    aria-label={`Clear ${batch.batch_code} after inspection`}
-                    className="qg-btn-quiet w-20 py-1.5 text-xs"
-                  >
-                    Clear
-                  </button>
+                  <ClearBatchDialog plant={plant} batch={batch} onChange={onChange} />
                 )}
                 {batch.dispatch_status === "dispatched" && (
                   <Link href="/impact" aria-label={`Trace ${batch.batch_code}`} className="w-20 text-center text-xs font-medium text-link hover:underline">

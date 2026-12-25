@@ -8,6 +8,8 @@ import { concludeExperiment } from "@/engine/experiments";
 import { exportLog, importRows, sampleLog, suggestMapping, type SheetKind, type SheetRow } from "@/engine/importer";
 import { compare, undo } from "@/engine/history";
 import { dailySummary, lotsWithDefects, supplierLetter } from "@/engine/messages";
+import { chanceOfMissing, checkRelease, partsToCheck } from "@/engine/releaseCheck";
+import { parseBackup, toBackup } from "@/engine/backup";
 import { roughRupees, rupees } from "@/engine/money";
 import { buildOverview } from "@/engine/overview";
 import { buildReport, reportToCsv } from "@/engine/report";
@@ -119,6 +121,60 @@ describe("undo", () => {
 
   it("says so instead of recording a hold that does nothing", () => {
     expect(() => holdBatches(["bth_114"])(demo)).toThrow("can no longer be held");
+  });
+});
+
+describe("release check", () => {
+  it("finds the smallest sample that is 95% sure, by the exact formula", () => {
+    // 10 parts, none may be bad: 9 checked parts miss the bad one 1 time in 10, so all 10 are needed.
+    expect(chanceOfMissing(10, 1, 9)).toBeCloseTo(0.1);
+    expect(partsToCheck(10)).toBe(10);
+    for (const size of [1, 7, 60, 180, 500, 10_000]) {
+      const n = partsToCheck(size);
+      const tooMany = Math.floor(size * 0.025) + 1;
+      expect(chanceOfMissing(size, tooMany, n)).toBeLessThanOrEqual(0.05);
+      if (n > 0) expect(chanceOfMissing(size, tooMany, n - 1)).toBeGreaterThan(0.05);
+    }
+    // Large batches approach the textbook 3 / 2.5% = 120.
+    expect(partsToCheck(100_000)).toBeCloseTo(118, -1);
+  });
+
+  it("asks for more parts, for sorting, or lets the batch go", () => {
+    const batch = demo.batches.find((b) => b.id === "bth_118")!;
+    expect(checkRelease(demo, batch)).toMatchObject({ verdict: "sort_all", inspected: 12, remaining: 168 });
+    const good = { ...demo, inspections: demo.inspections.map((i) => ({ ...i, is_defective: false })) };
+    const { verdict, needed, remaining } = checkRelease(good, batch);
+    expect([verdict, remaining]).toEqual(["inspect_more", needed - 12]);
+    const enough = { ...good, inspections: Array.from({ length: needed }, () => ({ ...good.inspections[0], batch_id: batch.id })) };
+    expect(checkRelease(enough, batch).verdict).toBe("ready");
+    expect(checkRelease(good, { ...batch, quantity_produced: 0 }).verdict).toBe("unknown_size");
+  });
+
+  it("records why a batch was cleared early", () => {
+    expect(releaseBatch("bth_118", "customer agreed")(demo).what).toContain("without a complete check: customer agreed");
+  });
+});
+
+describe("backup", () => {
+  const file = toBackup({ plant: demo, history: [] }, "2026-12-05T10:00:00");
+
+  it("returns exactly what was saved", () => {
+    expect(parseBackup(`\uFEFF${file}`)).toEqual({ plant: demo, history: [] });
+  });
+
+  it("refuses files that would break the app later", () => {
+    const broken = (change: (f: any) => void) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const copy = JSON.parse(file);
+      change(copy);
+      return () => parseBackup(JSON.stringify(copy));
+    };
+    expect(() => parseBackup("hello")).toThrow("not a QualityGraph backup");
+    expect(() => parseBackup("[]")).toThrow("not a QualityGraph backup");
+    expect(broken((f) => (f.version = 9))).toThrow("another version");
+    expect(broken((f) => delete f.plant.batches)).toThrow("damaged");
+    expect(broken((f) => (f.plant.batches[3].quantity_produced = "many"))).toThrow("damaged");
+    expect(broken((f) => (f.plant.inspections[0] = null))).toThrow("damaged");
+    expect(broken((f) => (f.history = [{}]))).toThrow("damaged");
   });
 });
 

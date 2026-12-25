@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -9,6 +10,7 @@ const ALL_ROUTES = [
   "/factories",
   "/graph",
   "/history",
+  "/how-many",
   "/impact",
   "/import",
   "/inspections",
@@ -142,6 +144,38 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await page.getByLabel("Your name").fill("Asha Rao");
     await expect(letter).toHaveValue(/Asha Rao/);
     await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /Asha%20Rao/);
+  });
+
+  test("A held batch cannot leave without a check or a reason", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Clear BTH-2026-118 after inspection" }).click();
+    const dialog = page.getByRole("dialog", { name: "BTH-2026-118 is not ready to ship" });
+    await expect(dialog.getByText(/Inspect the other 168 parts/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Clear anyway" }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("textbox").fill("Sorted by hand");
+    await dialog.getByRole("button", { name: "Clear anyway" }).click();
+    await expect(page.getByText("BTH-2026-118 cleared without a complete check: Sorted by hand")).toBeVisible();
+  });
+
+  test("A backup can be downloaded and restored", async ({ page }) => {
+    await page.goto("/history", { waitUntil: "networkidle" });
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download backup" }).click();
+    const path = await (await download).path();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: await readFile(path),
+    });
+    await expect(page.getByLabel("Select plant")).toContainText("PrecisionForge, Plant A (restored)");
+    await page.goto("/");
+    await expect(page.getByText("18 of its 60 inspected parts were defective")).toBeVisible();
+  });
+
+  test("A wrong address explains itself", async ({ page }) => {
+    await page.goto("/nothing-here");
+    await expect(page.getByRole("heading", { name: "There is no page here" })).toBeVisible();
   });
 
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {

@@ -96,6 +96,16 @@ it("adds, lists and deletes the user's own plant", async () => {
   expect((await reopened.listPlants()).map((f) => f.name)).not.toContain("Sharma Engineering");
 });
 
+it("restores a backup as a separate plant and never overwrites", async () => {
+  const { store } = await openApp();
+  const backup = await store.getRecords(PLANT);
+  await store.changePlant(PLANT, updateAction("act_f1_01", { owner: "Asha" }));
+  const restored = await store.restorePlant(backup);
+  expect(restored.id).not.toBe(PLANT);
+  expect((await store.getPlant(restored.id)).actions[0].owner).not.toBe("Asha");
+  expect((await store.getPlant(PLANT)).actions[0].owner).toBe("Asha");
+});
+
 it("answers every request the pages make", async () => {
   const { api } = await openApp();
   const reads = [

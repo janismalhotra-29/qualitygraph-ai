@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { useFactory, FactoryInfo } from "@/context/FactoryContext";
-import { removeChanges } from "@/lib/plantStore";
+import { isBuiltIn, removeChanges } from "@/lib/plantStore";
 import { apiFetch } from "@/lib/api";
 import { AddPlantDialog } from "@/components/AddPlantDialog";
 import { DataModuleLayout } from "@/components/DataModuleLayout";
@@ -85,14 +85,14 @@ export default function FactoriesPage() {
       <DataModuleLayout
         breadcrumb={
           <FeatureBreadcrumb
-            sectionLabel="Factory"
+            sectionLabel="Records"
             sectionHref="/"
-            currentLabel="Production Plants"
-            backLabel="Back to Factory Overview"
+            currentLabel="Plants"
+            backLabel="Back to dashboard"
           />
         }
-        title="Production Plants"
-        description="Registered manufacturing facilities and active production plant contexts."
+        title="Plants"
+        description="The factories on this device. The active one is shown on every page."
         recordCountLabel={`${filtered.length} plants`}
         searchValue={search}
         onSearchChange={setSearch}
@@ -106,12 +106,12 @@ export default function FactoriesPage() {
           <select
             value={envFilter}
             onChange={(e) => setEnvFilter(e.target.value as "all" | "demo" | "production")}
-            aria-label="Filter by environment"
+            aria-label="Filter by data"
             className="qg-input text-xs px-2.5 py-1.5"
           >
-            <option value="all">All Environments</option>
-            <option value="demo">Synthetic Demo</option>
-            <option value="production">Production</option>
+            <option value="all">All plants</option>
+            <option value="demo">Demo data</option>
+            <option value="production">Your data</option>
           </select>
         }
         sortControl={
@@ -134,10 +134,10 @@ export default function FactoriesPage() {
             <thead className="qg-table-head">
               <tr>
                 <th className="py-3 px-4 font-semibold">Production Plant</th>
-                <th className="py-3 px-4 font-semibold">Industry Sector</th>
+                <th className="py-3 px-4 font-semibold">Makes</th>
                 <th className="py-3 px-4 font-semibold">Location</th>
-                <th className="py-3 px-4 font-semibold">Environment</th>
-                <th className="py-3 px-4 font-semibold">Context</th>
+                <th className="py-3 px-4 font-semibold">Data</th>
+                <th className="py-3 px-4 font-semibold">Shown now</th>
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
@@ -145,7 +145,7 @@ export default function FactoriesPage() {
               {paged.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-muted">
-                    No facilities match your search query.
+                    No plant matches your search.
                   </td>
                 </tr>
               ) : (
@@ -171,7 +171,7 @@ export default function FactoriesPage() {
                       <td className="py-3 px-4">
                         <StatusBadge
                           value={f.is_demo ? "medium" : "operational"}
-                          label={f.is_demo ? "Synthetic Demo" : "Production"}
+                          label={f.is_demo ? "Demo data" : "Your data"}
                         />
                       </td>
                       <td className="py-3 px-4">
@@ -180,7 +180,7 @@ export default function FactoriesPage() {
                             <Check className="w-3.5 h-3.5" /> Active
                           </span>
                         ) : (
-                          <span className="text-2xs text-muted">Standby</span>
+                          <span className="text-2xs text-muted">No</span>
                         )}
                       </td>
                       <td className="py-3 px-4 text-right space-x-2">
@@ -232,7 +232,7 @@ export default function FactoriesPage() {
           selected && (
             <StatusBadge
               value={selected.is_demo ? "medium" : "operational"}
-              label={selected.is_demo ? "Demo Plant" : "Production"}
+              label={selected.is_demo ? "Demo data" : "Your data"}
             />
           )
         }
@@ -245,13 +245,13 @@ export default function FactoriesPage() {
                   onClick={() => setFactoryId(selected.id)}
                   className="qg-btn-signal px-3.5 py-1.5 text-xs cursor-pointer"
                 >
-                  Set Active Plant
+                  Use this plant
                 </button>
               )}
               <Link href="/#dashboard" className="qg-btn-primary px-3.5 py-1.5 text-xs">
                 Open dashboard
               </Link>
-              {!selected.is_demo && (
+              {!isBuiltIn(selected.id) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -274,7 +274,7 @@ export default function FactoriesPage() {
               <DetailRow label="Facility Name" value={selected.name} />
               <DetailRow label="Industry" value={selected.industry} />
               <DetailRow label="Location" value={selected.location} />
-              <DetailRow label="Data Mode" value={selected.is_demo ? "Synthetic Seeded Demo" : "Live Plant Data"} />
+              <DetailRow label="Data Mode" value={selected.is_demo ? "Demo data" : "Your data"} />
             </DetailSection>
             <DetailSection title="Production & Quality Snapshot">
               {summary ? (
@@ -288,7 +288,7 @@ export default function FactoriesPage() {
                   />
                 </>
               ) : (
-                <p className="text-xs text-muted">Loading plant snapshot...</p>
+                <p className="text-xs text-muted">Loading</p>
               )}
             </DetailSection>
             <DetailSection title="Related Modules">

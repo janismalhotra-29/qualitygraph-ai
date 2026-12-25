@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -10,39 +10,12 @@ import {
   Info,
   Plus,
 } from "lucide-react";
+import { rankInvestigations } from "@/engine/plantIndex";
+import type { Plant } from "@/engine/types";
 import { apiFetch } from "@/lib/api";
-import { useFactory } from "@/context/FactoryContext";
+import { usePlant } from "@/lib/usePlant";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FeatureBreadcrumb } from "@/components/FeatureHub";
-
-interface ExperimentItem {
-  id: string;
-  investigation_id: string;
-  factory_id: string;
-  title: string;
-  hypothesis_a: string;
-  hypothesis_b: string;
-  test_protocol: string[];
-  purpose: string;
-  required_resources: string;
-  expected_observation: string;
-  status: string;
-  is_verified_evidence: boolean;
-  outcome_notes: string | null;
-  group_a_tested: number | null;
-  group_a_defects: number | null;
-  group_b_tested: number | null;
-  group_b_defects: number | null;
-  conclusion: string | null;
-  created_at: string | null;
-  completed_at: string | null;
-}
-
-interface InvestigationOption {
-  id: string;
-  title: string;
-  status: string;
-}
 
 /** Kept as typed, so an empty box stays empty instead of becoming 0. */
 interface OutcomeForm {
@@ -55,13 +28,26 @@ interface OutcomeForm {
 const EMPTY_OUTCOME: OutcomeForm = { aTested: "", aDef: "", bTested: "", bDef: "", notes: "" };
 
 export default function ExperimentPlannerPage() {
-  const { factoryId, refreshTick } = useFactory();
-  const [experiments, setExperiments] = useState<ExperimentItem[]>([]);
-  const [investigations, setInvestigations] = useState<InvestigationOption[]>([]);
-  const [lots, setLots] = useState<Array<{ id: string; lot_code: string }>>([]);
-  const [machines, setMachines] = useState<Array<{ id: string; machine_code: string; name: string }>>([]);
+  const { plant, error } = usePlant();
+  if (error) {
+    return (
+      <p role="alert" className="qg-panel p-6 text-sm text-fault">
+        {error}
+      </p>
+    );
+  }
+  // Starts fresh for another plant, so no choice carries over to it.
+  return plant && <ExperimentPlanner key={plant.factory.id} plant={plant} />;
+}
 
-  const [invId, setInvId] = useState("");
+function ExperimentPlanner({ plant }: { plant: Plant }) {
+  const factoryId = plant.factory.id;
+  const { lots, machines } = plant;
+  const experiments = [...plant.experiments].reverse();
+  const investigations = rankInvestigations(plant);
+
+  const [chosenInvId, setInvId] = useState("");
+  const invId = chosenInvId || investigations.at(0)?.id || "";
   const [lotId, setLotId] = useState("");
   const [machineId, setMachineId] = useState("");
   const [hypA, setHypA] = useState("");
@@ -73,40 +59,6 @@ export default function ExperimentPlannerPage() {
   >({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const loadData = useCallback(async () => {
-    setError(null);
-    try {
-      const [expList, invList, ctx] = await Promise.all([
-        apiFetch<ExperimentItem[]>(`/api/experiments?factory_id=${encodeURIComponent(factoryId)}`),
-        apiFetch<InvestigationOption[]>(`/api/investigations?factory_id=${encodeURIComponent(factoryId)}`),
-        apiFetch<{
-          material_lots: Array<{ id: string; lot_code: string }>;
-          machines: Array<{ id: string; machine_code: string; name: string }>;
-        }>(`/api/factory/${encodeURIComponent(factoryId)}/context`),
-      ]);
-      setExperiments(expList);
-      setInvestigations(invList);
-      setLots(ctx.material_lots);
-      setMachines(ctx.machines);
-      if (invList.length > 0 && (!invId || !invList.some((i) => i.id === invId))) {
-        setInvId(invList[0].id);
-      }
-
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load experiments.");
-    }
-  }, [factoryId, invId]);
-
-  useEffect(() => {
-    setInvId("");
-    setLotId("");
-    setMachineId("");
-  }, [factoryId]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData, refreshTick]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,6 +239,15 @@ export default function ExperimentPlannerPage() {
         >
           {generating ? "Planning" : "Plan the test"}
         </button>
+        {investigations.length === 0 && (
+          <p className="mt-2 text-xs text-muted">
+            Open an investigation under{" "}
+            <Link href="/root-cause" className="font-medium text-link underline">
+              What bad parts share
+            </Link>{" "}
+            first. Then you can plan a test for it.
+          </p>
+        )}
       </form>
 
       <div className="space-y-4">

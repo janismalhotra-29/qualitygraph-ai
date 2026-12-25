@@ -84,6 +84,7 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <HoldPanel
           source={today.suspect ? shortLabel(today.suspect.factor_label) : null}
+          plant={plant}
           batches={today.suspect ? today.stock : toCheck}
           onChange={onChange}
         />

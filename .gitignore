@@ -59,3 +59,8 @@ backend/data/*.pt
 # Built site and vendored detector runtime
 frontend/out/
 frontend/public/detector/runtime/
+
+# Test output
+frontend/test-results/
+frontend/playwright-report/
+.coverage

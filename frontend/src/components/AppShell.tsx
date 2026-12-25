@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/shell/SiteFooter";
 import { StorageNotice } from "@/components/shell/StorageNotice";
 import { TourPanel } from "@/components/shell/TourPanel";
 import { useFactory } from "@/context/FactoryContext";
+import { isBuiltIn } from "@/lib/plantStore";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -121,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <PlayCircle className="h-4 w-4" aria-hidden="true" />
             </button>
-            {activeFactory?.is_demo && <ResetDemoButton onReset={resetDemoData} />}
+            {activeFactory && isBuiltIn(activeFactory.id) && <ResetDemoButton onReset={resetDemoData} />}
           </div>
         </div>
         </div>
