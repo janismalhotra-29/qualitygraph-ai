@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, PlayCircle, X } from "lucide-react";
+import { ChangeNotice } from "@/components/shell/ChangeNotice";
 import { PrimaryNav } from "@/components/shell/PrimaryNav";
 import { ResetDemoButton } from "@/components/shell/ResetDemoButton";
 import { SiteFooter } from "@/components/shell/SiteFooter";
@@ -135,6 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
+      <ChangeNotice />
       <SiteFooter />
       {demoTourOpen && <TourPanel />}
     </div>

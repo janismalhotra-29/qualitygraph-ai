@@ -32,6 +32,11 @@ export const TOUR_STEPS: TourStep[] = [
     instruction: "Plan a small swap test, then enter how many parts failed. The result says whether the material or the machine is to blame.",
   },
   {
+    title: "Tell the supplier",
+    route: "/supplier-letter",
+    instruction: "The complaint is already written from the evidence. Add your name, then send it by WhatsApp or email.",
+  },
+  {
     title: "Report it",
     route: "/reports",
     instruction: "Everything is in one report for a manager, customer or supplier. Save it as PDF or CSV.",

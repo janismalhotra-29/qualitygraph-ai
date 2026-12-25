@@ -12,12 +12,14 @@ import {
   GitFork,
   History,
   Layers,
+  Mail,
   Microscope,
   Package,
   Radar,
   Sliders,
   Tags,
   Truck,
+  Undo2,
   Wrench,
 } from "lucide-react";
 
@@ -101,10 +103,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "fix",
     label: "Fix and report",
-    routes: ["/actions", "/reports"],
+    routes: ["/actions", "/reports", "/supplier-letter", "/history"],
     items: [
       { href: "/actions?view=register", label: "Actions", description: "Who fixes what, and by when", icon: CheckCircle2 },
       { href: "/reports", label: "Reports", description: "Download the investigation as PDF or CSV", icon: FileText },
+      { href: "/supplier-letter", label: "Supplier letter", description: "Complain about a bad lot, with the evidence", icon: Mail },
+      { href: "/history", label: "Change history", description: "Everything changed here, with undo", icon: Undo2 },
     ],
   },
   {

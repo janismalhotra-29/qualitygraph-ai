@@ -17,6 +17,10 @@ export const addDays = (isoDate: string, days: number): string =>
 export const shortDate = (isoDate: string): string =>
   new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+/** "2026-12-04" becomes "4 December 2026". */
+export const longDate = (isoDate: string): string =>
+  new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
 /** Reads 2026-12-04, 04/12/2026, 4-12-26 and 4 Dec 2026. Day before month, as written in India. */
 export function parseDate(text: string): string | undefined {
   const trimmed = text.trim();

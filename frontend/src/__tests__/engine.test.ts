@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addInspection, holdBatches, releaseBatch, setBatchStatus } from "@/engine/changes";
+import { buildControlChart } from "@/engine/controlChart";
 import { parseCsv, toCsv } from "@/engine/csv";
 import { moveToPresent, parseDate } from "@/engine/dates";
 import { concludeExperiment } from "@/engine/experiments";
 import { exportLog, importRows, sampleLog, suggestMapping, type SheetKind, type SheetRow } from "@/engine/importer";
+import { compare, undo } from "@/engine/history";
+import { dailySummary, lotsWithDefects, supplierLetter } from "@/engine/messages";
 import { roughRupees, rupees } from "@/engine/money";
+import { buildOverview } from "@/engine/overview";
 import { buildReport, reportToCsv } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
 import { runScenario } from "@/engine/scenarios";
@@ -78,22 +82,90 @@ describe("changes", () => {
   const batch = (plant: Plant, id: string) => plant.batches.find((b) => b.id === id)!;
 
   it("holds only batches that are still in the plant", () => {
-    const held = holdBatches(demo, ["bth_115", "bth_114"]);
+    const held = holdBatches(["bth_115", "bth_114"])(demo).plant;
     expect(batch(held, "bth_115")).toMatchObject({ dispatch_status: "quarantined", investigation_status: "under_investigation" });
     expect(batch(held, "bth_114").dispatch_status).toBe("dispatched");
     expect(batch(demo, "bth_115").dispatch_status).toBe("awaiting_dispatch");
-    expect(batch(releaseBatch(held, "bth_115"), "bth_115").investigation_status).toBe("cleared_after_inspection");
+    expect(batch(releaseBatch("bth_115")(held).plant, "bth_115").investigation_status).toBe("cleared_after_inspection");
   });
 
   it("quarantines a batch marked as defective", () => {
-    expect(batch(setBatchStatus(demo, "bth_119", "verified_defect"), "bth_119").dispatch_status).toBe("quarantined");
-    expect(() => setBatchStatus(demo, "gone", "verified_defect")).toThrow("no longer exists");
+    expect(batch(setBatchStatus("bth_119", "verified_defect")(demo).plant, "bth_119").dispatch_status).toBe("quarantined");
+    expect(() => setBatchStatus("gone", "verified_defect")(demo)).toThrow("no longer exists");
   });
 
   it("counts a saved inspection in the analysis", () => {
-    const more = addInspection(demo, { ...demo.inspections[0], id: "new", batch_id: "bth_119", is_defective: true });
+    const more = addInspection({ ...demo.inspections[0], id: "new", batch_id: "bth_119", is_defective: true })(demo).plant;
     const lot = analyzeRootCause(more).ranked_factors.find((f) => f.factor_id === "lot_al_09b")!;
     expect([lot.defective_count, lot.sample_size]).toEqual([19, 61]);
+  });
+});
+
+describe("undo", () => {
+  const log = sampleLog(demo, "2026-12-05");
+  const imported = () => importCsv(demo, "log", log).plant;
+
+  it.each([
+    ["a hold", () => holdBatches(["bth_115", "bth_116"])(demo).plant],
+    ["a new inspection", () => addInspection({ ...demo.inspections[0], id: "new" })(demo).plant],
+    ["an import that added batches and parts", imported],
+  ])("puts everything back after %s", (_, change) => {
+    const after = change();
+    expect(after).not.toEqual(demo);
+    // The history is saved as JSON-like data, so shared references are gone by then.
+    const entry = structuredClone({ id: "1", at: "", what: "", undoneAt: null, earlier: compare(demo, after) });
+    expect(undo(after, entry)).toEqual(demo);
+  });
+
+  it("says so instead of recording a hold that does nothing", () => {
+    expect(() => holdBatches(["bth_114"])(demo)).toThrow("can no longer be held");
+  });
+});
+
+describe("control chart", () => {
+  const days = buildOverview(demo).defect_trend;
+
+  it("takes the normal rate from before the warning and flags the days above the limit", () => {
+    const chart = buildControlChart(days, "2026-11-27");
+    // By hand: 2 of 72 parts, then 2/72 + 3 * sqrt(2/72 * 70/72 / 12).
+    expect([chart.normal, chart.baselineDays, chart.isBeforeWarning]).toEqual([2.8, 6, true]);
+    expect(chart.points[6].limit).toBe(17);
+    expect(chart.points.filter((p) => p.isAlarm).map((p) => p.date)).toEqual(["2026-11-27", "2026-11-28", "2026-12-01"]);
+  });
+
+  it("uses all days without a warning, and copes with no data", () => {
+    expect(buildControlChart(days).baselineDays).toBe(days.length);
+    expect(buildControlChart([]).points).toEqual([]);
+    const perfect = days.map((d) => ({ ...d, defective: 0 }));
+    expect(buildControlChart(perfect).points.some((p) => p.isAlarm)).toBe(false);
+  });
+});
+
+describe("messages", () => {
+  it("writes the supplier letter from the records, without claiming a cause", () => {
+    const [worst] = lotsWithDefects(demo);
+    expect(worst).toMatchObject({ lotCode: "LOT-AL7075-09B", standsOut: true });
+    const { subject, body } = supplierLetter(demo, worst, "Asha Rao", "2026-12-05");
+    expect(subject).toContain("LOT-AL7075-09B");
+    expect(body).toContain("18 of 60 inspected parts failed (30%). Parts from our other material fail at 4.6%.");
+    expect(body).toContain("In total 765 parts");
+    expect(body).toContain("by 12 December 2026");
+    expect(body).toContain("The cause is not proven yet.");
+    expect(body).toContain("Asha Rao");
+  });
+
+  it("leaves out what an imported plant does not know", () => {
+    const { plant } = importCsv(empty, "log", "batch,result,lot\nB1,fail,L1\nB2,ok,L2");
+    const { body } = supplierLetter(plant, lotsWithDefects(plant)[0], "", "2026-12-05");
+    expect(body).not.toMatch(/Not recorded|Invalid|undefined|₹0/);
+    expect(body).toContain("[Your name]");
+  });
+
+  it("sums up the day, and changes once the stock is on hold", () => {
+    expect(dailySummary(demo, "2026-12-05")).toContain("Do not ship: 3 batches, 435 parts");
+    const held = holdBatches(["bth_115", "bth_116", "bth_119"])(demo).plant;
+    expect(dailySummary(held, "2026-12-05")).toContain("Nothing from it is waiting to ship.");
+    expect(dailySummary(empty, "2026-12-05")).toContain("No lot, machine or supplier stands out.");
   });
 });
 

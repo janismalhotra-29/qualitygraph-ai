@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { updateAction } from "@/engine/changes";
 import { addDays, today } from "@/engine/dates";
 import { servePublicFiles } from "./publicFiles";
 
@@ -49,10 +50,33 @@ it("keeps changes after the browser is closed, until the demo is started again",
 it("does not lose one of two changes made at the same moment", async () => {
   const { store } = await openApp();
   const rename = (from: string) =>
-    store.changePlant(PLANT, (p) => ({ ...p, actions: p.actions.map((a) => (a.id === from ? { ...a, owner: "Asha" } : a)) }));
+    store.changePlant(PLANT, updateAction(from, { owner: "Asha" }));
   await Promise.all([rename("act_f1_01"), rename("act_f1_02")]);
   const owners = (await store.getPlant(PLANT)).actions.map((a) => a.owner);
   expect(owners.filter((o) => o === "Asha")).toHaveLength(2);
+});
+
+it("undoes the newest change first, also after the browser was closed", async () => {
+  const { store } = await openApp();
+  await store.changePlant(PLANT, updateAction("act_f1_01", { owner: "Asha" }));
+  await store.changePlant(PLANT, updateAction("act_f1_02", { owner: "Ravi" }));
+
+  const later = (await openApp()).store;
+  const { history, plant } = await later.getRecords(PLANT);
+  const originalOwner = (await (await fetch(`/plants/${PLANT}.json`)).json()).actions[1].owner;
+  expect(plant.actions[1].owner).toBe("Ravi");
+  await expect(later.undoChange(PLANT, history[0].id)).rejects.toThrow("newest change first");
+  await later.undoChange(PLANT, history[1].id);
+  await later.undoChange(PLANT, history[0].id);
+  const after = await later.getRecords(PLANT);
+  expect(after.plant.actions[1].owner).toBe(originalOwner);
+  expect(after.history.map((e) => e.undoneAt !== null)).toEqual([true, true]);
+});
+
+it("opens records saved before the history existed", async () => {
+  const { store } = await openApp();
+  disk.set(PLANT, { plant: await store.getPlant(PLANT), datedOn: today(), isEdited: true });
+  expect((await (await openApp()).store.getRecords(PLANT)).history).toEqual([]);
 });
 
 it("a failed change is reported and does not block the next one", async () => {

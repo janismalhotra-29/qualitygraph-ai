@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { addInspection, canHold, holdBatches } from "@/engine/changes";
+import { addInspection, canHold, holdBatches, type Change } from "@/engine/changes";
 import { today } from "@/engine/dates";
 import type { Batch, Plant } from "@/engine/types";
 import { readable } from "@/features/overview/summary";
@@ -29,17 +29,17 @@ interface SaveResultProps {
   source: Blob;
   check: PhotoCheck;
   batch: Batch;
-  onChange: (edit: (plant: Plant) => Plant) => Promise<Plant>;
+  plant: Plant;
+  onChange: (change: Change) => Promise<unknown>;
 }
 
 /** The inspector, not the detector, decides what goes on record. */
-export function SaveResult({ source, check, batch, onChange }: SaveResultProps) {
+export function SaveResult({ source, check, batch, plant, onChange }: SaveResultProps) {
   const top = check.detections.at(0);
   const [defect, setDefect] = useState<string>(top?.label ?? DEFECT_TYPES[0]);
   const [inspector, setInspector] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const [saved, setSaved] = useState<{ failed: number; total: number } | null>(null);
-  const [isHeld, setIsHeld] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const save = async (isDefective: boolean) => {
@@ -48,8 +48,8 @@ export function SaveResult({ source, check, batch, onChange }: SaveResultProps) 
     try {
       const photos = await toSavedPhotos(source, check);
       const id = newId("insp");
-      const plant = await onChange((current) =>
-        addInspection(current, {
+      await onChange(
+        addInspection({
           id,
           product_code: `${batch.batch_code}-${id.slice(-4).toUpperCase()}`,
           batch_id: batch.id,
@@ -69,8 +69,7 @@ export function SaveResult({ source, check, batch, onChange }: SaveResultProps) 
             : "The detector marked nothing.",
         })
       );
-      const fromBatch = plant.inspections.filter((i) => i.batch_id === batch.id);
-      setSaved({ total: fromBatch.length, failed: fromBatch.filter((i) => i.is_defective).length });
+      setSavedId(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The result could not be saved.");
     } finally {
@@ -78,22 +77,21 @@ export function SaveResult({ source, check, batch, onChange }: SaveResultProps) 
     }
   };
 
-  const hold = async () => {
-    await onChange((plant) => holdBatches(plant, [batch.id]));
-    setIsHeld(true);
-  };
-
-  if (saved) {
+  // Read from the records, so an undo also takes back what this says.
+  const fromBatch = plant.inspections.filter((i) => i.batch_id === batch.id);
+  if (fromBatch.some((i) => i.id === savedId)) {
+    const failed = fromBatch.filter((i) => i.is_defective).length;
+    const isHeld = batch.dispatch_status === "quarantined";
     return (
       <div role="status" className="rounded border border-ok-line bg-ok-wash p-4">
         <p className="text-base font-semibold">Saved to {batch.batch_code}</p>
         <p className="mt-1 text-sm">
-          {saved.failed} of its {saved.total} inspected parts have now failed.
+          {failed} of its {fromBatch.length} inspected parts have now failed.
           {isHeld && " The batch is on hold and will not ship."}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          {canHold(batch) && !isHeld && saved.failed > 0 && (
-            <button type="button" onClick={() => void hold()} className="qg-btn-signal px-4 py-2 text-sm">
+          {canHold(batch) && failed > 0 && (
+            <button type="button" onClick={() => void onChange(holdBatches([batch.id]))} className="qg-btn-signal px-4 py-2 text-sm">
               Hold this batch
             </button>
           )}

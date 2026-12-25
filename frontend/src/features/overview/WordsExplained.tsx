@@ -4,6 +4,7 @@ const WORDS = [
   { word: "Defect rate", meaning: "Defective parts out of every 100 inspected." },
   { word: "Batches to check", meaning: "Batches that share a suspected lot or machine. They may be fine, but someone should look." },
   { word: "On hold", meaning: "A batch that should not ship until someone has checked it." },
+  { word: "Control chart", meaning: "Shows which days were worse than normal ups and downs. A day above the dashed line needs a reason." },
   { word: "6 times as often", meaning: "Parts from that source fail 6 times as much as all other parts. It is a clue, not proof." },
 ] as const;
 

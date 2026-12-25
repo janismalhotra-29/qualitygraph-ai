@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { useFactory } from "@/context/FactoryContext";
+import type { Change } from "@/engine/changes";
+import type { HistoryEntry } from "@/engine/history";
 import type { Plant } from "@/engine/types";
-import { changePlant, getPlant } from "./plantStore";
+import { changePlant, getRecords } from "./plantStore";
 
 /** The selected plant's records, kept current, and a way to change them. */
 export function usePlant() {
   const { factoryId, refreshTick } = useFactory();
-  const [plant, setPlant] = useState<Plant | null>(null);
+  const [records, setRecords] = useState<{ plant: Plant; history: HistoryEntry[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let stale = false;
-    getPlant(factoryId)
+    getRecords(factoryId)
       .then((next) => {
         if (stale) return;
-        setPlant(next);
+        setRecords(next);
         setError(null);
       })
       .catch((err: Error) => {
@@ -26,10 +28,13 @@ export function usePlant() {
     };
   }, [factoryId, refreshTick, attempt]);
 
+  // Until the newly selected plant has loaded, the previous one must not show.
+  const current = records?.plant.factory.id === factoryId ? records : null;
   return {
-    plant: plant?.factory.id === factoryId ? plant : null,
+    plant: current?.plant ?? null,
+    history: current?.history ?? [],
     error,
     retry: () => setAttempt((n) => n + 1),
-    change: useCallback((edit: (plant: Plant) => Plant) => changePlant(factoryId, edit), [factoryId]),
+    change: useCallback((change: Change) => changePlant(factoryId, change), [factoryId]),
   };
 }

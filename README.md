@@ -40,6 +40,9 @@ flowchart LR
 - **One set of records.** Every number on every page is computed from the same plant records, so pages cannot disagree. A saved photo check or an import shows up everywhere at once.
 - **Same answers as the Python service.** `frontend/src/engine` replaces the calculations of the FastAPI service in `backend/`. `engineParity.test.ts` compares both on the demo plants, for every lot, machine, supplier, shift and defect type.
 - **Early warning.** The dashboard replays the records day by day to find the first day from which they kept pointing at today's suspect, and counts what was made from it afterwards.
+- **One way to change records.** Every change is a named function in `engine/changes.ts` that returns a new plant. `plantStore.changePlant` saves it, compares before and after, and adds it to the history, so every new feature gets saving, a history entry and undo for free.
+- **Control chart.** A Shewhart p-chart with three-sigma limits. The normal rate comes from the days before the first warning.
+- **Messages.** `engine/messages.ts` writes the daily summary and the supplier letter from the records. The app only opens WhatsApp or email; a person sends.
 - **A link is not a cause.** The app names what bad parts share and offers a swap test to prove it.
 
 Limits to know about: records live in one browser on one device (use "Download all records" as a backup), so several people cannot share them yet. That needs a shared server and sign-in. `lib/api.ts` is the one place to connect it, and `backend/` is a starting point. The website no longer calls `backend/`.
@@ -155,7 +158,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The **Guided tour** (play) button in the top bar tells the whole story in six steps.
+Open `http://localhost:3000`. The **Guided tour** (play) button in the top bar tells the whole story in seven steps.
 
 ---
 

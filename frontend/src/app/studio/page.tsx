@@ -141,13 +141,14 @@ export default function CheckPartPage() {
           {photos.length > 1 && <PhotoList photos={photos} selectedId={selectedId} onSelect={setSelectedId} />}
           {photo?.check ? (
             <CheckResult photoUrl={photo.url} check={photo.check}>
-              {batch ? (
+              {plant && batch ? (
                 <SaveResult
                   // Starts fresh for another photo or batch.
                   key={`${photo.url}-${batch.id}`}
                   source={photo.source}
                   check={photo.check}
                   batch={batch}
+                  plant={plant}
                   onChange={change}
                 />
               ) : (

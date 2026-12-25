@@ -1,22 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { ControlChartView } from "./ControlChartView";
 import { RateBars } from "./RateBars";
 import { SharedFactorsView } from "./SharedFactorsView";
 import { readable } from "./summary";
 import { TrendView } from "./TrendView";
 import type { Overview, RiskFactor } from "./types";
 
-type View = "trend" | "types" | "factors";
+type View = "trend" | "control" | "types" | "factors";
 
 const VIEWS: ReadonlyArray<{ id: View; label: string }> = [
   { id: "trend", label: "Over time" },
+  { id: "control", label: "Control chart" },
   { id: "types", label: "By defect type" },
   { id: "factors", label: "What bad parts share" },
 ];
 
+interface LookCloserProps {
+  overview: Overview;
+  factors: RiskFactor[];
+  warningDay: string | undefined;
+}
+
 /** One chart at a time. Each tab answers a single question. */
-export function LookCloser({ overview, factors }: { overview: Overview; factors: RiskFactor[] }) {
+export function LookCloser({ overview, factors, warningDay }: LookCloserProps) {
   const [view, setView] = useState<View>("trend");
   const mix = overview.defect_distribution;
 
@@ -54,6 +62,7 @@ export function LookCloser({ overview, factors }: { overview: Overview; factors:
       </div>
       <div id="closer-panel" role="tabpanel" aria-labelledby={`closer-${view}`} className="p-5">
         {view === "trend" && <TrendView trend={overview.defect_trend} />}
+        {view === "control" && <ControlChartView days={overview.defect_trend} warningDay={warningDay} />}
         {view === "factors" && <SharedFactorsView factors={factors} />}
         {view === "types" &&
           (mix.length === 0 ? (

@@ -1,6 +1,7 @@
 import { traceBlastRadius, type SourceType } from "@/engine/blastRadius";
 import * as changes from "@/engine/changes";
-import { daysBetween, moveDates, today } from "@/engine/dates";
+import type { Change } from "@/engine/changes";
+import { daysBetween, moveDates } from "@/engine/dates";
 import { concludeExperiment, planExperiment, type ExperimentOutcome, type ExperimentRequest } from "@/engine/experiments";
 import { buildGraph } from "@/engine/graph";
 import { findAffectedBatches } from "@/engine/impact";
@@ -11,7 +12,7 @@ import { buildReport } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
 import { runScenario, type ScenarioRequest } from "@/engine/scenarios";
 import type { Action, BatchStatus, Investigation, Plant } from "@/engine/types";
-import { changePlant, getPlant, listPlants, newId } from "./plantStore";
+import { changePlant, getPlant, listPlants, newId, now } from "./plantStore";
 
 /**
  * Answers the pages' requests from the plant records on this device. Requests
@@ -28,7 +29,7 @@ export function mediaUrl(path?: string | null): string {
 }
 
 type Answer = (plant: Plant, query: URLSearchParams, id: string) => unknown;
-type Change<Body> = (plant: Plant, body: Body, id: string) => { plant: Plant; answer: unknown };
+type Write<Body> = (plant: Plant, body: Body, id: string) => ReturnType<Change> & { answer: unknown };
 
 const READS: Array<[RegExp, Answer]> = [
   [/^\/api\/factory\/([^/]+)\/context$/, describePlant],
@@ -74,15 +75,15 @@ const READS: Array<[RegExp, Answer]> = [
   [/^\/api\/scenarios$/, (plant) => [...plant.scenarios].reverse()],
 ];
 
-const write = <Body>(method: string, path: RegExp, change: Change<Body>) => ({
+const write = <Body>(method: string, path: RegExp, change: Write<Body>) => ({
   method,
   path,
-  change: change as Change<unknown>,
+  change: change as Write<unknown>,
 });
 
 const WRITES = [
   write<Partial<Action>>("PATCH", /^\/api\/actions\/([^/]+)$/, (plant, { status, notes }, id) => ({
-    plant: changes.updateAction(plant, id, { ...(status && { status }), ...(notes && { notes }) }),
+    ...changes.updateAction(id, { ...(status && { status }), ...(notes && { notes }) })(plant),
     answer: { id, status },
   })),
   write<Omit<Action, "id" | "status">>("POST", /^\/api\/actions$/, (plant, body) => {
@@ -96,10 +97,10 @@ const WRITES = [
       notes: body.notes,
       status: "pending",
     };
-    return { plant: changes.addAction(plant, action), answer: action };
+    return { ...changes.addAction(action)(plant), answer: action };
   }),
   write<{ investigation_status: BatchStatus }>("PATCH", /^\/api\/batches\/([^/]+)\/status$/, (plant, body, id) => ({
-    plant: changes.setBatchStatus(plant, id, body.investigation_status),
+    ...changes.setBatchStatus(id, body.investigation_status)(plant),
     answer: { batch_id: id, investigation_status: body.investigation_status },
   })),
   write<Pick<Investigation, "title" | "summary" | "priority" | "suspected_factor_type" | "suspected_factor_id">>(
@@ -116,26 +117,24 @@ const WRITES = [
         status: "investigating",
         created_at: now(),
       };
-      return { plant: changes.addInvestigation(plant, investigation), answer: investigation };
+      return { ...changes.addInvestigation(investigation)(plant), answer: investigation };
     }
   ),
   write<ExperimentRequest>("POST", /^\/api\/experiments\/generate$/, (plant, body) => {
     const experiment = planExperiment(plant, body, newId("exp"), now());
-    return { plant: changes.addExperiment(plant, experiment), answer: experiment };
+    return { ...changes.addExperiment(experiment)(plant), answer: experiment };
   }),
   write<ExperimentOutcome>("POST", /^\/api\/experiments\/([^/]+)\/outcome$/, (plant, body, id) => {
     const { group_a_tested, group_a_defects, group_b_tested, group_b_defects, outcome_notes } = body;
     const outcome = { group_a_tested, group_a_defects, group_b_tested, group_b_defects, outcome_notes };
-    const next = changes.updateExperiment(plant, id, (e) => concludeExperiment(e, outcome, now()));
-    return { plant: next, answer: next.experiments.find((e) => e.id === id) };
+    const done = changes.updateExperiment(id, (e) => concludeExperiment(e, outcome, now()))(plant);
+    return { ...done, answer: done.plant.experiments.find((e) => e.id === id) };
   }),
   write<ScenarioRequest>("POST", /^\/api\/scenarios\/run$/, (plant, body) => {
     const scenario = runScenario(plant, body, newId("scn"));
-    return { plant: { ...plant, scenarios: [...plant.scenarios, scenario] }, answer: scenario };
+    return { ...changes.addScenario(scenario)(plant), answer: scenario };
   }),
 ];
-
-const now = () => `${today()}T${new Date().toTimeString().slice(0, 8)}`;
 
 const decodeId = (path: string, pattern: RegExp) => decodeURIComponent(path.match(pattern)?.[1] ?? "");
 
@@ -168,9 +167,9 @@ async function respond(path: string, init?: RequestInit): Promise<unknown> {
       const { factory_id: plantId, ...body } = JSON.parse(String(init?.body));
       let answer: unknown;
       await changePlant(plantId, (plant) => {
-        const result = route.change(plant, body, decodeId(pathname, route.path));
-        answer = result.answer;
-        return result.plant;
+        const { answer: result, ...changed } = route.change(plant, body, decodeId(pathname, route.path));
+        answer = result;
+        return changed;
       });
       return answer;
     }

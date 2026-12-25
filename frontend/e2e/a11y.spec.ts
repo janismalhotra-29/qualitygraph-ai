@@ -8,6 +8,7 @@ const ALL_ROUTES = [
   "/experiments",
   "/factories",
   "/graph",
+  "/history",
   "/impact",
   "/import",
   "/inspections",
@@ -18,6 +19,7 @@ const ALL_ROUTES = [
   "/reports",
   "/root-cause",
   "/studio",
+  "/supplier-letter",
   "/suppliers",
 ];
 
@@ -109,13 +111,37 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByText("19 of its 61 inspected parts were defective")).toBeVisible();
     await expect(page.getByRole("button", { name: "Clear BTH-2026-119 after inspection" })).toBeVisible();
     await page.getByRole("button", { name: /^Hold all 2/ }).click();
-    await expect(page.getByText("2 batches on hold.")).toBeVisible();
+    await expect(page.getByText("2 batches on hold")).toBeVisible();
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByRole("button", { name: /^Hold all 2/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Start the demo again" }).click();
     await page.getByRole("button", { name: "Start again" }).click();
     await expect(page.getByText("18 of its 60 inspected parts were defective")).toBeVisible();
+  });
+
+  test("The history undoes a change, and the letter and summary follow the records", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Share summary" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue(/Do not ship: 3 batches/);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("tab", { name: "Control chart" }).click();
+    await expect(page.getByText(/^3 days set off the alarm/)).toBeVisible();
+    await page.getByRole("button", { name: /^Hold all 3/ }).click();
+
+    await page.goto("/history");
+    await expect(page.getByText("3 batches on hold")).toBeVisible();
+    await page.locator("main").getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator("main").getByText(/^Undone/)).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /^Hold all 3/ })).toBeVisible();
+
+    await page.goto("/supplier-letter");
+    const letter = page.getByLabel("Text of the letter");
+    await expect(letter).toHaveValue(/18 of 60 inspected parts failed/);
+    await page.getByLabel("Your name").fill("Asha Rao");
+    await expect(letter).toHaveValue(/Asha Rao/);
+    await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /Asha%20Rao/);
   });
 
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {

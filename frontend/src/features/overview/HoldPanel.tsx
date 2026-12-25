@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { canHold, holdBatches, releaseBatch } from "@/engine/changes";
+import { canHold, holdBatches, releaseBatch, type Change } from "@/engine/changes";
 import { roughRupees } from "@/engine/money";
 import { unitsAndValue } from "@/engine/suspect";
-import type { Batch, DispatchStatus, Plant } from "@/engine/types";
+import type { Batch, DispatchStatus } from "@/engine/types";
 
 const WHERE: Record<DispatchStatus, string> = {
   awaiting_dispatch: "Ready to ship",
@@ -20,31 +19,17 @@ interface HoldPanelProps {
   /** Name of the suspect, or null when the list is every batch still marked for a check. */
   source: string | null;
   batches: Batch[];
-  onChange: (edit: (plant: Plant) => Plant) => Promise<unknown>;
+  onChange: (change: Change) => Promise<unknown>;
 }
 
 /** Stops suspect stock from shipping, in one click. */
 export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
-  const [undo, setUndo] = useState<{ text: string; before: Batch[] } | null>(null);
   const rows = [...batches].sort((a, b) => ORDER.indexOf(a.dispatch_status) - ORDER.indexOf(b.dispatch_status));
   const holdable = rows.filter(canHold);
   const shipped = unitsAndValue(rows.filter((b) => b.dispatch_status === "dispatched"));
   const stoppable = unitsAndValue(holdable);
 
-  const apply = async (text: string, changed: Batch[], edit: (plant: Plant) => Plant) => {
-    await onChange(edit);
-    setUndo({ text, before: changed });
-  };
-  const hold = (chosen: Batch[]) => {
-    const what = chosen.length === 1 ? chosen[0].batch_code : `${chosen.length} batches`;
-    return apply(`${what} on hold.`, chosen, (plant) => holdBatches(plant, chosen.map((b) => b.id)));
-  };
-  const revert = async () => {
-    if (!undo) return;
-    const before = new Map(undo.before.map((b) => [b.id, b]));
-    await onChange((plant) => ({ ...plant, batches: plant.batches.map((b) => before.get(b.id) ?? b) }));
-    setUndo(null);
-  };
+  const hold = (chosen: Batch[]) => void onChange(holdBatches(chosen.map((b) => b.id)));
 
   return (
     <section aria-labelledby="hold-heading" className="qg-panel p-5">
@@ -59,20 +44,9 @@ export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
           </p>
         </div>
         {holdable.length > 1 && (
-          <button type="button" onClick={() => void hold(holdable)} className="qg-btn-signal px-4 py-2 text-sm">
+          <button type="button" onClick={() => hold(holdable)} className="qg-btn-signal px-4 py-2 text-sm">
             Hold all {holdable.length} ({roughRupees(stoppable.value)})
           </button>
-        )}
-      </div>
-
-      <div role="status">
-        {undo && (
-          <p className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded bg-ok-wash px-3 py-2 text-sm">
-            {undo.text}
-            <button type="button" onClick={() => void revert()} className="cursor-pointer font-semibold text-link hover:underline">
-              Undo
-            </button>
-          </p>
         )}
       </div>
 
@@ -95,7 +69,7 @@ export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
                 {canHold(batch) && (
                   <button
                     type="button"
-                    onClick={() => void hold([batch])}
+                    onClick={() => hold([batch])}
                     aria-label={`Hold ${batch.batch_code}`}
                     className="qg-btn-quiet w-20 py-1.5 text-xs"
                   >
@@ -105,9 +79,7 @@ export function HoldPanel({ source, batches, onChange }: HoldPanelProps) {
                 {batch.dispatch_status === "quarantined" && (
                   <button
                     type="button"
-                    onClick={() =>
-                      void apply(`${batch.batch_code} cleared and ready to ship.`, [batch], (plant) => releaseBatch(plant, batch.id))
-                    }
+                    onClick={() => void onChange(releaseBatch(batch.id))}
                     aria-label={`Clear ${batch.batch_code} after inspection`}
                     className="qg-btn-quiet w-20 py-1.5 text-xs"
                   >

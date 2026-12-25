@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { Camera, FileSpreadsheet } from "lucide-react";
-import { updateAction } from "@/engine/changes";
+import { updateAction, type Change } from "@/engine/changes";
 import { shortDate } from "@/engine/dates";
 import { buildOverview } from "@/engine/overview";
 import { analyzeRootCause } from "@/engine/rootCause";
@@ -14,6 +14,7 @@ import { FloorPlan } from "./FloorPlan";
 import { HoldPanel } from "./HoldPanel";
 import { LookCloser } from "./LookCloser";
 import { ReplayStrip } from "./ReplayStrip";
+import { ShareSummary } from "./ShareSummary";
 import { shortLabel } from "./summary";
 import type { MachineDefects, Overview } from "./types";
 import { useReplay } from "./useReplay";
@@ -31,7 +32,7 @@ const MAX_MACHINES = 8;
 
 interface DashboardProps {
   plant: Plant;
-  onChange: (edit: (plant: Plant) => Plant) => Promise<unknown>;
+  onChange: (change: Change) => Promise<unknown>;
 }
 
 /** Reads top to bottom: what to check first, since when, what to stop, who does what, and the detail. */
@@ -59,6 +60,7 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
+          <ShareSummary plant={plant} />
           <Link href="/import" className="qg-btn-quiet inline-flex items-center gap-2 px-4 py-2 text-sm">
             <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
             Import from Excel
@@ -87,10 +89,10 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
         />
         <ActionList
           actions={plant.actions}
-          onAdvance={(id, status) => void onChange((p) => updateAction(p, id, { status: NEXT_STATUS[status] ?? "pending" }))}
+          onAdvance={(id, status) => void onChange(updateAction(id, { status: NEXT_STATUS[status] ?? "pending" }))}
         />
       </div>
-      {kpis.total_inspected > 0 && <LookCloser overview={shown.overview} factors={shown.factors} />}
+      {kpis.total_inspected > 0 && <LookCloser overview={shown.overview} factors={shown.factors} warningDay={warning?.day} />}
       <WordsExplained />
     </div>
   );

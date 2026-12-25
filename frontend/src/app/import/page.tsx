@@ -29,7 +29,8 @@ interface OpenedFile extends SheetFile {
 }
 
 export default function ImportPage() {
-  const { plant, change } = usePlant();
+  const { plant, history, change } = usePlant();
+  const wasUndone = Boolean(history.at(-1)?.undoneAt);
   const [kind, setKind] = useState<SheetKind>("log");
   const [file, setFile] = useState<OpenedFile | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
@@ -71,7 +72,7 @@ export default function ImportPage() {
       let result: ImportResult | undefined;
       await change((current) => {
         result = tryImport(current, kind, mapping, file);
-        return result.plant;
+        return { plant: result.plant, what: `${countRows(result.added)} imported from ${file.name}` };
       });
       if (result) setImported({ added: result.added, skipped: result.issues.length });
       setFile(null);
@@ -118,7 +119,7 @@ export default function ImportPage() {
         </p>
       )}
       <div role="status">
-        {imported && (
+        {imported && !wasUndone && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ok-line bg-ok-wash p-4 text-sm">
             <p>
               <strong>{countRows(imported.added)} added.</strong>{" "}
