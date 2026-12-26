@@ -38,16 +38,11 @@ export const smoothstep = (from: number, to: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/**
- * How scrolling is spent, as [scroll position, story progress]. Going in is the
- * moment that matters, so it gets far more scroll than its share of the story.
- */
+/** How scrolling is spent, as [scroll position, story progress]. */
 const PACE: ReadonlyArray<readonly [scroll: number, story: number]> = [
   [0, 0],
-  [0.13, 0.1],
-  [0.22, 0.18],
-  [0.31, 0.24],
-  [0.69, 0.6],
+  [0.2, 0.24],
+  [0.64, 0.6],
   [0.86, 0.82],
   [1, 1],
 ];
@@ -62,13 +57,13 @@ function interpolate(points: ReadonlyArray<readonly [number, number]>, at: numbe
 /** The hands-free tour, as [seconds, story progress]. One click plays the whole story. */
 const TOUR: ReadonlyArray<readonly [seconds: number, story: number]> = [
   [0, 0],
-  [4, 0.1],
-  [6.5, 0.18],
-  [8.5, 0.24],
-  [18, 0.6],
-  [20, 0.68],
-  [23.5, 0.8],
-  [28, 0.97],
+  // Sets off at once: the first metres are slow in the story itself.
+  [0.6, 0.05],
+  [4.5, 0.24],
+  [13, 0.6],
+  [14.5, 0.68],
+  [17.5, 0.8],
+  [21, 0.97],
 ];
 export const TOUR_SECONDS = TOUR[TOUR.length - 1][0];
 export const tourAt = (seconds: number) =>
@@ -135,9 +130,7 @@ const sampleVec = (track: VecTrack, at: number): Vec3 => [
 const ENGINEER_Z: Track = [
   [0, 13],
   [0.004, 13],
-  // Waits in front of the doors until they are open.
-  [0.115, 4.4],
-  [0.175, 4.4],
+  // Walks straight in: the doors open on the way.
   [0.24, -1],
   [0.6, -30],
   [0.68, -32.35],
@@ -220,7 +213,7 @@ export function headlineAimX(clearTo: number, tanHalfWidth: number): number {
 }
 
 /** 0 = closed, 1 = fully open. */
-export const doorOpeningAt = (p: number) => smoothstep(0.1, 0.18, p);
+export const doorOpeningAt = (p: number) => smoothstep(0.03, 0.13, p);
 /** 0 = blue hour outside, 1 = under the hall lights. */
 export const indoorsAt = (p: number) => smoothstep(0.17, 0.3, p);
 /** Position of the scanning light across the part. */

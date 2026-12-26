@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tourAt } from "./timeline";
 
 const TAKES_OVER = ["wheel", "touchstart", "keydown"] as const;
+/** Long enough to read the caption of a still. */
+const STILL_MS = 4000;
 const JUMP_SECONDS = { min: 1, max: 3, wholeWay: 6 } as const;
 /** The headline leaves once the engineer has set off. */
 const SETS_OFF_AT = 0.045;
@@ -16,6 +18,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
   const [stageIndex, setStageIndex] = useState(0);
   const [underway, setUnderway] = useState(false);
   const cancelTravel = useRef<(() => void) | null>(null);
+  const isTouring = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -40,11 +43,13 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
   // Falling back to stills removes the long scroll area. Stay on the same stage
   // instead of being dropped into whatever slides up from below.
   const wasEnabled = useRef(enabled);
+  const resumeTour = useRef(false);
   useLayoutEffect(() => {
     const midWalk = progress.current > 0 && progress.current < 1;
     if (wasEnabled.current && !enabled && midWalk) {
+      resumeTour.current = isTouring.current;
       cancelTravel.current?.();
-      window.scrollTo({ top: runway.current?.offsetTop ?? 0, behavior: "instant" });
+      runway.current?.scrollIntoView({ behavior: "instant" });
     }
     wasEnabled.current = enabled;
   }, [enabled, runway]);
@@ -64,6 +69,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
         cancelAnimationFrame(frame);
         for (const type of TAKES_OVER) window.removeEventListener(type, stop);
         cancelTravel.current = null;
+        isTouring.current = false;
       };
       const step = (now: number) => {
         const elapsed = Math.min(seconds, Math.max(0, now - started) / 1000);
@@ -78,14 +84,46 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
     [runway]
   );
 
+  const showStill = useCallback((index: number) => {
+    progress.current = STAGES[index].focus;
+    setStageIndex(index);
+    setUnderway(index > 0);
+  }, []);
+
+  /** The tour without the moving scene: one still after the other, starting with the next one. */
+  const playStills = useCallback(() => {
+    cancelTravel.current?.();
+    let timer = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      for (const type of TAKES_OVER) window.removeEventListener(type, stop);
+      cancelTravel.current = null;
+    };
+    const next = () => {
+      const index = stageIndexAt(progress.current) + 1;
+      if (index < STAGES.length) showStill(index);
+      if (index < STAGES.length - 1) timer = window.setTimeout(next, STILL_MS);
+      else stop();
+    };
+    for (const type of TAKES_OVER) window.addEventListener(type, stop, { passive: true });
+    cancelTravel.current = stop;
+    next();
+  }, [showStill]);
+
+  // The device turned out too slow in the middle of the tour. The story goes on where it was.
+  useEffect(() => {
+    if (enabled || !resumeTour.current) return;
+    resumeTour.current = false;
+    playStills();
+  }, [enabled, playStills]);
+
   /** Goes straight to one stage. */
   const travelTo = useCallback(
     (index: number) => {
       const target = STAGES[index].focus;
       if (!enabled) {
-        progress.current = target;
-        setStageIndex(index);
-        setUnderway(index > 0);
+        cancelTravel.current?.();
+        showStill(index);
         return;
       }
       const from = progress.current;
@@ -93,14 +131,15 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       const seconds = Math.min(JUMP_SECONDS.max, Math.max(JUMP_SECONDS.min, wanted));
       play(seconds, (elapsed) => from + (target - from) * smoothstep(0, seconds, elapsed));
     },
-    [enabled, play]
+    [enabled, play, showStill]
   );
 
-  /** Plays the whole story from the yard to the trace. Without the moving scene, shows the next still. */
+  /** Plays the whole story from the yard to the trace. */
   const startTour = useCallback(() => {
-    if (enabled) play(TOUR_SECONDS, tourAt);
-    else travelTo(1);
-  }, [enabled, play, travelTo]);
+    if (!enabled) return playStills();
+    play(TOUR_SECONDS, tourAt);
+    isTouring.current = true;
+  }, [enabled, play, playStills]);
 
   return { progress, stageIndex, underway, travelTo, startTour };
 }

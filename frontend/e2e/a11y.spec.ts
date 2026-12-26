@@ -304,6 +304,15 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.locator("canvas")).toHaveCount(0);
   });
 
+  test("Without 3D, the walk shows the stills one after the other", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Walk into the plant" }).click();
+    for (const title of ["On the shop floor", "At the inspection cell", "Back to the source"]) {
+      await expect(page.getByText(title)).toBeVisible();
+    }
+  });
+
   test("Trace names the selected plant's own suspects", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });
