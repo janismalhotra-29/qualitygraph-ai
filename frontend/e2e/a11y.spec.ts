@@ -304,6 +304,14 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.locator("canvas")).toHaveCount(0);
   });
 
+  test("Phones get stills made for their shape", async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const shown = await page.locator('[aria-label="Plant walkthrough"] img').first().evaluate((img: HTMLImageElement) => img.currentSrc);
+    expect(shown).toContain("approach-phone.webp");
+  });
+
   test("Without 3D, the walk shows the stills one after the other", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/", { waitUntil: "networkidle" });

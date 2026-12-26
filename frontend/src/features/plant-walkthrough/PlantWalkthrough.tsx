@@ -65,16 +65,18 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     >
       <div className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))] min-h-[30rem] overflow-hidden">
         {STAGES.map((stage, i) => (
-          <img
-            key={stage.id}
-            src={`/walkthrough/${stage.id}.webp`}
-            alt=""
-            loading={i === 0 ? "eager" : "lazy"}
-            fetchPriority={i === 0 ? "high" : "auto"}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-              i === stageIndex ? "opacity-100" : "opacity-0"
-            }`}
-          />
+          <picture key={stage.id}>
+            <source media="(orientation: portrait)" srcSet={`/walkthrough/${stage.id}-phone.webp`} />
+            <img
+              src={`/walkthrough/${stage.id}.webp`}
+              alt=""
+              loading={i === 0 ? "eager" : "lazy"}
+              fetchPriority={i === 0 ? "high" : "auto"}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+                i === stageIndex ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </picture>
         ))}
         {live && (
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
