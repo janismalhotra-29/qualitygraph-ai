@@ -8,7 +8,7 @@ import { useFactory } from "@/context/FactoryContext";
 import type { Factory } from "@/engine/types";
 import { isBuiltIn, removeChanges } from "@/lib/plantStore";
 
-const dataLabel = (f: Factory) => (f.is_demo ? "Demo data" : "Your data");
+const dataLabel = (f: Factory) => (f.source ? "Real data" : f.is_demo ? "Demo data" : "Your data");
 
 const COLUMNS: Column<Factory>[] = [
   { id: "name", label: "Plant", value: (f) => f.name },
@@ -44,6 +44,17 @@ export default function PlantsPage() {
           <DetailSection title="Plant">
             <DetailRow label="Makes" value={f.industry} />
             <DetailRow label="Location" value={f.location} />
+            {f.source && <DetailRow label="Recorded" value={f.source.period} />}
+            {f.source && (
+              <DetailRow
+                label="Source"
+                value={
+                  <a href={f.source.url} target="_blank" rel="noreferrer" className="text-link hover:underline">
+                    {f.source.credit}
+                  </a>
+                }
+              />
+            )}
             <DetailRow label="Selected now" value={f.id === factoryId ? "Yes" : "No"} />
           </DetailSection>
         ),

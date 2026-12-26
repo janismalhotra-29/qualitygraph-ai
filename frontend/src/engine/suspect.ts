@@ -24,7 +24,7 @@ const isCandidate = (f: RankedFactor): f is Suspect => (KINDS as string[]).inclu
  */
 export function standsOut(factor: RankedFactor, factors: RankedFactor[]): boolean {
   const compared = factors.filter(isCandidate).length;
-  return factor.relative_risk >= MIN_RELATIVE_RISK && factor.p_value * compared < MAX_FALSE_ALARM;
+  return factor.relative_risk >= MIN_RELATIVE_RISK && factor.cautious_p_value * compared < MAX_FALSE_ALARM;
 }
 
 /** The one source to check first, or nothing when the numbers do not single one out. */
@@ -59,6 +59,15 @@ export const plantOn = (plant: Plant, day: string): Plant => ({
 
 export const productionDays = (plant: Plant): string[] =>
   [...new Set([...plant.batches.map((b) => b.production_date), ...plant.inspections.map((i) => i.inspection_date)])].sort();
+
+/** At most `limit` of the days, evenly spread, always with the last one and the day of the warning. */
+export function replaySteps(days: string[], warningDay: string | undefined, limit = 60): string[] {
+  if (days.length <= limit) return days;
+  const step = days.length / limit;
+  const chosen = new Set(Array.from({ length: limit }, (_, i) => days[Math.round((i + 1) * step) - 1]));
+  if (warningDay) chosen.add(warningDay);
+  return [...chosen].sort();
+}
 
 export interface EarlyWarning {
   /** First day from which the data kept pointing at today's suspect. */

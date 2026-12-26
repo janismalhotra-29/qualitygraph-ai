@@ -11,7 +11,7 @@ import { buildReport } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
 import { runScenario, type ScenarioRequest } from "@/engine/scenarios";
 import type { Action, BatchStatus, Investigation, Plant } from "@/engine/types";
-import { changePlant, getPlant, isBuiltIn, listPlants, newId, now } from "./plantStore";
+import { changePlant, getPlant, listPlants, newId, now } from "./plantStore";
 
 /**
  * Answers the pages' requests from the plant records on this device. Requests
@@ -125,7 +125,7 @@ const decodeId = (path: string, pattern: RegExp) => decodeURIComponent(path.matc
 
 /** Similar-looking defects were compared once by an image model, for the demo photos only. */
 async function readSimilarDefects(plant: Plant, path: string): Promise<unknown> {
-  if (!isBuiltIn(plant.factory.id)) return [];
+  if (!plant.factory.is_demo) return [];
   const response = await fetch(`/plants/${encodeURIComponent(plant.factory.id)}.dna.json`);
   if (!response.ok) throw new Error("The defect comparison could not be loaded.");
   const saved = await response.json();

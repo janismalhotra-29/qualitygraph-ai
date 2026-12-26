@@ -6,8 +6,9 @@ import { Camera, FileSpreadsheet } from "lucide-react";
 import { updateAction, type Change } from "@/engine/changes";
 import { shortDate } from "@/engine/dates";
 import { buildOverview } from "@/engine/overview";
+import { findOneSidedRecords } from "@/engine/recordCheck";
 import { analyzeRootCause } from "@/engine/rootCause";
-import { batchesFrom, findEarlyWarning, findSuspect, plantOn, productionDays, unitsAndValue } from "@/engine/suspect";
+import { batchesFrom, findEarlyWarning, findSuspect, plantOn, productionDays, replaySteps, unitsAndValue } from "@/engine/suspect";
 import type { Plant } from "@/engine/types";
 import { ActionList } from "./ActionList";
 import { FloorPlan } from "./FloorPlan";
@@ -40,7 +41,8 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
   const { factory } = plant;
   const today = useMemo(() => summarize(plant), [plant]);
   const warning = useMemo(() => findEarlyWarning(plant), [plant]);
-  const days = useMemo(() => productionDays(plant), [plant]);
+  const oneSided = useMemo(() => findOneSidedRecords(plant), [plant]);
+  const days = useMemo(() => replaySteps(productionDays(plant), warning?.day), [plant, warning]);
   const replay = useReplay(days, warning?.day);
   const shown = useMemo(() => (replay.day ? summarize(plantOn(plant, replay.day)) : today), [plant, replay.day, today]);
   const { factory_health: health, kpis } = today.overview;
@@ -58,6 +60,14 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
             {health.latest_inspection_date && `, last inspection ${shortDate(health.latest_inspection_date)}`}
             {factory.is_demo && ". Demo data"}
           </p>
+          {factory.source && (
+            <p className="mt-1 max-w-3xl text-sm">
+              <strong className="font-semibold">Real records, {factory.source.period}.</strong>{" "}
+              <a href={factory.source.url} target="_blank" rel="noreferrer" className="text-link underline">
+                {factory.source.credit}
+              </a>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-3">
           <ShareSummary plant={plant} />
@@ -72,6 +82,15 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
         </div>
       </div>
 
+      {oneSided && (
+        <div role="note" className="rounded-md border border-warn-line bg-warn-wash p-4 text-sm">
+          <p className="font-semibold text-warn">Were good parts still written down after {shortDate(oneSided.lastGood)}?</p>
+          <p className="mt-1 max-w-3xl">
+            All {oneSided.parts} parts recorded since then are bad. If good ones were left out, the numbers below are too high.
+            Remove those rows from your sheet and import it again.
+          </p>
+        </div>
+      )}
       <VerdictBand
         overview={shown.overview}
         factors={shown.factors}

@@ -1,5 +1,7 @@
 import { indexPlant, rankInvestigations, tally } from "./plantIndex";
+import { analyzeRootCause } from "./rootCause";
 import { percent, round, sum } from "./stats";
+import { findSuspect } from "./suspect";
 import type { Batch, BatchStatus, Plant } from "./types";
 
 export const STATUS_LABELS: Record<BatchStatus, string> = {
@@ -24,6 +26,9 @@ export function findAffectedBatches(plant: Plant, requested: ImpactFocus = {}) {
   const machine = focus.machineId ? index.machines.get(focus.machineId) : undefined;
   const supplier = focus.supplierId ? index.suppliers.get(focus.supplierId) : undefined;
 
+  // Every imported batch starts as "needs inspection". While most still say so, the mark singles nothing out.
+  const isUntouched = plant.batches.filter((b) => b.investigation_status === "needs_inspection").length > plant.batches.length / 2;
+
   const rows = [...plant.batches]
     .sort((a, b) => b.production_date.localeCompare(a.production_date))
     .flatMap((batch) => {
@@ -39,16 +44,17 @@ export function findAffectedBatches(plant: Plant, requested: ImpactFocus = {}) {
         score += 35;
       }
       if (supplier && origin.supplier?.id === supplier.id && batch.material_lot_id !== lot?.id) {
-        reasons.push(`Another lot from ${supplier.name} (${origin.lot?.lot_code})`);
+        reasons.push(origin.lot ? `Another lot from ${supplier.name} (${origin.lot.lot_code})` : `Material from ${supplier.name}`);
         score += 20;
       }
-      if (reasons.length === 0 && batch.investigation_status !== "cleared_after_inspection") {
+      const { total, defective } = tally(index.inspectionsOf(batch));
+      const isMarked = batch.investigation_status !== "needs_inspection" || !isUntouched || !(lot || machine || supplier);
+      if (reasons.length === 0 && batch.investigation_status !== "cleared_after_inspection" && isMarked) {
         reasons.push(`Marked "${STATUS_LABELS[batch.investigation_status]}"`);
         score += 25;
       }
       if (reasons.length === 0) return [];
 
-      const { total, defective } = tally(index.inspectionsOf(batch));
       return [
         {
           batch_id: batch.id,
@@ -107,15 +113,17 @@ export function findAffectedBatches(plant: Plant, requested: ImpactFocus = {}) {
   };
 }
 
-/** Without a request, follows the most urgent investigation, then adds the lot's supplier and its worst machine. */
+/** Without a request, follows the most urgent investigation, or else the suspect of the dashboard. Then adds the lot's supplier and its worst machine. */
 function resolveFocus(plant: Plant, requested: ImpactFocus): ImpactFocus {
   const focus = { ...requested };
   if (!focus.lotId && !focus.machineId && !focus.supplierId) {
     const [top] = rankInvestigations(plant);
-    const id = top?.suspected_factor_id ?? undefined;
-    if (top?.suspected_factor_type === "material_lot") focus.lotId = id;
-    else if (top?.suspected_factor_type === "machine") focus.machineId = id;
-    else if (top?.suspected_factor_type === "supplier") focus.supplierId = id;
+    const suspect = top?.suspected_factor_id ? undefined : findSuspect(analyzeRootCause(plant).ranked_factors);
+    const kind = suspect?.dimension ?? top?.suspected_factor_type;
+    const id = suspect?.factor_id ?? top?.suspected_factor_id ?? undefined;
+    if (kind === "material_lot") focus.lotId = id;
+    else if (kind === "machine") focus.machineId = id;
+    else if (kind === "supplier") focus.supplierId = id;
   }
   const lot = plant.lots.find((l) => l.id === focus.lotId);
   if (!lot) return focus;

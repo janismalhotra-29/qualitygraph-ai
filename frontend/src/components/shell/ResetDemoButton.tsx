@@ -28,7 +28,7 @@ export function ResetDemoButton({ onReset }: { onReset: () => Promise<void> }) {
           Start the demo again?
         </h2>
         <p className="mt-2 text-sm text-muted">
-          Both demo plants go back to how they started. Your changes to them are lost. Plants you added yourself stay.
+          The built-in plants go back to how they started. Your changes to them are lost. Plants you added yourself stay.
         </p>
         <div className="mt-5 flex justify-end gap-3">
           <button type="button" onClick={close} className="qg-btn-quiet px-4 py-2 text-sm">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -42,13 +42,17 @@ export default function RootCauseLabPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const request = useRef(0);
   const loadAnalysis = useCallback(async () => {
+    const mine = ++request.current;
     setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<RootCauseResponse>(
         `/api/analytics/root-cause?factory_id=${encodeURIComponent(factoryId)}&defect_category=${encodeURIComponent(defectFilter)}`
       );
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setData(res);
       setSelected(findSuspect(res.ranked_factors) ?? res.ranked_factors[0] ?? null);
     } catch (err) {
@@ -263,7 +267,7 @@ export default function RootCauseLabPage() {
                         {f.defect_rate_pct}%
                       </td>
                       <td className="py-2.5 px-3 font-data text-ink">{f.relative_risk}×</td>
-                      <td className="py-2.5 px-3 font-data text-muted">{f.p_value}</td>
+                      <td className="py-2.5 px-3 font-data text-muted">{f.p_value || "<0.000001"}</td>
                       <td className="py-2.5 px-3">
                         <StatusBadge
                           value={f.strength_score >= 78 ? "critical" : f.strength_score >= 60 ? "high" : "low"}

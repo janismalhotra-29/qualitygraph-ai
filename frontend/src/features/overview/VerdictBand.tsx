@@ -15,6 +15,9 @@ interface VerdictBandProps {
   asOf: string | null;
 }
 
+const noteOn = (made: VerdictBandProps["madeFromSuspect"]) =>
+  !made ? "No suspect yet" : made.value > 0 ? `Worth ${roughRupees(made.value)}` : `In ${made.batches} batches`;
+
 /** Opens the dashboard with the answer: what to check first, and how bad it is. */
 export function VerdictBand({ overview, factors, madeFromSuspect, onHold, asOf }: VerdictBandProps) {
   const { kpis } = overview;
@@ -29,7 +32,7 @@ export function VerdictBand({ overview, factors, madeFromSuspect, onHold, asOf }
     {
       label: "Parts made from it",
       value: (madeFromSuspect?.units ?? 0).toLocaleString("en-IN"),
-      note: madeFromSuspect ? `Worth ${roughRupees(madeFromSuspect.value)}` : "No suspect yet",
+      note: noteOn(madeFromSuspect),
       href: "/impact",
     },
     // Statuses are only known for today, so a replay counts inspections instead.

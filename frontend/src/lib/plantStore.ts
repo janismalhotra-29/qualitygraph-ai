@@ -2,6 +2,7 @@ import type { Backup } from "@/engine/backup";
 import type { Change } from "@/engine/changes";
 import { moveToPresent, today } from "@/engine/dates";
 import { compare, newestChange, record, undo, type HistoryEntry } from "@/engine/history";
+import { buildPrintingPlant, PRINTING_PLANT } from "@/engine/printingPlant";
 import type { Factory, Plant } from "@/engine/types";
 import { deviceStorage } from "./deviceStorage";
 
@@ -19,6 +20,7 @@ interface StoredPlant {
 }
 
 const DEMO_PLANTS = ["fac_precision_forge", "fac_apex_castings"];
+const BUILT_IN = [...DEMO_PLANTS, PRINTING_PLANT.id];
 
 const loaded = new Map<string, Promise<StoredPlant>>();
 const listeners = new Set<() => void>();
@@ -55,11 +57,19 @@ async function readDemo(id: string): Promise<StoredPlant> {
   return { plant: moveToPresent(await response.json(), datedOn), datedOn, isEdited: false, history: [] };
 }
 
+/** Its dates are history, so they do not move like those of the demo plants. */
+async function readPrintingPlant(): Promise<StoredPlant> {
+  const response = await fetch("/plants/printing-plant.csv");
+  if (!response.ok) throw new Error("This plant could not be found.");
+  return { plant: buildPrintingPlant(await response.text()), datedOn: today(), isEdited: false, history: [] };
+}
+
 async function read(id: string): Promise<StoredPlant> {
   const stored = await orWithoutStorage(() => deviceStorage.get<StoredPlant>(id), undefined);
   // Records saved before there was a history do not have one.
   if (stored?.isEdited) return { ...stored, history: stored.history ?? [] };
   if (DEMO_PLANTS.includes(id)) return readDemo(id);
+  if (id === PRINTING_PLANT.id) return readPrintingPlant();
   throw new Error("This plant could not be found.");
 }
 
@@ -152,7 +162,7 @@ export const undoChange = (plantId: string, changeId: string): Promise<void> =>
 
 export async function listPlants(): Promise<Factory[]> {
   const saved = await orWithoutStorage(() => deviceStorage.keys(), []);
-  const ids = new Set([...DEMO_PLANTS, ...saved, ...loaded.keys()]);
+  const ids = new Set([...BUILT_IN, ...saved, ...loaded.keys()]);
   return Promise.all([...ids].map(async (id) => (await getPlant(id)).factory));
 }
 
@@ -191,7 +201,7 @@ export async function restorePlant({ plant, history }: Backup): Promise<Factory>
 }
 
 /** Built-in plants can be started again, but not deleted. */
-export const isBuiltIn = (id: string) => DEMO_PLANTS.includes(id);
+export const isBuiltIn = (id: string) => BUILT_IN.includes(id);
 
 /** Puts a demo plant back to how it started, or deletes one of the user's own. */
 export async function removeChanges(id: string): Promise<void> {
@@ -202,7 +212,7 @@ export async function removeChanges(id: string): Promise<void> {
 }
 
 export const resetDemoPlants = async () => {
-  for (const id of DEMO_PLANTS) await removeChanges(id);
+  for (const id of BUILT_IN) await removeChanges(id);
 };
 
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;

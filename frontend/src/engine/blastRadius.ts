@@ -4,6 +4,9 @@ import { indexPlant, tally, type PlantIndex } from "./plantIndex";
 import { sum } from "./stats";
 import type { Batch, Plant } from "./types";
 
+/** More boxes would be too small to read. The most urgent batches are drawn. */
+export const MAX_ON_MAP = 12;
+
 export type SourceType = "supplier" | "material_lot" | "production_batch" | "machine" | "shift";
 
 interface Source {
@@ -53,7 +56,7 @@ export function traceBlastRadius(plant: Plant, type: SourceType, id: string) {
       note: "Parts nobody has inspected are counted as not inspected. They are never counted as defective.",
     },
     affected_batches: affected,
-    graph: drawTrace(plant, index, `${type}:${id}`, type, affected),
+    graph: drawTrace(plant, index, `${type}:${id}`, type, affected.slice(0, MAX_ON_MAP)),
   };
 }
 
@@ -145,16 +148,16 @@ function statusOf(batch: Batch, inspected: number, defective: number, uninspecte
 
 function findMissingLinks(plant: Plant, index: PlantIndex): string[] {
   const orphans = plant.inspections.filter((i) => !index.batches.has(i.batch_id));
-  const missing = plant.batches.flatMap((b) => {
-    const { lot, machine } = index.originOf(b);
-    return [
-      ...(lot ? [] : [`Batch ${b.batch_code} has no material lot.`]),
-      ...(machine ? [] : [`Batch ${b.batch_code} has no machine.`]),
-    ];
-  });
+  const origins = plant.batches.map((b) => index.originOf(b));
+  const withoutLot = origins.filter((o) => !o.lot).length;
+  const withoutMachine = origins.filter((o) => !o.machine).length;
+  const missing = [
+    ...(withoutLot > 0 ? [`${withoutLot} of ${origins.length} batches have no material lot`] : []),
+    ...(withoutMachine > 0 ? [`${withoutMachine} of ${origins.length} batches have no machine`] : []),
+  ];
   if (orphans.length === 0) return missing;
   const examples = orphans.slice(0, 4).map((i) => i.product_code);
-  return [`${orphans.length} inspections belong to a batch that is not on record (${examples.join(", ")}).`, ...missing];
+  return [`${orphans.length} inspections belong to a batch that is not on record (${examples.join(", ")})`, ...missing];
 }
 
 const STOCK_WORDS: Record<string, string> = {

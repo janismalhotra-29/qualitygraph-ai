@@ -1,4 +1,6 @@
 import type { PlantFacts } from "@/features/plant-walkthrough/copy";
+import { groupBy } from "@/engine/plantIndex";
+import { percent, sum } from "@/engine/stats";
 import { findSuspect } from "@/engine/suspect";
 import type { MachineDefects, Overview, RiskFactor, TrendPoint } from "./types";
 
@@ -11,6 +13,21 @@ export const readable = (value: string) => value.replace(/_x_/g, " × ").replace
 /** The last N production days on record. Days without production are not in the data. */
 export const trendInWindow = (trend: TrendPoint[], window: DateWindow) =>
   Number.isFinite(WINDOW_DAYS[window]) ? trend.slice(-WINDOW_DAYS[window]) : trend;
+
+const MAX_DAILY_POINTS = 60;
+
+/** Adds up long histories by month. A line through hundreds of days with a part or two each shows only noise. */
+export function byMonth(trend: TrendPoint[]): { points: TrendPoint[]; isMonthly: boolean } {
+  if (trend.length <= MAX_DAILY_POINTS) return { points: trend, isMonthly: false };
+  const points = [...groupBy(trend, (p) => p.date.slice(0, 7))].map(([month, days]) => {
+    const total_inspected = sum(days, (d) => d.total_inspected);
+    const defective = sum(days, (d) => d.defective);
+    return { ...days[0], date: `${month}-01`, total_inspected, defective, defect_rate_pct: percent(defective, total_inspected) };
+  });
+  return { points, isMonthly: true };
+}
+
+export const partCount = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "part" : "parts"}`;
 
 export const worstFirst = (machines: MachineDefects[]) =>
   [...machines].sort((a, b) => b.defect_rate_pct - a.defect_rate_pct);

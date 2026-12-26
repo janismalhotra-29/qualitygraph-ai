@@ -13,9 +13,13 @@ export const today = () => toIsoDate(new Date());
 export const addDays = (isoDate: string, days: number): string =>
   new Date(Date.parse(isoDate) + days * DAY_MS).toISOString().slice(0, 10);
 
-/** "2026-12-04" becomes "4 Dec". */
+/** "2026-12-04" becomes "4 Dec". Records of more than a year ago also get their year. */
 export const shortDate = (isoDate: string): string =>
-  new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(daysBetween(isoDate, today()) > 365 && { year: "numeric" }),
+  });
 
 /** "4 Dec 2026". Text that is not a date, such as "Not recorded", stays as it is. */
 export const displayDate = (text: string): string =>
@@ -27,14 +31,16 @@ export const displayDate = (text: string): string =>
 export const longDate = (isoDate: string): string =>
   new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** Reads 2026-12-04, 04/12/2026, 4-12-26 and 4 Dec 2026. Day before month, as written in India. */
+/** Reads 2026-12-04, 20261204, 04/12/2026, 4-12-26 and 4 Dec 2026. Day before month, as written in India. */
 export function parseDate(text: string): string | undefined {
   const trimmed = text.trim();
   const iso = trimmed.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T ])/);
+  const compact = trimmed.match(/^((?:19|20)\d{2})(\d{2})(\d{2})$/);
   const local = trimmed.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/);
   const named = trimmed.match(/^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{4})$/);
   let parts: [number, number, number] | undefined;
   if (iso) parts = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (compact) parts = [Number(compact[1]), Number(compact[2]), Number(compact[3])];
   else if (local) parts = [Number(local[3]) + (local[3].length === 2 ? 2000 : 0), Number(local[2]), Number(local[1])];
   else if (named) {
     const month = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(named[2].toLowerCase()) / 3 + 1;

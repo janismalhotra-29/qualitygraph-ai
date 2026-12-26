@@ -9,6 +9,7 @@ import {
   FileText,
   Fingerprint,
   FlaskConical,
+  Gauge,
   GitFork,
   History,
   IndianRupee,
@@ -70,13 +71,19 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "cause",
     label: "Find the cause",
-    routes: ["/root-cause", "/experiments", "/graph", "/similar-defects"],
+    routes: ["/root-cause", "/experiments", "/graph", "/similar-defects", "/machine-settings"],
     items: [
       {
         href: "/root-cause",
         label: "What bad parts share",
         description: "Compare lots, machines, suppliers and shifts",
         icon: Microscope,
+      },
+      {
+        href: "/machine-settings",
+        label: "Machine settings",
+        description: "Is it the speed, the heat or the pressure?",
+        icon: Gauge,
       },
       { href: "/graph", label: "Production map", description: "See how suppliers, lots, machines and batches connect", icon: GitFork },
       {

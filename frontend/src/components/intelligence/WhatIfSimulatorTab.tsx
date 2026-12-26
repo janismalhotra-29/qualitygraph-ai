@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Info, Play, Sliders } from "lucide-react";
 import {
   Bar,
@@ -24,6 +24,7 @@ type ScenarioItem = Scenario;
 export function WhatIfSimulatorTab() {
   const { factoryId, activeFactory, refreshTick } = useFactory();
   const [context, setContext] = useState<{
+    suspect: { type: string; id: string } | null;
     suppliers: Array<{ id: string; supplier_code: string; name: string }>;
     material_lots: Array<{ id: string; lot_code: string; grade: string }>;
     batches: Array<{ id: string; batch_code: string; product_name: string }>;
@@ -48,18 +49,25 @@ export function WhatIfSimulatorTab() {
     setSelectedScenario(null);
   }, [factoryId]);
 
+  const request = useRef(0);
   const loadAll = useCallback(async () => {
+    const mine = ++request.current;
     try {
       const [ctx, scenList] = await Promise.all([
         apiFetch<{
-          suppliers: Array<{ id: string; supplier_code: string; name: string }>;
+          suspect: { type: string; id: string } | null;
+    suppliers: Array<{ id: string; supplier_code: string; name: string }>;
           material_lots: Array<{ id: string; lot_code: string; grade: string }>;
           batches: Array<{ id: string; batch_code: string; product_name: string }>;
           machines: Array<{ id: string; machine_code: string; name: string }>;
         }>(`/api/factory/${encodeURIComponent(factoryId)}/context`),
         apiFetch<ScenarioItem[]>(`/api/scenarios?factory_id=${encodeURIComponent(factoryId)}`),
       ]);
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setContext(ctx);
+      // Without lots on record there is no lot to hold.
+      if (ctx.material_lots.length === 0) setActionType((type) => (type === "quarantine_lot" ? "hold_dispatch" : type));
       setScenarios(scenList);
       if (scenList.length > 0) {
         setSelectedScenario((prev) =>
@@ -101,10 +109,10 @@ export function WhatIfSimulatorTab() {
     if (targetOptions.length === 0) return;
     if (!targetId || !targetOptions.some((o) => o.id === targetId)) {
       const pref =
-        targetOptions.find((o) => o.id === "lot_al_09b" || o.id === "mch_cnc_b") || targetOptions[0];
+        targetOptions.find((o) => o.id === context?.suspect?.id) || targetOptions[0];
       setTargetId(pref.id);
     }
-  }, [targetOptions, targetId]);
+  }, [targetOptions, targetId, context]);
 
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,7 +345,7 @@ export function WhatIfSimulatorTab() {
 
           <div className="lg:col-span-5 qg-panel p-4">
             <h2 className="text-sm font-semibold text-ink mb-3">Parts affected by each response</h2>
-            <div className="h-56 w-full" role="img" aria-label="Bar chart comparing To Inspect, Cleared, and Dispatched unit counts across scenarios">
+            <div className="h-56 w-full" role="img" aria-label="Bar chart comparing parts to inspect, cleared and shipped for each response">
               <div className="w-full h-full" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 8 }}>

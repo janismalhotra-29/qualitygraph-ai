@@ -1,7 +1,7 @@
 import { toCsv } from "./csv";
 import { parseDate } from "./dates";
-import { indexPlant } from "./plantIndex";
-import type { DispatchStatus, Plant } from "./types";
+import { groupBy, indexPlant } from "./plantIndex";
+import type { Batch, DispatchStatus, Plant } from "./types";
 
 export type SheetKind = "log" | "suppliers" | "material_lots" | "machines" | "batches" | "inspections" | "maintenance";
 
@@ -34,15 +34,15 @@ const field = (id: string, label: string, aliases: string, required = false): Fi
 
 const RESULT = field("result", "Result (pass or fail)", "defect_status is_defective qc_result pass_fail defective status ok_ng", true);
 const DEFECT = field("defect_category", "Type of defect", "defect_type failure_mode defect fault_type fault rejection_reason");
-const BATCH = field("batch_code", "Batch number", "batch_id batch batch_no work_order wo_id wo_no wo job_no job_card", true);
+const BATCH = field("batch_code", "Batch number", "batch_id batch batch_no work_order wo_id wo_no wo job_no job_number job_card batch_number", true);
 const SHIFT = field("shift", "Shift", "production_shift shift_name");
 const MADE_ON = field("production_date", "Date made", "prod_date mfg_date date");
 const PRODUCT = field("product_name", "Product", "part_name sku_name product part item product_category category part_family");
 const QUANTITY = field("quantity_produced", "Units in the batch", "qty quantity units batch_size qty_produced");
 const COST = field("unit_cost", "Cost of one part (₹)", "unit_cost_inr unit_cost_usd cost rate price");
 const DISPATCH = field("dispatch_status", "Where the batch is", "shipping_status inventory_state dispatch");
-const LOT = "material_lot lot_id lot_code raw_material_lot heat_number heat_no lot";
-const MACHINE = "machine_id machine equipment cell_id machine_no m_c m_c_no mc_no";
+const LOT = "lot_number material_lot lot_id lot_code raw_material_lot heat_number heat_no lot";
+const MACHINE = "machine_id machine equipment cell_id machine_no machine_number m_c m_c_no mc_no press";
 const PART = field("product_code", "Part number", "product_id part_id serial serial_no unit_id part_no");
 const INSPECTOR = field("inspector_name", "Inspector", "inspector operator checked_by");
 const NOTES = field("notes", "Notes", "remarks comments findings");
@@ -58,7 +58,7 @@ export const SHEETS: Record<SheetKind, Sheet> = {
       PART,
       field("inspection_date", "Date inspected", "date checked_at timestamp prod_date production_date"),
       field("lot_code", "Material lot", LOT),
-      field("supplier", "Supplier", "supplier_name supplier_code supplier_id vendor vendor_name vendor_id"),
+      field("supplier", "Supplier", "supplier_name supplier_code supplier_id vendor vendor_name vendor_id mill"),
       field("machine_code", "Machine", MACHINE),
       SHIFT,
       PRODUCT,
@@ -68,13 +68,7 @@ export const SHEETS: Record<SheetKind, Sheet> = {
     ],
     add(draft, row) {
       const date = row.date("inspection_date");
-      if (!draft.batchId(row.text("batch_code"))) {
-        draft.addBatch(row, date, {
-          lotId: row.has("lot_code") ? draft.lotIdOrNew(row.text("lot_code"), row.text("supplier")) : "",
-          machineId: row.has("machine_code") ? draft.machineIdOrNew(row.text("machine_code")) : "",
-        });
-      }
-      draft.addInspection(row, date);
+      draft.addInspection(row, date, draft.batchFor(row, date));
     },
   },
   inspections: {
@@ -90,8 +84,9 @@ export const SHEETS: Record<SheetKind, Sheet> = {
       NOTES,
     ],
     add(draft, row) {
-      if (!draft.batchId(row.text("batch_code"))) throw new Error(`Batch ${row.text("batch_code")} is not on record.`);
-      draft.addInspection(row, row.date("inspection_date"));
+      const batchId = draft.batchId(row.text("batch_code"));
+      if (!batchId) throw new Error(`Batch ${row.text("batch_code")} is not on record.`);
+      draft.addInspection(row, row.date("inspection_date"), batchId);
     },
   },
   batches: {
@@ -115,7 +110,7 @@ export const SHEETS: Record<SheetKind, Sheet> = {
       const machineId = draft.machineId(row.text("machine_code"));
       if (!lotId) throw new Error(`Material lot ${row.text("lot_code")} is not on record.`);
       if (!machineId) throw new Error(`Machine ${row.text("machine_code")} is not on record.`);
-      draft.addBatch(row, row.date("production_date"), { lotId, machineId });
+      draft.addBatch(row, row.date("production_date"), { code, lotId, machineId });
     },
   },
   material_lots: {
@@ -224,7 +219,27 @@ class Duplicate extends Error {}
 const FAILED = new Set("1 true yes y defective defect fail failed reject rejected ng not_ok bad".split(" "));
 const PASSED = new Set("0 false no n normal pass passed ok good clear accepted".split(" "));
 
+/** What people type when a value is not known. */
+const BLANK = new Set(["?", "-", "--", "na", "n/a", "#n/a", "null", "nil"]);
+const isBlank = (text: string) => text === "" || BLANK.has(text.toLowerCase());
+
 const normalize = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+/** True for a bad part, undefined for a word the app does not know. */
+const readResult = (answer: string): boolean | undefined =>
+  FAILED.has(answer) ? true : PASSED.has(answer) ? false : undefined;
+
+function readNumber(text: string): number | undefined {
+  const cleaned = text.replace(/[,\s]/g, "");
+  if (isBlank(cleaned)) return undefined;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+export interface ResultWords {
+  /** The factory's own words for a result, normalized. True means the part is bad. */
+  words: Record<string, boolean>;
+}
 
 /** A typed view of one spreadsheet row. Complains in words a person can act on. */
 class Row {
@@ -232,12 +247,14 @@ class Row {
     private readonly cells: SheetRow,
     private readonly mapping: Mapping,
     private readonly labels: Map<string, string>,
-    private readonly today: string
+    private readonly today: string,
+    private readonly options: ResultWords & { readings: string[] }
   ) {}
 
   text(id: string, fallback = ""): string {
     const column = this.mapping[id];
-    return (column && this.cells[column]?.trim()) || fallback;
+    const text = (column && this.cells[column]?.trim()) || "";
+    return isBlank(text) ? fallback : text;
   }
 
   has(id: string): boolean {
@@ -263,9 +280,17 @@ class Row {
   failed(): boolean {
     const text = this.text("result");
     const answer = normalize(text);
-    if (FAILED.has(answer)) return true;
-    if (PASSED.has(answer)) return false;
-    throw new Error(`Result "${text}" is neither pass nor fail.`);
+    const known = this.options.words[answer] ?? readResult(answer);
+    if (known === undefined) throw new Error(`Result "${text}" is neither pass nor fail.`);
+    return known;
+  }
+
+  readings(): Record<string, number> | undefined {
+    const found = this.options.readings.flatMap((column) => {
+      const value = readNumber(this.cells[column] ?? "");
+      return value === undefined ? [] : [[column, value] as const];
+    });
+    return found.length > 0 ? Object.fromEntries(found) : undefined;
   }
 }
 
@@ -274,6 +299,9 @@ class Draft {
   readonly plant: Plant;
   private readonly ids = { batch: new Map<string, string>(), lot: new Map<string, string>(), machine: new Map<string, string>(), supplier: new Map<string, string>() };
   private readonly parts: Set<string>;
+  private readonly batches: Map<string, Batch>;
+  /** Batches that came from more than one machine, lot, supplier or shift. */
+  readonly split = new Set<string>();
 
   constructor(
     plant: Plant,
@@ -289,6 +317,7 @@ class Draft {
       maintenance: [...plant.maintenance],
     };
     this.parts = new Set(plant.inspections.map((i) => i.product_code));
+    this.batches = new Map(plant.batches.map((b) => [b.id, b]));
   }
 
   private lookup<T extends { id: string }>(cache: Map<string, string>, items: T[], matches: (item: T) => boolean, code: string) {
@@ -310,13 +339,41 @@ class Draft {
       codeOrName
     );
 
+  /**
+   * The batch a row of the log belongs to. One batch can run on two machines. Its parts are then kept
+   * apart, because counting them all on the first machine would accuse, or clear, the wrong one.
+   */
+  batchFor(row: Row, date: string): string {
+    const code = row.text("batch_code");
+    const lotId = row.has("lot_code") ? this.lotIdOrNew(row.text("lot_code"), row.text("supplier")) : "";
+    const supplierId = !lotId && row.has("supplier") ? this.supplierIdOrNew(row.text("supplier")) : "";
+    const machineId = row.has("machine_code") ? this.machineIdOrNew(row.text("machine_code")) : "";
+    const origin = { lotId, supplierId, machineId };
+
+    const known = this.batches.get(this.batchId(code) ?? "");
+    if (!known) return this.addBatch(row, date, { code, ...origin });
+    const differs = (theirs: string, ours: string | undefined) => theirs !== "" && theirs !== (ours ?? "");
+    const differences = [
+      differs(machineId, known.machine_id) && row.text("machine_code"),
+      differs(lotId, known.material_lot_id) && row.text("lot_code"),
+      differs(supplierId, known.supplier_id) && row.text("supplier"),
+      row.has("shift") && row.text("shift") !== known.shift && row.text("shift"),
+    ].filter(Boolean);
+    if (differences.length === 0) return known.id;
+    this.split.add(code);
+    const own = [code, ...differences].join(" / ");
+    return this.batchId(own) ?? this.addBatch(row, date, { code: own, ...origin });
+  }
+
+  private supplierIdOrNew = (name: string) => this.supplierId(name) ?? this.addSupplier(name);
+
   lotIdOrNew(code: string, supplier: string): string {
     const known = this.lotId(code);
     if (known) return known;
     const lot = {
       id: this.newId("lot"),
       lot_code: code,
-      supplier_id: supplier ? (this.supplierId(supplier) ?? this.addSupplier(supplier)) : "",
+      supplier_id: supplier ? this.supplierIdOrNew(supplier) : "",
       material_type: "Not recorded",
       grade: "Not recorded",
       received_date: "Not recorded",
@@ -355,11 +412,15 @@ class Draft {
     return machine.id;
   }
 
-  addBatch(row: Row, madeOn: string, { lotId, machineId }: { lotId: string; machineId: string }) {
+  addBatch(
+    row: Row,
+    madeOn: string,
+    { code, lotId, machineId, supplierId }: { code: string; lotId: string; machineId: string; supplierId?: string }
+  ): string {
     const product = row.text("product_name", "Not recorded");
-    this.plant.batches.push({
+    const batch: Batch = {
       id: this.newId("bth"),
-      batch_code: row.text("batch_code"),
+      batch_code: code,
       product_category: product,
       product_name: product,
       production_date: madeOn,
@@ -370,22 +431,27 @@ class Draft {
       investigation_status: "needs_inspection",
       material_lot_id: lotId,
       machine_id: machineId,
-    });
+      ...(supplierId && { supplier_id: supplierId }),
+    };
+    this.plant.batches.push(batch);
+    this.batches.set(batch.id, batch);
+    return batch.id;
   }
 
-  addInspection(row: Row, date: string) {
+  addInspection(row: Row, date: string, batchId: string) {
     const code = row.text("product_code");
     if (code && this.parts.has(code)) throw new Duplicate(`Part ${code} is already on record.`);
     const failed = row.failed();
-    const batchId = this.batchId(row.text("batch_code"))!;
+    const batch = this.batches.get(batchId)!;
+    const readings = row.readings();
     const id = this.newId("insp");
-    const partCode = code || `${row.text("batch_code")}-${id.slice(-4)}`;
+    const partCode = code || `${batch.batch_code}-${id.split("_").at(-1)}`;
     this.parts.add(partCode);
     this.plant.inspections.push({
       id,
       product_code: partCode,
       batch_id: batchId,
-      product_category: this.plant.batches.find((b) => b.id === batchId)?.product_category ?? "Not recorded",
+      product_category: batch.product_category,
       inspection_type: "Imported",
       inspection_date: date,
       is_defective: failed,
@@ -397,7 +463,18 @@ class Draft {
       image_path: null,
       overlay_path: null,
       notes: row.text("notes", "Imported from a spreadsheet."),
+      ...(readings && { readings }),
     });
+  }
+
+  /** A batch holds at least the parts that were inspected, also when the sheet does not give its size. */
+  finish(): Plant {
+    const inspected = groupBy(this.plant.inspections, (i) => i.batch_id);
+    const batches = this.plant.batches.map((b) => {
+      const atLeast = inspected.get(b.id)?.length ?? 0;
+      return b.quantity_produced < atLeast ? { ...b, quantity_produced: atLeast } : b;
+    });
+    return { ...this.plant, batches };
   }
 }
 
@@ -427,6 +504,29 @@ export function suggestMapping(kind: SheetKind, columns: string[]): Mapping {
   return mapping;
 }
 
+const MIN_READINGS = 20;
+const MIN_DIFFERENT_VALUES = 4;
+
+/** Unused columns that hold measurements, such as speed or temperature. Numbers that only name things are left out. */
+export function findReadings(columns: string[], rows: SheetRow[], mapping: Mapping): string[] {
+  const used = new Set(Object.values(mapping));
+  return columns.filter((column) => {
+    if (used.has(column) || /(^|_)(no|id|number|code|date|time|timestamp|serial|year)$/.test(normalize(column))) return false;
+    const filled = rows.map((r) => (r[column] ?? "").trim()).filter((text) => !isBlank(text));
+    const values = filled.map(readNumber).filter((v) => v !== undefined);
+    return values.length >= MIN_READINGS && values.length >= filled.length * 0.9 && new Set(values).size >= MIN_DIFFERENT_VALUES;
+  });
+}
+
+/** Result words the app does not know, for the user to explain. Most common first. */
+export function unknownResults(rows: SheetRow[], mapping: Mapping): Array<{ word: string; text: string; count: number }> {
+  const texts = rows.map((r) => (r[mapping.result] ?? "").trim()).filter((text) => !isBlank(text));
+  return [...groupBy(texts, normalize)]
+    .filter(([word]) => readResult(word) === undefined)
+    .map(([word, same]) => ({ word, text: same[0], count: same.length }))
+    .sort((a, b) => b.count - a.count);
+}
+
 export interface ImportIssue {
   row: number;
   message: string;
@@ -436,13 +536,25 @@ export interface ImportIssue {
 export interface ImportResult {
   plant: Plant;
   added: number;
+  /** How many batches were kept apart because they came from more than one machine, lot, supplier or shift. */
+  split: number;
   issues: ImportIssue[];
+}
+
+export interface ImportRequest extends Partial<ResultWords> {
+  kind: SheetKind;
+  mapping: Mapping;
+  rows: SheetRow[];
+  today: string;
+  newId: (prefix: string) => string;
+  /** Columns to keep as measurements. */
+  readings?: string[];
 }
 
 /** Adds every usable row and explains the others. Preview and import both use this, so they always agree. */
 export function importRows(
   plant: Plant,
-  { kind, mapping, rows, today, newId }: { kind: SheetKind; mapping: Mapping; rows: SheetRow[]; today: string; newId: (prefix: string) => string }
+  { kind, mapping, rows, today, newId, words = {}, readings = [] }: ImportRequest
 ): ImportResult {
   const sheet = SHEETS[kind];
   const draft = new Draft(plant, newId);
@@ -451,7 +563,7 @@ export function importRows(
   let added = 0;
 
   rows.forEach((cells, i) => {
-    const row = new Row(cells, mapping, labels, today);
+    const row = new Row(cells, mapping, labels, today, { words, readings });
     const missing = sheet.fields.filter((f) => f.required && !row.has(f.id));
     // Row 1 of the file holds the headings.
     const rowNumber = i + 2;
@@ -466,7 +578,7 @@ export function importRows(
       issues.push({ row: rowNumber, message: (error as Error).message, isDuplicate: error instanceof Duplicate });
     }
   });
-  return { plant: draft.plant, added, issues };
+  return { plant: draft.finish(), added, split: draft.split.size, issues };
 }
 
 const LOG_COLUMNS = ["Batch", "Part No", "Date", "Result", "Defect", "Material Lot", "Supplier", "Machine", "Shift", "Product", "Qty", "Unit Cost", "Inspector"];
@@ -474,8 +586,9 @@ const LOG_COLUMNS = ["Batch", "Part No", "Date", "Result", "Defect", "Material L
 /** All inspections in the all-in-one format, so the file can be edited in Excel and imported again. */
 export function exportLog(plant: Plant): string {
   const index = indexPlant(plant);
+  const readings = [...new Set(plant.inspections.flatMap((i) => Object.keys(i.readings ?? {})))];
   return toCsv([
-    LOG_COLUMNS,
+    [...LOG_COLUMNS, ...readings],
     ...plant.inspections.map((i) => {
       const batch = index.batches.get(i.batch_id);
       const { lot, supplier, machine } = batch ? index.originOf(batch) : {};
@@ -493,6 +606,7 @@ export function exportLog(plant: Plant): string {
         batch?.quantity_produced,
         batch?.unit_cost,
         i.inspector_name,
+        ...readings.map((name) => i.readings?.[name]),
       ];
     }),
   ]);

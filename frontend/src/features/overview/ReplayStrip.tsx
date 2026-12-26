@@ -1,8 +1,9 @@
 import { Pause, Play } from "lucide-react";
 import { shortDate } from "@/engine/dates";
 import { roughRupees } from "@/engine/money";
+import { percent, sum } from "@/engine/stats";
 import type { EarlyWarning } from "@/engine/suspect";
-import { shortLabel } from "./summary";
+import { partCount, shortLabel } from "./summary";
 import type { TrendPoint } from "./types";
 import type { useReplay } from "./useReplay";
 
@@ -19,8 +20,8 @@ interface ReplayStripProps {
  */
 export function ReplayStrip({ days, trend, warning, replay }: ReplayStripProps) {
   const shown = replay.day ?? days[days.length - 1];
-  const rates = new Map(trend.map((p) => [p.date, p]));
-  const highest = Math.max(1, ...trend.map((p) => p.defect_rate_pct));
+  const rates = ratesUpTo(days, trend);
+  const highest = Math.max(1, ...rates);
 
   return (
     <section aria-labelledby="replay-heading" className="qg-panel grid gap-x-8 gap-y-5 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
@@ -47,7 +48,7 @@ export function ReplayStrip({ days, trend, warning, replay }: ReplayStripProps) 
                 Showing the dashboard as of <strong>{shortDate(shown)}</strong>
               </>
             ) : (
-              "Defect rate on each production day"
+              trend.length > days.length ? "Defect rate over time" : "Defect rate on each production day"
             )}
           </p>
           {replay.day && (
@@ -60,10 +61,9 @@ export function ReplayStrip({ days, trend, warning, replay }: ReplayStripProps) 
             </button>
           )}
         </div>
-        <ul className="mt-3 flex h-24 items-end gap-1" aria-label="Production days">
-          {days.map((day) => {
-            const point = rates.get(day);
-            const rate = point?.defect_rate_pct ?? 0;
+        <ul className="mt-3 flex h-24 items-end gap-px sm:gap-0.5" aria-label="Production days">
+          {days.map((day, i) => {
+            const rate = rates[i];
             const isWarning = day === warning?.day;
             return (
               <li key={day} className="h-full flex-1">
@@ -101,11 +101,19 @@ export function ReplayStrip({ days, trend, warning, replay }: ReplayStripProps) 
   );
 }
 
+/** The defect rate of each step. A step covers every day since the one before it. */
+function ratesUpTo(steps: string[], trend: TrendPoint[]): number[] {
+  return steps.map((day, i) => {
+    const points = trend.filter((p) => p.date <= day && (i === 0 || p.date > steps[i - 1]));
+    return percent(sum(points, (p) => p.defective), sum(points, (p) => p.total_inspected));
+  });
+}
+
 function explain(warning: EarlyWarning | undefined): string {
   if (!warning) return "Step through the production days to see how the numbers built up. No single source stands out yet.";
   const { suspect, madeAfter } = warning;
   const first = `By that evening ${suspect.defective_count} of ${suspect.sample_size} parts from ${shortLabel(suspect.factor_label)} had failed.`;
   if (madeAfter.batches === 0) return `${first} Nothing more was made from it since.`;
   const batches = madeAfter.batches === 1 ? "1 more batch was" : `${madeAfter.batches} more batches were`;
-  return `${first} ${batches} made from it afterwards: ${madeAfter.units.toLocaleString("en-IN")} parts worth ${roughRupees(madeAfter.value)} that could have been stopped.`;
+  return `${first} ${batches} made from it afterwards: ${partCount(madeAfter.units)}${madeAfter.value > 0 ? ` worth ${roughRupees(madeAfter.value)}` : ""} that could have been stopped.`;
 }

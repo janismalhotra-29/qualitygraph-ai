@@ -46,7 +46,8 @@ export function indexPlant(plant: Plant) {
     inspectionsOf: (batch: Batch) => inspectionsByBatch.get(batch.id) ?? [],
     originOf(batch: Batch): Origin {
       const lot = lots.get(batch.material_lot_id);
-      return { lot, supplier: lot && suppliers.get(lot.supplier_id), machine: machines.get(batch.machine_id) };
+      const supplier = suppliers.get(lot?.supplier_id || batch.supplier_id || "");
+      return { lot, supplier, machine: machines.get(batch.machine_id) };
     },
   };
 }

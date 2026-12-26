@@ -6,6 +6,8 @@ export interface Factory {
   industry: string;
   location: string;
   is_demo: boolean;
+  /** Where published records come from, and when they were made. Their dates stay as they are. */
+  source?: { credit: string; url: string; period: string };
 }
 
 export interface Supplier {
@@ -60,6 +62,8 @@ export interface Batch {
   investigation_status: BatchStatus;
   material_lot_id: string;
   machine_id: string;
+  /** Only when the supplier is known but the lot is not. Otherwise the lot names the supplier. */
+  supplier_id?: string;
 }
 
 export interface Inspection {
@@ -78,6 +82,8 @@ export interface Inspection {
   image_path: string | null;
   overlay_path: string | null;
   notes: string;
+  /** Measurements taken when the part was made, such as speed or temperature. */
+  readings?: Record<string, number>;
 }
 
 export interface Maintenance {

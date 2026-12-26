@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -99,7 +99,9 @@ export default function ProductionGraphPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const request = useRef(0);
   const loadGraph = useCallback(async () => {
+    const mine = ++request.current;
     setLoading(true);
     setError(null);
     try {
@@ -114,6 +116,8 @@ export default function ProductionGraphPage() {
         edges: Array<{ id: string; source: string; target: string; label?: string; animated?: boolean; data?: { risk?: string; highlighted?: boolean } }>;
       }>(`/api/graph/production?${qs.toString()}`);
 
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setNodes(
         res.nodes.map((n) => ({
           ...n,

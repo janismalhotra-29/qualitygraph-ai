@@ -7,17 +7,19 @@ import { AddPlantDialog } from "@/components/AddPlantDialog";
 import { today } from "@/engine/dates";
 import {
   exportLog,
+  findReadings,
   importRows,
   sampleLog,
   SHEETS,
   suggestMapping,
+  unknownResults,
   type ImportResult,
   type Mapping,
   type SheetKind,
 } from "@/engine/importer";
 import type { Plant } from "@/engine/types";
 import { downloadText } from "@/lib/download";
-import { newId } from "@/lib/plantStore";
+import { isBuiltIn, newId } from "@/lib/plantStore";
 import { readSheet, type SheetFile } from "@/lib/readSheet";
 import { usePlant } from "@/lib/usePlant";
 
@@ -34,6 +36,9 @@ export default function ImportPage() {
   const [kind, setKind] = useState<SheetKind>("log");
   const [file, setFile] = useState<OpenedFile | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
+  /** What the user said about result words the app does not know. */
+  const [words, setWords] = useState<Record<string, boolean>>({});
+  const [ignored, setIgnored] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [imported, setImported] = useState<{ added: number; skipped: number } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -41,9 +46,12 @@ export default function ImportPage() {
 
   // The same code runs for the preview and the import, so what you see is what is added.
   const preview = useMemo(
-    () => (plant && file ? tryImport(plant, kind, mapping, file) : null),
-    [plant, file, kind, mapping]
+    () => (plant && file ? tryImport(plant, kind, mapping, file, words, ignored) : null),
+    [plant, file, kind, mapping, words, ignored]
   );
+  const unknown = useMemo(() => (file ? unknownResults(file.rows, mapping) : []), [file, mapping]);
+  const isWaiting = unknown.length <= MAX_WORDS && unknown.some(({ word }) => words[word] === undefined);
+  const readings = useMemo(() => (file ? readingsIn(file, kind, mapping) : []), [file, kind, mapping]);
 
   const open = async (chosen: File) => {
     const thisRead = ++reading.current;
@@ -54,6 +62,8 @@ export default function ImportPage() {
       const sheet = await readSheet(chosen);
       if (reading.current !== thisRead) return;
       setMapping(suggestMapping(kind, sheet.columns));
+      setWords({});
+      setIgnored([]);
       setFile({ ...sheet, name: chosen.name });
     } catch (err) {
       if (reading.current === thisRead) setError(err instanceof Error ? err.message : "This file could not be read.");
@@ -71,7 +81,7 @@ export default function ImportPage() {
     try {
       let result: ImportResult | undefined;
       await change((current) => {
-        result = tryImport(current, kind, mapping, file);
+        result = tryImport(current, kind, mapping, file, words, ignored);
         return { plant: result.plant, what: `${countRows(result.added)} imported from ${file.name}` };
       });
       if (result) setImported({ added: result.added, skipped: result.issues.length });
@@ -105,10 +115,10 @@ export default function ImportPage() {
         )}
       </div>
 
-      {plant?.factory.is_demo && (
+      {plant && isBuiltIn(plant.factory.id) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-wash px-4 py-3 text-sm">
           <p>
-            You are adding to the demo plant <strong>{plant.factory.name}</strong>. For real records, add your own plant first.
+            You are adding to the example plant <strong>{plant.factory.name}</strong>. For real records, add your own plant first.
           </p>
           <AddPlantDialog className="qg-btn-primary px-4 py-2 text-sm" />
         </div>
@@ -221,13 +231,39 @@ export default function ImportPage() {
                 </li>
               ))}
             </ul>
+            {readings.length > 0 && (
+              <fieldset className="mt-4 border-t border-line pt-4">
+                <legend className="float-left text-sm font-semibold">Measurements to compare</legend>
+                <p className="clear-left text-sm text-muted">
+                  Such as speed or temperature. The app checks whether they differ between good and bad parts.
+                </p>
+                <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
+                  {readings.map((column) => (
+                    <label key={column} className="flex items-center gap-2 py-1.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={!ignored.includes(column)}
+                        onChange={(e) =>
+                          setIgnored(e.target.checked ? ignored.filter((name) => name !== column) : [...ignored, column])
+                        }
+                        className="h-4 w-4"
+                      />
+                      {column}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
           </section>
 
           <section aria-labelledby="rows-heading" className="qg-panel p-5">
+            {unknown.length > 0 && <ResultWords unknown={unknown} words={words} onChange={setWords} />}
             <h2 id="rows-heading" className="qg-display text-xl">
               {countRows(preview.added)} ready to add
             </h2>
-            {preview.issues.length === 0 ? (
+            {isWaiting ? (
+              <p className="mt-1 text-sm text-muted">Answer the question above first.</p>
+            ) : preview.issues.length === 0 ? (
               <p className="mt-1 text-sm text-muted">Every row passed the checks.</p>
             ) : (
               <>
@@ -245,6 +281,12 @@ export default function ImportPage() {
                 </ul>
               </>
             )}
+            {preview.split > 0 && (
+              <p className="mt-3 rounded-md border border-line bg-wash p-3 text-sm">
+                {preview.split} {preview.split === 1 ? "batch" : "batches"} came from more than one machine, lot, supplier or
+                shift. Each share is kept apart, so no machine is blamed for another one&apos;s parts.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => void confirm()}
@@ -260,7 +302,73 @@ export default function ImportPage() {
   );
 }
 
-const tryImport = (plant: Plant, kind: SheetKind, mapping: Mapping, { rows }: SheetFile): ImportResult =>
-  importRows(plant, { kind, mapping, rows, today: today(), newId });
+/** More different words than this means that the wrong column was chosen. */
+const MAX_WORDS = 8;
+
+interface ResultWordsProps {
+  unknown: ReturnType<typeof unknownResults>;
+  words: Record<string, boolean>;
+  onChange: (words: Record<string, boolean>) => void;
+}
+
+/** Factories have their own words for good and bad. The app asks instead of guessing. */
+function ResultWords({ unknown, words, onChange }: ResultWordsProps) {
+  if (unknown.length > MAX_WORDS) {
+    return (
+      <p className="mb-5 rounded-md border border-warn-line bg-warn-wash p-3 text-sm text-warn">
+        The result column has {unknown.length} different values that are neither pass nor fail. Is it the right column?
+      </p>
+    );
+  }
+  return (
+    <div className="mb-5 rounded-md border border-warn-line bg-warn-wash p-4">
+      <h2 className="font-semibold">What do these results mean?</h2>
+      <ul className="mt-2 space-y-2">
+        {unknown.map(({ word, text, count }) => (
+          <li key={word} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              “{text}” in {countRows(count)}
+            </span>
+            <span role="group" aria-label={`Meaning of ${text}`} className="flex gap-2">
+              {[false, true].map((isBad) => (
+                <button
+                  key={String(isBad)}
+                  type="button"
+                  aria-pressed={words[word] === isBad}
+                  onClick={() => onChange({ ...words, [word]: isBad })}
+                  className={`px-3 py-1.5 text-sm ${words[word] === isBad ? "qg-btn-primary" : "qg-btn-quiet"}`}
+                >
+                  {isBad ? "Bad part" : "Good part"}
+                </button>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Only sheets with inspections can hold measurements of parts. */
+const readingsIn = ({ columns, rows }: SheetFile, kind: SheetKind, mapping: Mapping): string[] =>
+  kind === "log" || kind === "inspections" ? findReadings(columns, rows, mapping) : [];
+
+const tryImport = (
+  plant: Plant,
+  kind: SheetKind,
+  mapping: Mapping,
+  file: SheetFile,
+  words: Record<string, boolean>,
+  ignored: string[]
+): ImportResult =>
+  importRows(plant, {
+    kind,
+    mapping,
+    rows: file.rows,
+    today: today(),
+    newId,
+    words,
+    readings: readingsIn(file, kind, mapping).filter((column) => !ignored.includes(column)),
+  });
 
 const countRows = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "row" : "rows"}`;

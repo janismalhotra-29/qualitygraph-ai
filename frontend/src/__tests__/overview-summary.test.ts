@@ -46,10 +46,11 @@ describe("overview summary", () => {
       sample_size: 10,
       relative_risk: 5,
       p_value: 0.001,
+      cautious_p_value: 0.001,
     } as RiskFactor;
     expect(verdictFor(overview, [lot]).title).toBe("Check material lot LOT-9 first");
     expect(verdictFor(overview, [lot]).reason).toContain("not proof of cause");
-    expect(verdictFor(overview, [{ ...lot, p_value: 0.4 }]).title).toBe("No single suspect stands out");
+    expect(verdictFor(overview, [{ ...lot, cautious_p_value: 0.4 }]).title).toBe("No single suspect stands out");
     expect(verdictFor(overview, []).title).toBe("No single suspect stands out");
   });
 });

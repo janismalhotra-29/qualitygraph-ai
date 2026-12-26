@@ -1,10 +1,15 @@
 import { indexPlant } from "./plantIndex";
+import { analyzeRootCause } from "./rootCause";
+import { findSuspect } from "./suspect";
 import type { Plant } from "./types";
 
 /** Lists for selectors and record pages, with codes and names filled in. */
 export function describePlant(plant: Plant) {
   const index = indexPlant(plant);
+  const suspect = findSuspect(analyzeRootCause(plant).ranked_factors);
   return {
+    suspect: suspect ? { type: suspect.dimension, id: suspect.factor_id } : null,
+    shifts: [...new Set(plant.batches.map((b) => b.shift))].filter((shift) => shift !== "Not recorded").sort(),
     batches: plant.batches.map((b) => {
       const { lot, supplier, machine } = index.originOf(b);
       return {

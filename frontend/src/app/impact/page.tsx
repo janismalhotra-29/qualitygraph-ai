@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Info, ShieldCheck } from "lucide-react";
 import { rupees } from "@/engine/money";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { displayDate } from "@/engine/dates";
+import { TablePagination } from "@/components/TablePagination";
+import { partCount } from "@/features/overview/summary";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface AffectedBatch {
@@ -53,6 +55,8 @@ interface ImpactResponse {
   affected_batches: AffectedBatch[];
 }
 
+const PAGE_SIZE = 12;
+
 export default function AffectedBatchImpactPage() {
   const { factoryId, refreshTick } = useFactory();
   const [lots, setLots] = useState<Array<{ id: string; lot_code: string }>>([]);
@@ -62,16 +66,21 @@ export default function AffectedBatchImpactPage() {
   const [data, setData] = useState<ImpactResponse | null>(null);
   const [selectedBatch, setSelectedBatch] = useState<AffectedBatch | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [page, setPage] = useState(1);
   const [batchSearch, setBatchSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const request = useRef(0);
   const loadContextAndImpact = useCallback(async () => {
+    const mine = ++request.current;
     setError(null);
     try {
       const ctx = await apiFetch<{
         material_lots: Array<{ id: string; lot_code: string }>;
         machines: Array<{ id: string; machine_code: string; name: string }>;
       }>(`/api/factory/${encodeURIComponent(factoryId)}/context`);
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setLots(ctx.material_lots);
       setMachines(ctx.machines);
 
@@ -79,6 +88,8 @@ export default function AffectedBatchImpactPage() {
       if (selectedLot) qs.set("lot_id", selectedLot);
       if (selectedMachine) qs.set("machine_id", selectedMachine);
       const res = await apiFetch<ImpactResponse>(`/api/impact/batches?${qs.toString()}`);
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setData(res);
       setSelectedBatch((prev) =>
         prev
@@ -86,7 +97,7 @@ export default function AffectedBatchImpactPage() {
           : res.affected_batches[0] || null
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to compute affected batch impact.");
+      setError(err instanceof Error ? err.message : "The affected batches could not be loaded.");
     }
   }, [factoryId, selectedLot, selectedMachine]);
 
@@ -99,6 +110,12 @@ export default function AffectedBatchImpactPage() {
   useEffect(() => {
     void loadContextAndImpact();
   }, [loadContextAndImpact, refreshTick]);
+
+  const needle = batchSearch.trim().toLowerCase();
+  const found = (data?.affected_batches ?? []).filter(
+    (b) => !needle || [b.batch_code, b.material_lot_code, b.machine_code].some((code) => code.toLowerCase().includes(needle))
+  );
+  const shownPage = Math.min(page, Math.max(1, Math.ceil(found.length / PAGE_SIZE)));
 
   const updateBatchStatus = async (batchId: string, status: string) => {
     setUpdating(true);
@@ -197,7 +214,7 @@ export default function AffectedBatchImpactPage() {
             <div className="qg-panel p-3.5">
               <div className="text-2xs font-data text-muted">Value to check</div>
               <div className="text-2xl font-semibold font-data text-ok mt-1">
-                {rupees(data.inventory_summary.estimated_exposure)}
+                {data.inventory_summary.estimated_exposure > 0 ? rupees(data.inventory_summary.estimated_exposure) : "Not known"}
               </div>
               <div className="text-2xs text-muted">At cost</div>
             </div>
@@ -246,14 +263,8 @@ export default function AffectedBatchImpactPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.affected_batches
-                    .filter(
-                      (b) =>
-                        !batchSearch.trim() ||
-                        b.batch_code.toLowerCase().includes(batchSearch.toLowerCase()) ||
-                        b.material_lot_code.toLowerCase().includes(batchSearch.toLowerCase()) ||
-                        b.machine_code.toLowerCase().includes(batchSearch.toLowerCase())
-                    )
+                  {found
+                    .slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE)
                     .map((b) => {
                       const isSel = selectedBatch?.batch_id === b.batch_id;
                       return (
@@ -276,7 +287,8 @@ export default function AffectedBatchImpactPage() {
                           </td>
                           <td className="py-2.5 px-3 font-data text-2xs text-muted">
                             <div>{b.material_lot_code}</div>
-                            <div className="text-muted">{b.machine_code} · {b.shift}</div>
+                            <div className="text-muted">{b.machine_code}
+                              {b.shift !== "Not recorded" && `, ${b.shift}`}</div>
                           </td>
                           <td className="py-2.5 px-3 font-data text-ink">{b.quantity_produced}</td>
                           <td className="py-2.5 px-3">
@@ -297,6 +309,7 @@ export default function AffectedBatchImpactPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination page={shownPage} pageSize={PAGE_SIZE} total={found.length} onPageChange={setPage} itemLabel="batches" />
           </div>
 
           <div className="lg:col-span-4 qg-panel p-4 space-y-4">
@@ -319,7 +332,8 @@ export default function AffectedBatchImpactPage() {
                     />
                   </div>
                   <p className="text-xs text-muted mt-1">
-                    {selectedBatch.product_name} · {selectedBatch.quantity_produced} units ({rupees(selectedBatch.exposure_value)})
+                    {selectedBatch.product_name} · {partCount(selectedBatch.quantity_produced)}
+                    {selectedBatch.exposure_value > 0 && ` (${rupees(selectedBatch.exposure_value)})`}
                   </p>
                 </div>
 

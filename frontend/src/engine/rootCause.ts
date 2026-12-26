@@ -1,4 +1,4 @@
-import { indexPlant, tally, type PlantIndex } from "./plantIndex";
+import { groupBy, indexPlant, tally, type PlantIndex, type Tally } from "./plantIndex";
 import { fisherWorse, percent, round, wilsonInterval } from "./stats";
 import type { Batch, Inspection, Maintenance, Plant } from "./types";
 
@@ -21,6 +21,11 @@ export type Dimension =
   | "product_category"
   | "time_period"
   | "machine_x_lot";
+
+/** What the import writes when a sheet has no such column. Not a group worth comparing. */
+const NOT_RECORDED = "Not recorded";
+
+const named = (code: string, name: string) => (code === name || name === NOT_RECORDED ? code : `${code} (${name})`);
 
 interface Part {
   inspection: Inspection;
@@ -46,6 +51,9 @@ export function analyzeRootCause(plant: Plant, defectCategory = "all") {
     return [{ inspection, batch, lotCode: lot?.lot_code ?? "", machineCode: machine?.machine_code ?? "" }];
   });
   const plantTally = tally(parts.map((p) => p.inspection));
+
+  const byBatch = new Map([...groupBy(parts, (p) => p.batch.id)].map(([id, own]) => [id, tally(own.map((p) => p.inspection))]));
+  const spread = spreadOf(byBatch.values());
 
   const ranked = [];
   const lowSample = [];
@@ -81,6 +89,7 @@ export function analyzeRootCause(plant: Plant, defectCategory = "all") {
       odds_ratio: round(comparison.oddsRatio, 2),
       haldane_corrected: comparison.corrected,
       p_value: round(comparison.p, 6),
+      cautious_p_value: allowForBatches(group, byBatch, spread, comparison.p),
       statistical_strength: strength.label,
       strength_score: strength.score,
       dominant_defect_modes: dominantDefects(group.parts),
@@ -125,11 +134,11 @@ function groupByFactor(parts: Part[], index: PlantIndex): Iterable<FactorGroup> 
   for (const part of parts) {
     const { batch, inspection } = part;
     const { lot, supplier, machine } = index.originOf(batch);
-    if (supplier) add("supplier", supplier.id, `${supplier.supplier_code} (${supplier.name})`, part);
-    if (lot) add("material_lot", lot.id, `${lot.lot_code} (${lot.grade})`, part);
-    if (machine) add("machine", machine.id, `${machine.machine_code} (${machine.name})`, part);
-    add("shift", batch.shift, `${batch.shift} Shift`, part);
-    add("product_category", batch.product_category, batch.product_category, part);
+    if (supplier) add("supplier", supplier.id, named(supplier.supplier_code, supplier.name), part);
+    if (lot) add("material_lot", lot.id, named(lot.lot_code, lot.grade), part);
+    if (machine) add("machine", machine.id, named(machine.machine_code, machine.name), part);
+    if (batch.shift !== NOT_RECORDED) add("shift", batch.shift, `${batch.shift} Shift`, part);
+    if (batch.product_category !== NOT_RECORDED) add("product_category", batch.product_category, batch.product_category, part);
     if (inspection.inspection_date >= middle) add("time_period", "recent", `Since ${middle}`, part);
     else add("time_period", "early", `Before ${middle}`, part);
     if (lot && machine) {
@@ -153,6 +162,73 @@ function compare(bad: number, total: number, restBad: number, restTotal: number)
     oddsRatio: ((bad + c) * (restGood + c)) / ((good + c) * (restBad + c)),
     relativeRisk: (bad + c) / (total + 2 * c) / ((restBad + c) / (restTotal + 2 * c)),
   };
+}
+
+interface BatchSpread extends Tally {
+  batches: number;
+  /** Sum of defective² / total over the batches. With the totals it gives the spread without a second pass. */
+  squares: number;
+}
+
+function spreadOf(batches: Iterable<Tally>): BatchSpread {
+  const spread = { batches: 0, total: 0, defective: 0, squares: 0 };
+  for (const { total, defective } of batches) {
+    spread.batches += 1;
+    spread.total += total;
+    spread.defective += defective;
+    spread.squares += defective ** 2 / total;
+  }
+  return spread;
+}
+
+const without = (all: BatchSpread, part: BatchSpread): BatchSpread => ({
+  batches: all.batches - part.batches,
+  total: all.total - part.total,
+  defective: all.defective - part.defective,
+  squares: all.squares - part.squares,
+});
+
+/** How far the batches lie from their common rate, in units of what luck would give. */
+function distance({ total, defective, squares }: BatchSpread): number {
+  const rate = defective / total;
+  return rate > 0 && rate < 1 ? (squares - rate * defective) / (rate * (1 - rate)) : 0;
+}
+
+/**
+ * Parts of one batch tend to be good or bad together, so twelve parts from one batch say less than
+ * twelve from different ones. This measures how much more the batches differ than luck allows
+ * (quasi-binomial dispersion), shrinks the counts by that much and tests again.
+ */
+function allowForBatches(group: FactorGroup, byBatch: Map<string, Tally>, plant: BatchSpread, p: number): number {
+  const own = [...groupBy(group.parts, (part) => part.batch.id)].map(([id, parts]) => ({
+    all: byBatch.get(id)!,
+    inside: tally(parts.map((part) => part.inspection)),
+  }));
+  const inside = spreadOf(own.map((b) => b.inside));
+  const rest = without(plant, spreadOf(own.map((b) => b.all)));
+  // A batch checked on two dates can lie partly outside the group.
+  const leftOver = spreadOf(
+    own
+      .map(({ all, inside: part }) => ({ total: all.total - part.total, defective: all.defective - part.defective }))
+      .filter((b) => b.total > 0)
+  );
+  const outside: BatchSpread = {
+    batches: rest.batches + leftOver.batches,
+    total: rest.total + leftOver.total,
+    defective: rest.defective + leftOver.defective,
+    squares: rest.squares + leftOver.squares,
+  };
+  const batches = inside.batches + outside.batches;
+  if (outside.total <= 0 || batches <= 2) return p;
+
+  const dispersion = (distance(inside) + distance(outside)) / (batches - 2);
+  if (dispersion <= 1) return p;
+  const shrink = (count: number) => Math.round(count / dispersion);
+  const shrunk = fisherWorse(
+    { bad: shrink(inside.defective), good: shrink(inside.total - inside.defective) },
+    { bad: shrink(outside.defective), good: shrink(outside.total - outside.defective) }
+  );
+  return Math.max(p, shrunk);
 }
 
 /** Values with how often they occur, most common first. */
@@ -182,7 +258,7 @@ function explain({ dimension, id, label, parts }: FactorGroup, maintenance: Main
     case "supplier":
       if (machine) alternatives.push(overlap(machine, "ran on"));
       steps.push(`Inspect parts from ${label} made on two different machines.`);
-      steps.push("Test the hardness and structure of unmachined raw stock.");
+      steps.push("Test the raw material itself, before any work is done on it.");
       break;
     case "machine": {
       if (lot) alternatives.push(overlap(lot, "used"));
@@ -191,7 +267,7 @@ function explain({ dimension, id, label, parts }: FactorGroup, maintenance: Main
         .sort((a, b) => a.maintenance_date.localeCompare(b.maintenance_date))
         .at(-1);
       if (latest) alternatives.push(`Latest maintenance note (${latest.maintenance_date}): ${latest.notes}`);
-      steps.push(`Run a known good material lot on ${label} and measure spindle runout.`);
+      steps.push(`Run a known good material lot on ${label} and compare with another machine.`);
       break;
     }
     case "shift":

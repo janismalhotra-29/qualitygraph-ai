@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { shortDate } from "@/engine/dates";
 import { SegmentedControl } from "./SegmentedControl";
-import { trendInWindow, type DateWindow } from "./summary";
+import { byMonth, trendInWindow, type DateWindow } from "./summary";
 import type { TrendPoint } from "./types";
 
 type Metric = "defect_rate_pct" | "defective" | "total_inspected";
@@ -26,10 +26,14 @@ const AXIS_TICK = { fontSize: 12, fill: "var(--color-muted)" };
 const describe = (p: TrendPoint) =>
   `${p.defect_rate_pct}% defect rate, ${p.defective} defective of ${p.total_inspected} inspected`;
 
+const monthLabel = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+
 export function TrendView({ trend }: { trend: TrendPoint[] }) {
   const [metricId, setMetricId] = useState<Metric>("defect_rate_pct");
   const [range, setRange] = useState<DateWindow>("all");
-  const points = trendInWindow(trend, range);
+  const { points, isMonthly } = byMonth(trendInWindow(trend, range));
+  const label = isMonthly ? monthLabel : shortDate;
   const metric = METRICS.find((m) => m.id === metricId) ?? METRICS[0];
 
   return (
@@ -43,7 +47,7 @@ export function TrendView({ trend }: { trend: TrendPoint[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 8, right: 12, left: -14, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-line)" />
-            <XAxis dataKey="date" tick={AXIS_TICK} tickFormatter={shortDate} tickLine={false} axisLine={false} minTickGap={24} />
+            <XAxis dataKey="date" tick={AXIS_TICK} tickFormatter={label} tickLine={false} axisLine={false} minTickGap={24} />
             <YAxis tick={AXIS_TICK} unit={metric.unit} tickLine={false} axisLine={false} allowDecimals={false} />
             <Tooltip
               cursor={{ stroke: "var(--color-line-strong)" }}
@@ -52,7 +56,7 @@ export function TrendView({ trend }: { trend: TrendPoint[] }) {
                 if (!active || !point) return null;
                 return (
                   <div className="rounded bg-ink px-3 py-2 text-xs text-white shadow-lg">
-                    <p className="font-semibold">{shortDate(point.date)}</p>
+                    <p className="font-semibold">{label(point.date)}</p>
                     <p className="mt-0.5 text-steel-100">{describe(point)}</p>
                   </div>
                 );
@@ -73,10 +77,10 @@ export function TrendView({ trend }: { trend: TrendPoint[] }) {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <ul className="sr-only" aria-label={`Daily ${metric.label.toLowerCase()} summary`}>
+      <ul className="sr-only" aria-label={`${isMonthly ? "Monthly" : "Daily"} ${metric.label.toLowerCase()} summary`}>
         {points.map((p) => (
           <li key={p.date}>
-            {p.date}: {describe(p)}
+            {label(p.date)}: {describe(p)}
           </li>
         ))}
       </ul>

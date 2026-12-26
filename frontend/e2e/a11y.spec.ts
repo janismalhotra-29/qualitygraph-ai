@@ -15,6 +15,7 @@ const ALL_ROUTES = [
   "/impact",
   "/import",
   "/inspections",
+  "/machine-settings",
   "/machines",
   "/maintenance",
   "/materials",
@@ -203,6 +204,24 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(drawer.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("row", { name: /Check the coolant filter/ })).toContainText("In progress");
+  });
+
+  test("A real factory's sheet: the app asks what the results mean, then names the machine", async ({ page }) => {
+    await page.goto("/import", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add your plant" }).click();
+    await page.getByLabel("Plant name").fill("My printing plant");
+    await page.getByRole("button", { name: "Add plant" }).click();
+    await page.locator("input[type=file]").setInputFiles("public/plants/printing-plant.csv");
+    await expect(page.getByText("Answer the question above first.")).toBeVisible();
+    await page.getByRole("group", { name: "Meaning of noband" }).getByRole("button", { name: "Good part" }).click();
+    await page.getByRole("group", { name: "Meaning of band", exact: true }).getByRole("button", { name: "Bad part" }).click();
+    await page.getByRole("button", { name: "Add 540 rows" }).click();
+    await expect(page.getByText("540 rows added.")).toBeVisible();
+    await page.getByRole("link", { name: "See the dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Check machine 815 first" })).toBeVisible();
+    await expect(page.getByText("Were good parts still written down after 24 Nov 1991?")).toBeVisible();
+    await page.goto("/machine-settings");
+    await expect(page.getByRole("heading", { name: "Everything that was compared" })).toBeVisible();
   });
 
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {

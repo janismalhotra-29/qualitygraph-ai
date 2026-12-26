@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Download, Plus, Printer } from "lucide-react";
 import { addDays, today } from "@/engine/dates";
 import { rupees } from "@/engine/money";
@@ -11,7 +11,11 @@ import { downloadText } from "@/lib/download";
 import { useFactory } from "@/context/FactoryContext";
 import { ACTION_TYPES, actionTypeLabel } from "@/engine/actionTypes";
 import { displayDate } from "@/engine/dates";
+import { partCount } from "@/features/overview/summary";
 import { StatusBadge } from "@/components/StatusBadge";
+
+/** Keeps the printed report to a few pages. */
+const MAX_BATCHES = 25;
 
 export default function ReportsAndActionsPage() {
   const { factoryId, refreshTick } = useFactory();
@@ -28,7 +32,9 @@ export default function ReportsAndActionsPage() {
   const [newNotes, setNewNotes] = useState("");
   const [savingAction, setSavingAction] = useState(false);
 
+  const request = useRef(0);
   const loadReport = useCallback(async () => {
+    const mine = ++request.current;
     setLoading(true);
     setError(null);
     try {
@@ -40,12 +46,16 @@ export default function ReportsAndActionsPage() {
         selectedInvId && invList.some((i) => i.id === selectedInvId)
           ? selectedInvId
           : invList[0]?.id || "";
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       if (effectiveInv && effectiveInv !== selectedInvId) {
         setSelectedInvId(effectiveInv);
       }
       const qs = new URLSearchParams({ factory_id: factoryId });
       if (effectiveInv) qs.set("investigation_id", effectiveInv);
       const res = await apiFetch<Report>(`/api/reports/investigation?${qs.toString()}`);
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
       setReport(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load investigation report.");
@@ -200,8 +210,8 @@ export default function ReportsAndActionsPage() {
               <div>
                 <span className="text-muted block">Parts to check</span>
                 <span className="font-data font-semibold text-link">
-                  {report.metrics_summary.potentially_affected_units} units (
-                  {rupees(report.metrics_summary.estimated_exposure)})
+                  {partCount(report.metrics_summary.potentially_affected_units)}
+                  {report.metrics_summary.estimated_exposure > 0 && ` (${rupees(report.metrics_summary.estimated_exposure)})`}
                 </span>
               </div>
             </div>
@@ -266,7 +276,7 @@ export default function ReportsAndActionsPage() {
                       {f.defect_rate_pct}% ({f.defective_count}/{f.sample_size})
                     </td>
                     <td className="py-2 px-3 font-data text-ink">{f.relative_risk}×</td>
-                    <td className="py-2 px-3 font-data text-muted">{f.p_value}</td>
+                    <td className="py-2 px-3 font-data text-muted">{f.p_value || "<0.000001"}</td>
                     <td className="py-2 px-3 text-muted">{f.statistical_strength}</td>
                   </tr>
                 ))}
@@ -292,7 +302,7 @@ export default function ReportsAndActionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {report.affected_batches.map((b) => (
+                {report.affected_batches.slice(0, MAX_BATCHES).map((b) => (
                   <tr key={b.batch_code} className="qg-table-row">
                     <td className="py-2 px-3 font-data font-semibold text-ink">{b.batch_code}</td>
                     <td className="py-2 px-3 font-data text-2xs text-muted">
@@ -309,6 +319,11 @@ export default function ReportsAndActionsPage() {
               </tbody>
             </table>
           </div>
+          {report.affected_batches.length > MAX_BATCHES && (
+            <p className="mt-2 text-xs text-muted">
+              The first {MAX_BATCHES} of {report.affected_batches.length} batches. The CSV file lists them all.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

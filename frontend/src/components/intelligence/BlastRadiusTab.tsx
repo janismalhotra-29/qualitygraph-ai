@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -12,6 +12,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, Info, Network } from "lucide-react";
+import { MAX_ON_MAP } from "@/engine/blastRadius";
 import { displayDate } from "@/engine/dates";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
@@ -160,11 +161,16 @@ const STATUS_BADGE_CLS: Record<string, string> = {
   Cleared: "bg-ok-wash text-ok border-ok-line",
 };
 
+const named = (code: string, name: string) => (code === name || name === "Not recorded" ? code : `${code} (${name})`);
+
 export function BlastRadiusTab() {
   const { factoryId, refreshTick } = useFactory();
-  const [sourceType, setSourceType] = useState<string>("material_lot");
-  const [sourceId, setSourceId] = useState<string>("");
-  const [context, setContext] = useState<{
+  /** What the user picked. Forgotten when another plant is selected. */
+  const [picked, setPicked] = useState<{ plantId: string; type: string; id: string } | null>(null);
+  const [loaded, setContext] = useState<{
+    plantId: string;
+    suspect: { type: string; id: string } | null;
+    shifts: string[];
     suppliers: Array<{ id: string; supplier_code: string; name: string }>;
     material_lots: Array<{ id: string; lot_code: string; grade: string }>;
     batches: Array<{ id: string; batch_code: string; product_name: string }>;
@@ -177,20 +183,25 @@ export function BlastRadiusTab() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setSourceId("");
     setSelectedNode(null);
     setData(null);
   }, [factoryId]);
 
+  const request = useRef(0);
   const loadContext = useCallback(async () => {
+    const mine = ++request.current;
     try {
       const ctx = await apiFetch<{
+        suspect: { type: string; id: string } | null;
+        shifts: string[];
         suppliers: Array<{ id: string; supplier_code: string; name: string }>;
         material_lots: Array<{ id: string; lot_code: string; grade: string }>;
         batches: Array<{ id: string; batch_code: string; product_name: string }>;
         machines: Array<{ id: string; machine_code: string; name: string }>;
       }>(`/api/factory/${encodeURIComponent(factoryId)}/context`);
-      setContext(ctx);
+      // Another plant or filter was chosen while this one loaded.
+      if (mine !== request.current) return;
+      setContext({ ...ctx, plantId: factoryId });
     } catch (err) {
       setError(err instanceof Error ? err.message : "The plant records could not be loaded.");
     }
@@ -200,35 +211,31 @@ export function BlastRadiusTab() {
     void loadContext();
   }, [loadContext, refreshTick]);
 
+  const context = loaded?.plantId === factoryId ? loaded : null;
+  const own = picked?.plantId === factoryId ? picked : null;
+  // Starts from the suspect. Without one, from a lot, or from a machine when no lots are on record.
+  const sourceType = own?.type ?? context?.suspect?.type ?? (context?.material_lots.length === 0 ? "machine" : "material_lot");
+
   const entityOptions = React.useMemo(() => {
     if (!context) return [];
     if (sourceType === "supplier") {
-      return context.suppliers.map((s) => ({ id: s.id, label: `${s.supplier_code} — ${s.name}` }));
+      return context.suppliers.map((s) => ({ id: s.id, label: named(s.supplier_code, s.name) }));
     }
     if (sourceType === "material_lot") {
-      return context.material_lots.map((l) => ({ id: l.id, label: `${l.lot_code} (${l.grade})` }));
+      return context.material_lots.map((l) => ({ id: l.id, label: named(l.lot_code, l.grade) }));
     }
     if (sourceType === "production_batch") {
       return context.batches.map((b) => ({ id: b.id, label: `${b.batch_code} (${b.product_name})` }));
     }
     if (sourceType === "machine") {
-      return context.machines.map((m) => ({ id: m.id, label: `${m.machine_code} — ${m.name}` }));
+      return context.machines.map((m) => ({ id: m.id, label: named(m.machine_code, m.name) }));
     }
-    return [
-      { id: "Night", label: "Night Shift" },
-      { id: "Swing", label: "Swing Shift" },
-      { id: "Day", label: "Day Shift" },
-    ];
+    return context.shifts.map((shift) => ({ id: shift, label: `${shift} shift` }));
   }, [context, sourceType]);
 
-  useEffect(() => {
-    if (entityOptions.length === 0) return;
-    if (!sourceId || !entityOptions.some((o) => o.id === sourceId)) {
-      const preferred =
-        entityOptions.find((o) => o.id === "lot_al_09b" || o.id === "mch_cnc_b") || entityOptions[0];
-      setSourceId(preferred.id);
-    }
-  }, [entityOptions, sourceId]);
+  const isOption = (id: string | undefined) => entityOptions.some((o) => o.id === id);
+  const suspectId = context?.suspect?.type === sourceType ? context.suspect.id : undefined;
+  const sourceId = [own?.id, suspectId].find(isOption) ?? entityOptions[0]?.id ?? "";
 
   useEffect(() => {
     if (!sourceId) return;
@@ -248,7 +255,7 @@ export function BlastRadiusTab() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Blast radius trace failed.");
+          setError(err instanceof Error ? err.message : "The trail could not be followed.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -267,24 +274,21 @@ export function BlastRadiusTab() {
         <select
           id="blast-source-type"
           value={sourceType}
-          onChange={(e) => {
-            setSourceType(e.target.value);
-            setSourceId("");
-          }}
+          onChange={(e) => setPicked({ plantId: factoryId, type: e.target.value, id: "" })}
           className="qg-input text-xs px-2.5 py-1.5"
         >
-          <option value="material_lot">Material Lot</option>
+          <option value="material_lot">Material lot</option>
           <option value="supplier">Supplier</option>
           <option value="machine">Machine</option>
-          <option value="production_batch">Production Batch</option>
-          <option value="shift">Production Shift</option>
+          <option value="production_batch">Batch</option>
+          <option value="shift">Shift</option>
         </select>
 
         <label htmlFor="blast-source-id" className="text-xs font-semibold text-ink">Which one?</label>
         <select
           id="blast-source-id"
           value={sourceId}
-          onChange={(e) => setSourceId(e.target.value)}
+          onChange={(e) => setPicked({ plantId: factoryId, type: sourceType, id: e.target.value })}
           className="qg-input text-xs font-data px-2.5 py-1.5 min-w-[230px]"
         >
           {entityOptions.map((o) => (
@@ -313,7 +317,7 @@ export function BlastRadiusTab() {
               </span>
               {data.uncertainty_report.missing_links.length > 0 && (
                 <span className="block mt-1 text-link font-medium">
-                  Missing from the records: {data.uncertainty_report.missing_links.join(", ")}
+                  Missing from the records: {data.uncertainty_report.missing_links.join(", ")}.
                 </span>
               )}
             </div>
@@ -380,7 +384,9 @@ export function BlastRadiusTab() {
                   style: { stroke: e.animated ? "var(--color-link)" : "var(--color-muted)", strokeWidth: e.animated ? 1.8 : 1.2 },
                 }))}
                 nodeTypes={nodeTypes}
+                key={`${factoryId}:${data.source.code}`}
                 fitView
+                minZoom={0.1}
                 onNodeClick={(_evt, node) => setSelectedNode(node)}
               >
                 <Background gap={18} size={1} color="var(--color-line)" />
@@ -435,9 +441,12 @@ export function BlastRadiusTab() {
               <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-link" /> Batches it touched
               </h2>
-              <span className="text-xs font-data text-muted">Source: {data.source.code}</span>
+              <span className="text-xs text-muted">
+                {data.affected_batches.length > MAX_ON_MAP && `The map shows the ${MAX_ON_MAP} most urgent. `}
+                Source: {data.source.code}
+              </span>
             </div>
-            <div className="overflow-x-auto">
+            <div className="max-h-[36rem] overflow-auto" tabIndex={0} role="group" aria-label="Table of batches">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="qg-table-head">
