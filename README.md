@@ -6,6 +6,10 @@
 
 A factory finds a bad part. Was it the metal, the machine or the shift? While people argue, more bad parts are made. QualityGraph AI compares every inspected part, names the one source to check first, lists every batch made from it, and helps stop, prove and report it. It runs entirely in the browser, offline, on a basic laptop.
 
+**[Open the live app](https://qualitygraph-ai.vercel.app/)**. Nothing to install.
+
+![The opening: an engineer in front of the plant](docs/opening.jpg)
+
 ![Dashboard naming the material lot to check first](docs/dashboard.png)
 
 ## What it does
