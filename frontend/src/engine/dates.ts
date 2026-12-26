@@ -17,6 +17,12 @@ export const addDays = (isoDate: string, days: number): string =>
 export const shortDate = (isoDate: string): string =>
   new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+/** "4 Dec 2026". Text that is not a date, such as "Not recorded", stays as it is. */
+export const displayDate = (text: string): string =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text)
+    ? new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : text;
+
 /** "2026-12-04" becomes "4 December 2026". */
 export const longDate = (isoDate: string): string =>
   new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });

@@ -112,7 +112,7 @@ it("answers every request the pages make", async () => {
     "/api/factories",
     `/api/factory/${PLANT}/context`,
     ...[
-      "dashboard/overview", "analytics/root-cause", "inspections", "graph/production", "impact/batches",
+      "analytics/root-cause", "graph/production", "impact/batches",
       "reports/investigation", "investigations", "experiments", "scenarios", "defect-dna",
     ].map((path) => `/api/${path}?factory_id=${PLANT}`),
     `/api/blast-radius?factory_id=${PLANT}&source_type=machine&source_id=mch_cnc_b`,

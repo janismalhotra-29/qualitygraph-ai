@@ -7,7 +7,6 @@ import {
   ArrowRight,
   FlaskConical,
   Info,
-  Microscope,
   PlusCircle,
 } from "lucide-react";
 import {
@@ -26,7 +25,6 @@ import { readable } from "@/features/overview/summary";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
 
 type RootCauseResponse = ReturnType<typeof analyzeRootCause>;
 
@@ -99,17 +97,10 @@ export default function RootCauseLabPage() {
 
   return (
     <div className="space-y-5">
-      <FeatureBreadcrumb
-        sectionLabel="Investigation"
-        sectionHref="/investigation"
-        currentLabel="What bad parts share"
-      />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <Microscope className="w-5 h-5 text-link" /> What bad parts share
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
+          <h1>What bad parts share</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             Every supplier, lot, machine and shift is compared with the rest of the plant. The strongest link comes first.
           </p>
         </div>
@@ -152,11 +143,10 @@ export default function RootCauseLabPage() {
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
           <div>
             <span className="font-semibold">Good to know: </span>
-            {data.causation_notice} (Analyzed {data.total_inspections_analyzed} inspections, plant baseline:{" "}
+            {data.causation_notice} Based on {data.total_inspections_analyzed} inspections. Usual defect rate in this plant:{" "}
             <span className="font-data font-semibold text-fault">
               {data.plant_baseline_defect_rate_pct}%
             </span>
-            )
           </div>
         </div>
       )}

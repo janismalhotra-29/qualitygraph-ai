@@ -12,6 +12,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, Info, Network } from "lucide-react";
+import { displayDate } from "@/engine/dates";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 
@@ -26,6 +27,8 @@ interface BlastNodeData extends Record<string, unknown> {
   record: Record<string, unknown>;
   evidence: string;
 }
+
+const KIND_WORDS: Record<string, string> = { material_lot: "lot", production_batch: "batch", inventory: "stock" };
 
 function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) {
   const statusBorder = data.isSource
@@ -47,10 +50,10 @@ function BlastNodeComponent({ data, selected }: NodeProps<Node<BlastNodeData>>) 
       <Handle type="target" position={Position.Left} className="w-2 h-2 !bg-link" />
       <div className="flex items-center justify-between gap-1 mb-1">
         <span className="px-1.5 py-0.5 text-2xs font-data bg-ink text-white rounded">
-          {data.kind.replace("_", " ")}
+          {KIND_WORDS[data.kind] ?? data.kind}
         </span>
         <span className="text-2xs font-data font-medium text-muted truncate">
-          {data.status}
+          {statusWords(data.status)}
         </span>
       </div>
       <div className="text-xs font-semibold text-ink truncate">{data.title}</div>
@@ -109,6 +112,45 @@ interface BlastRadiusResponse {
   };
 }
 
+/** The words shown for the trace's own statuses and record fields. Fields without a label stay hidden. */
+const STATUS_WORDS: Record<string, string> = {
+  "Suspected Source": "Start here",
+  "Upstream Supplier": "Supplier",
+  "Material Lot": "Material lot",
+  "Production Machine": "Machine",
+  "Confirmed Defect": "Defective",
+  "Under Investigation": "Under investigation",
+  "Dispatched — Review Required": "Shipped, tell customer",
+  "Awaiting Inspection": "Needs inspection",
+  "Potentially Exposed": "Possibly affected",
+};
+const statusWords = (status: string) => STATUS_WORDS[status] ?? status;
+
+const FIELD_LABELS: Record<string, string> = {
+  region: "Region",
+  tier: "Rating",
+  specialty: "Supplies",
+  material_type: "Material",
+  grade: "Grade",
+  received_date: "Received",
+  certificate_status: "Certificate",
+  machine_type: "Type",
+  last_calibrated_at: "Last calibrated",
+  maintenance_events: "Services on record",
+  production_date: "Made on",
+  shift: "Shift",
+  material_lot_code: "Material lot",
+  supplier_name: "Supplier",
+  machine_code: "Machine",
+  linked_products_count: "Parts made",
+  confirmed_defective_product_count: "Defective",
+  confirmed_defective: "Defective",
+  inspected_and_cleared_quantity: "Passed",
+  inspected_and_cleared: "Passed",
+  uninspected_quantity: "Not inspected",
+  dispatched_quantity: "Shipped",
+};
+
 const STATUS_BADGE_CLS: Record<string, string> = {
   "Confirmed Defect": "bg-fault-wash text-fault border-fault-line",
   "Under Investigation": "bg-wash text-link border-signal",
@@ -150,7 +192,7 @@ export function BlastRadiusTab() {
       }>(`/api/factory/${encodeURIComponent(factoryId)}/context`);
       setContext(ctx);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load factory entities.");
+      setError(err instanceof Error ? err.message : "The plant records could not be loaded.");
     }
   }, [factoryId]);
 
@@ -271,7 +313,7 @@ export function BlastRadiusTab() {
               </span>
               {data.uncertainty_report.missing_links.length > 0 && (
                 <span className="block mt-1 text-link font-medium">
-                  Missing lineage links detected: {data.uncertainty_report.missing_links.join(" | ")}
+                  Missing from the records: {data.uncertainty_report.missing_links.join(", ")}
                 </span>
               )}
             </div>
@@ -279,7 +321,7 @@ export function BlastRadiusTab() {
 
           <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
             <div className="qg-panel p-3">
-              <div className="text-2xs font-data text-muted">Affected Batches</div>
+              <div className="text-2xs font-data text-muted">Affected batches</div>
               <div className="text-xl font-data font-semibold text-ink mt-1">
                 {data.summary.affected_batches_count}
               </div>
@@ -292,7 +334,7 @@ export function BlastRadiusTab() {
             </div>
             <div className="qg-panel border-l-4 border-l-signal-line p-3">
               <div className="text-2xs font-data text-fault">Defective</div>
-              <div className="text-xl font-data font-semibold text-link mt-1">
+              <div className="text-xl font-data font-semibold text-fault mt-1">
                 {data.summary.confirmed_defective_count}
               </div>
             </div>
@@ -319,22 +361,22 @@ export function BlastRadiusTab() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div
               role="region"
-              aria-label="Downstream blast radius lineage graph"
+              aria-label="Map from the source to every batch it touched"
               className="lg:col-span-8 h-[460px] bg-surface border border-line rounded-lg overflow-hidden relative"
             >
               {loading && (
                 <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-white/80 flex items-center justify-center text-xs font-data text-ink">
-                  Tracing Production Blast Radius...
+                  Following the trail
                 </div>
               )}
               <ReactFlow
                 nodes={data.graph.nodes}
                 edges={data.graph.edges.map((e) => ({
-                  ...e,
-                  labelStyle: { fontSize: 9, fill: "var(--color-muted)", fontWeight: 500 },
-                  labelBgStyle: { fill: "#FFFFFF", fillOpacity: 0.92 },
-                  labelBgPadding: [4, 2] as [number, number],
-                  labelBgBorderRadius: 3,
+                  // Without the labels, which overlap where many lines meet. The boxes already say what they are.
+                  id: e.id,
+                  source: e.source,
+                  target: e.target,
+                  animated: e.animated,
                   style: { stroke: e.animated ? "var(--color-link)" : "var(--color-muted)", strokeWidth: e.animated ? 1.8 : 1.2 },
                 }))}
                 nodeTypes={nodeTypes}
@@ -348,18 +390,17 @@ export function BlastRadiusTab() {
 
             <div className="lg:col-span-4 qg-panel p-4 space-y-3">
               <h2 className="text-sm font-semibold text-ink border-b border-line pb-2">
-                Node Production Record &amp; Evidence
+                Details
               </h2>
               {!selectedNode ? (
                 <p className="text-xs text-muted">
-                  Click any node in the Blast Radius graph to open its corresponding production record and relationship
-                  evidence.
+                  Click a box on the map to see its details.
                 </p>
               ) : (
                 <div className="space-y-3 text-xs">
                   <div>
                     <div className="text-2xs font-data text-link">
-                      {selectedNode.data.kind.replace("_", " ")} · {selectedNode.data.code}
+                      {statusWords(selectedNode.data.status)}
                     </div>
                     <div className="text-sm font-semibold text-ink mt-0.5">
                       {selectedNode.data.title}
@@ -369,15 +410,17 @@ export function BlastRadiusTab() {
 
                   <div className="bg-wash border border-signal rounded-md p-2.5 text-2xs text-ink">
                     <span className="font-semibold block mb-0.5">Why it is here:</span>
-                    {selectedNode.data.evidence}
+                    {selectedNode.data.evidence.split(" | ").map((line) => (
+                      <span key={line} className="block">{line}</span>
+                    ))}
                   </div>
 
                   <div className="qg-surface p-2.5 space-y-1 max-h-56 overflow-y-auto">
-                    {Object.entries(selectedNode.data.record || {}).map(([k, v]) => (
+                    {Object.entries(selectedNode.data.record).filter(([k]) => FIELD_LABELS[k]).map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-2 text-2xs">
-                        <span className="text-muted capitalize">{k.replace(/_/g, " ")}</span>
+                        <span className="text-muted">{FIELD_LABELS[k]}</span>
                         <span className="font-data text-ink text-right truncate max-w-[170px]">
-                          {Array.isArray(v) ? v.join(" → ") : String(v)}
+                          {displayDate(String(v))}
                         </span>
                       </div>
                     ))}
@@ -390,7 +433,7 @@ export function BlastRadiusTab() {
           <div className="qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-line bg-surface flex items-center justify-between">
               <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-link" /> Downstream Affected Batch Traceability
+                <AlertTriangle className="w-4 h-4 text-link" /> Batches it touched
               </h2>
               <span className="text-xs font-data text-muted">Source: {data.source.code}</span>
             </div>
@@ -399,14 +442,12 @@ export function BlastRadiusTab() {
                 <thead>
                   <tr className="qg-table-head">
                     <th className="py-2.5 px-3">Batch</th>
-                    <th className="py-2.5 px-3">Source</th>
                     <th className="py-2.5 px-3">Parts</th>
                     <th className="py-2.5 px-3">Defects</th>
                     <th className="py-2.5 px-3">Cleared</th>
                     <th className="py-2.5 px-3">Not inspected</th>
                     <th className="py-2.5 px-3">Shipped</th>
                     <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Why</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -418,7 +459,6 @@ export function BlastRadiusTab() {
                           {b.material_lot_code} · {b.machine_code}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-2xs text-muted">{b.connected_suspected_source}</td>
                       <td className="py-2.5 px-3 font-data text-ink">{b.linked_products_count}</td>
                       <td className="py-2.5 px-3 font-data text-link font-semibold">
                         {b.confirmed_defective_product_count}
@@ -434,11 +474,8 @@ export function BlastRadiusTab() {
                             STATUS_BADGE_CLS[b.explicit_status] || "bg-surface text-muted border-line"
                           }`}
                         >
-                          {b.explicit_status}
+                          {statusWords(b.explicit_status)}
                         </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-2xs text-muted max-w-xs">
-                        {b.evidence_reasons[0]}
                       </td>
                     </tr>
                   ))}

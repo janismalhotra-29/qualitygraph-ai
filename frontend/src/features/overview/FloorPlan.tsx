@@ -144,7 +144,7 @@ function MachineDetail({ machine, plantRatePct }: { machine: MachineDefects; pla
               ratio > 1 ? `${ratio.toFixed(1)} times` : "within"
             } the plant average.`}
       </p>
-      <Link href="/machines?view=performance" className="mt-auto pt-4 text-sm font-medium text-link hover:underline">
+      <Link href="/machines" className="mt-auto pt-4 text-sm font-medium text-link hover:underline">
         Open machine performance
       </Link>
     </div>

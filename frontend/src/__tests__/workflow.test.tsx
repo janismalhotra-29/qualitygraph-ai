@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/batches",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("view=batches"),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("next/link", () => ({
@@ -17,7 +17,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { RecordDetailDrawer } from "@/components/RecordDetailDrawer";
-import { DataModuleLayout } from "@/components/DataModuleLayout";
+import { RecordTable } from "@/components/RecordTable";
 import { TablePagination } from "@/components/TablePagination";
 import StudioPage from "@/app/studio/page";
 import ExperimentsPage from "@/app/experiments/page";
@@ -56,39 +56,50 @@ describe("Critical Frontend User Workflows", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("DataModuleLayout filters rows on search input and renders error alerts", () => {
-    function Harness() {
-      const [q, setQ] = useState("");
-      const rows = ["LOT-EN8-09B", "LOT-SS304-02A"].filter((r) =>
-        r.toLowerCase().includes(q.toLowerCase())
-      );
-      return (
-        <DataModuleLayout
-          title="Material Lots"
-          description="Track lots"
-          recordCountLabel={`${rows.length} Lots`}
-          searchValue={q}
-          onSearchChange={setQ}
-          searchPlaceholder="Search lots..."
-          error="Backend unavailable"
-        >
-          <ul>
-            {rows.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        </DataModuleLayout>
-      );
-    }
+  it("RecordTable searches, filters, sorts by numbers and shows changes in the open row", () => {
+    type Lot = { id: string; code: string; rate: number; supplier: string };
+    const table = (rows: Lot[]) => (
+      <RecordTable
+        title="Lots"
+        description="Lots"
+        noun={["lot", "lots"]}
+        rows={rows}
+        rowId={(l) => l.id}
+        columns={[
+          { id: "code", label: "Lot", value: (l) => l.code },
+          { id: "rate", label: "Rate", value: (l) => l.rate },
+        ]}
+        filters={[{ id: "supplier", allLabel: "All suppliers", value: (l) => l.supplier }]}
+        sort={{ column: "rate", descending: true }}
+        emptyText="None"
+        details={(l) => ({ title: l.code, content: <p>Now at {l.rate}</p> })}
+      />
+    );
+    const lots: Lot[] = [
+      { id: "a", code: "LOT-A", rate: 9, supplier: "Asha" },
+      { id: "b", code: "LOT-B", rate: 30, supplier: "Gupta" },
+      { id: "c", code: "LOT-C", rate: 4, supplier: "Asha" },
+    ];
+    const { rerender } = render(table(lots));
+    const order = () => screen.queryAllByRole("button", { name: /^LOT-/ }).map((b) => b.textContent);
 
-    render(<Harness />);
-    expect(screen.getByRole("alert").textContent).toContain("Backend unavailable");
-    expect(screen.getByText("LOT-EN8-09B")).toBeTruthy();
-    expect(screen.getByText("LOT-SS304-02A")).toBeTruthy();
+    // As numbers: 30 before 9. As text, 9 would come first.
+    expect(order()).toEqual(["LOT-B", "LOT-A", "LOT-C"]);
+    fireEvent.click(screen.getByRole("button", { name: "Rate" }));
+    expect(order()).toEqual(["LOT-C", "LOT-A", "LOT-B"]);
+    expect(screen.getByRole("columnheader", { name: "Rate" }).getAttribute("aria-sort")).toBe("ascending");
 
-    fireEvent.change(screen.getByPlaceholderText("Search lots..."), { target: { value: "EN8" } });
-    expect(screen.getByText("LOT-EN8-09B")).toBeTruthy();
-    expect(screen.queryByText("LOT-SS304-02A")).toBeNull();
+    fireEvent.change(screen.getByLabelText("All suppliers"), { target: { value: "Asha" } });
+    expect(order()).toEqual(["LOT-C", "LOT-A"]);
+    fireEvent.change(screen.getByLabelText("Search lots"), { target: { value: "lot-b" } });
+    expect(order()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(order()).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole("button", { name: "LOT-A" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Now at 9");
+    rerender(table(lots.map((l) => (l.id === "a" ? { ...l, rate: 10 } : l))));
+    expect(screen.getByRole("dialog").textContent).toContain("Now at 10");
   });
 
   it("TablePagination navigates pages and disables boundary buttons", () => {

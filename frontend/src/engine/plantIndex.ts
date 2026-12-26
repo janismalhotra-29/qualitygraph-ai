@@ -61,3 +61,20 @@ export function rankInvestigations(plant: Plant) {
     (a, b) => rank(a.priority) - rank(b.priority) || b.created_at.localeCompare(a.created_at)
   );
 }
+
+/** Each item with the batches that belong to it and how their inspected parts did. */
+export function withResults<T>(plant: Plant, items: T[], belongs: (batch: Batch, item: T, origin: Origin) => boolean) {
+  const index = indexPlant(plant);
+  const batches = plant.batches.map((batch) => ({ batch, origin: index.originOf(batch), tally: tally(index.inspectionsOf(batch)) }));
+  return items.map((item) => {
+    const own = batches.filter(({ batch, origin }) => belongs(batch, item, origin));
+    return {
+      ...item,
+      batches: own.map(({ batch }) => batch),
+      tally: {
+        total: own.reduce((n, b) => n + b.tally.total, 0),
+        defective: own.reduce((n, b) => n + b.tally.defective, 0),
+      },
+    };
+  });
+}

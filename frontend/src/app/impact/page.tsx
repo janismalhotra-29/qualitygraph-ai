@@ -2,10 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Info, Layers, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowRight, Info, ShieldCheck } from "lucide-react";
 import { rupees } from "@/engine/money";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
+import { displayDate } from "@/engine/dates";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface AffectedBatch {
@@ -20,7 +21,6 @@ interface AffectedBatch {
   exposure_value: number;
   dispatch_status: string;
   investigation_status: string;
-  investigation_status_label: string;
   material_lot_code: string;
   supplier_name: string;
   machine_code: string;
@@ -118,10 +118,8 @@ export default function AffectedBatchImpactPage() {
     <div className="space-y-5">
       <div className="qg-page-header flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <Layers className="w-5 h-5 text-link" /> Affected batches
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
+          <h1>Affected batches</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             Every batch that shares the suspected lot, machine or supplier, and where it is now.
           </p>
         </div>
@@ -288,7 +286,7 @@ export default function AffectedBatchImpactPage() {
                             {b.observed_defect_rate_pct}% ({b.defective_count}/{b.inspected_count})
                           </td>
                           <td className="py-2.5 px-3">
-                            <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
+                            <StatusBadge value={b.investigation_status} />
                           </td>
                           <td className="py-2.5 px-3 text-2xs font-medium text-ink">
                             {b.recommended_priority}
@@ -304,13 +302,13 @@ export default function AffectedBatchImpactPage() {
           <div className="lg:col-span-4 qg-panel p-4 space-y-4">
             {!selectedBatch ? (
               <div className="text-xs text-muted py-8 text-center">
-                Select a batch to view inclusion lineage and update inspection disposition.
+                Select a batch to see why it is here and to update its check.
               </div>
             ) : (
               <>
                 <div className="border-b border-line pb-3">
                   <div className="text-2xs font-data text-link">
-                    Batch Traceability Record
+                    Batch
                   </div>
                   <div className="flex items-center justify-between mt-1">
                     <h3 className="text-base font-semibold font-data text-ink">
@@ -318,7 +316,6 @@ export default function AffectedBatchImpactPage() {
                     </h3>
                     <StatusBadge
                       value={selectedBatch.investigation_status}
-                      label={selectedBatch.investigation_status_label}
                     />
                   </div>
                   <p className="text-xs text-muted mt-1">
@@ -353,7 +350,7 @@ export default function AffectedBatchImpactPage() {
                   <div className="flex justify-between">
                     <span className="text-muted">Made on</span>
                     <span className="font-data text-ink">
-                      {selectedBatch.production_date} ({selectedBatch.shift})
+                      {displayDate(selectedBatch.production_date)} ({selectedBatch.shift})
                     </span>
                   </div>
                 </div>
@@ -367,7 +364,7 @@ export default function AffectedBatchImpactPage() {
                       { val: "needs_inspection", label: "Needs inspection" },
                       { val: "under_investigation", label: "Under investigation" },
                       { val: "verified_defect", label: "Defective, keep on hold" },
-                      { val: "cleared_after_inspection", label: "Cleared after inspection" },
+                      { val: "cleared_after_inspection", label: "Cleared, parts are good" },
                     ].map((opt) => (
                       <button
                         key={opt.val}

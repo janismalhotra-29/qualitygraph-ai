@@ -21,7 +21,7 @@ export function ActionList({ actions, onAdvance }: ActionListProps) {
         <h3 id="actions-heading" className="qg-display text-xl">
           Do next
         </h3>
-        <Link href="/actions?view=register" className="text-sm font-medium text-link hover:underline">
+        <Link href="/actions" className="text-sm font-medium text-link hover:underline">
           All actions
         </Link>
       </div>

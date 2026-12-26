@@ -5,8 +5,7 @@ import { daysBetween, moveDates } from "@/engine/dates";
 import { concludeExperiment, planExperiment, type ExperimentOutcome, type ExperimentRequest } from "@/engine/experiments";
 import { buildGraph } from "@/engine/graph";
 import { findAffectedBatches } from "@/engine/impact";
-import { describePlant, listInspections } from "@/engine/inspections";
-import { buildOverview } from "@/engine/overview";
+import { describePlant } from "@/engine/selectors";
 import { rankInvestigations } from "@/engine/plantIndex";
 import { buildReport } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
@@ -33,21 +32,7 @@ type Write<Body> = (plant: Plant, body: Body, id: string) => ReturnType<Change> 
 
 const READS: Array<[RegExp, Answer]> = [
   [/^\/api\/factory\/([^/]+)\/context$/, describePlant],
-  [/^\/api\/dashboard\/overview$/, buildOverview],
   [/^\/api\/analytics\/root-cause$/, (plant, q) => analyzeRootCause(plant, q.get("defect_category") ?? "all")],
-  [
-    /^\/api\/inspections$/,
-    (plant, q) =>
-      listInspections(plant, {
-        search: q.get("search") ?? undefined,
-        category: q.get("defect_category") ?? undefined,
-        status: q.get("status") ?? undefined,
-        sortBy: q.get("sort_by") ?? undefined,
-        descending: q.get("sort_dir") !== "asc",
-        page: Number(q.get("page") ?? 1),
-        pageSize: Number(q.get("page_size") ?? 12),
-      }),
-  ],
   [
     /^\/api\/graph\/production$/,
     (plant, q) =>

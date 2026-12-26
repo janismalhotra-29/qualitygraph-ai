@@ -20,11 +20,10 @@ const ReactFlow = dynamic<ReactFlowProps<Node<GraphNodeData>, Edge>>(
 const Background = dynamic(() => import("@xyflow/react").then((m) => m.Background), { ssr: false });
 const Controls = dynamic(() => import("@xyflow/react").then((m) => m.Controls), { ssr: false });
 const MiniMap = dynamic(() => import("@xyflow/react").then((m) => m.MiniMap), { ssr: false });
-import { ArrowRight, Filter, GitFork, RotateCcw } from "lucide-react";
+import { ArrowRight, Filter, RotateCcw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
 
 interface GraphNodeData extends Record<string, unknown> {
   id: string;
@@ -158,17 +157,10 @@ export default function ProductionGraphPage() {
 
   return (
     <div className="space-y-4">
-      <FeatureBreadcrumb
-        sectionLabel="Production"
-        sectionHref="/batches"
-        currentLabel="Production map"
-      />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <GitFork className="w-5 h-5 text-link" /> Production map
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
+          <h1>Production map</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             Read it from left to right: supplier, material lot, batch, machine and shift, type of defect.
           </p>
         </div>
@@ -225,7 +217,7 @@ export default function ProductionGraphPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div
           role="region"
-          aria-label={`Production relationship lineage graph with ${nodes.length} nodes and ${edges.length} edges`}
+          aria-label={`Production map with ${nodes.length} items and ${edges.length} links`}
           className="lg:col-span-9 h-[620px] bg-surface border border-line rounded-lg overflow-hidden relative"
         >
           {loading && (

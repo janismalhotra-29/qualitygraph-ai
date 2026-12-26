@@ -7,7 +7,7 @@ import { AppShell } from "@/components/AppShell";
 export const metadata: Metadata = {
   title: "QualityGraph AI | Manufacturing quality intelligence",
   description:
-    "Industrial defect detection, production lineage reconstruction, root-cause investigation, and affected batch traceability.",
+    "Finds why parts go bad, and stops them before they ship. Made for small factories.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

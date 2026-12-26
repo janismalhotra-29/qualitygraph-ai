@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Fingerprint, Info, Layers } from "lucide-react";
 import { apiFetch, mediaUrl } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
+import { displayDate } from "@/engine/dates";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface FingerprintItem {
@@ -116,7 +117,7 @@ export function DefectDnaTab() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Similarity lookup failed.");
+          setError(err instanceof Error ? err.message : "The comparison could not be loaded.");
         }
       }
     })();
@@ -129,14 +130,22 @@ export function DefectDnaTab() {
     return <div role="status" aria-live="polite" className="qg-panel p-8 text-xs text-muted">Loading past defects</div>;
   }
 
+  if (!loading && !error && items.length === 0) {
+    return (
+      <p className="qg-panel p-6 text-sm text-muted">
+        Comparing photos works only in the demo plants for now. For your own plant, open Defect types to see which batches share
+        a defect.
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="bg-wash border border-link/30 rounded-lg px-4 py-2.5 text-xs text-ink flex items-start gap-2">
         <Info className="w-4 h-4 shrink-0 mt-0.5 text-link" />
         <div>
           <span className="font-semibold">Looks alike is not the same cause. </span>
-          {simData?.epistemic_notice ||
-            "Defect DNA matches extracted morphological, gradient, and texture descriptors across inspections."}
+          Two marks can look the same and still have different causes. Check the lot and the machine too.
         </div>
       </div>
 
@@ -150,7 +159,7 @@ export function DefectDnaTab() {
         <div className="flex items-center gap-2.5 flex-1">
           <Fingerprint className="w-4 h-4 text-link shrink-0" />
           <label htmlFor="dna-select" className="text-xs font-semibold text-ink shrink-0">
-            Select Inspected Defect:
+            Bad part:
           </label>
           <select
             id="dna-select"
@@ -172,7 +181,7 @@ export function DefectDnaTab() {
           onClick={() => setShowOverlay((v) => !v)}
           className="px-3 py-1.5 text-xs font-medium bg-white hover:bg-wash border border-line rounded-md text-ink cursor-pointer"
         >
-          {showOverlay ? "Showing Localized Overlays" : "Showing Original Captures"}
+          {showOverlay ? "Hide the marks" : "Show the marks"}
         </button>
       </div>
 
@@ -182,9 +191,6 @@ export function DefectDnaTab() {
             <div className="qg-panel p-4 space-y-3">
               <div className="flex items-start justify-between gap-2 border-b border-line pb-2.5">
                 <div>
-                  <div className="text-2xs font-data text-muted">
-                    {simData.target.model_version} · {simData.target.embedding_dim}-D descriptor
-                  </div>
                   <h2 className="text-sm font-semibold text-ink mt-0.5">
                     {simData.target.product_code} —{" "}
                     <span className="capitalize">{simData.target.defect_category.replace("_", " ")}</span>
@@ -192,43 +198,14 @@ export function DefectDnaTab() {
                 </div>
                 <StatusBadge
                   value="verified_defect"
-                  label={`${simData.other_batches_matched} other batch(es) matched`}
+                  label={`Seen in ${simData.other_batches_matched} other ${simData.other_batches_matched === 1 ? "batch" : "batches"}`}
                 />
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div className="qg-surface p-2">
-                  <div className="text-2xs text-muted">Position</div>
-                  <div className="font-data font-semibold text-ink">
-                    {simData.target.location_x_pct !== null
-                      ? `${simData.target.location_x_pct}%, ${simData.target.location_y_pct}%`
-                      : "Full Frame"}
-                  </div>
-                </div>
-                <div className="qg-surface p-2">
-                  <div className="text-2xs text-muted">Size</div>
-                  <div className="font-data font-semibold text-ink">
-                    {simData.target.defect_area_pct}%
-                  </div>
-                </div>
-                <div className="qg-surface p-2">
-                  <div className="text-2xs text-muted">Shape</div>
-                  <div className="font-data font-semibold text-ink">
-                    {simData.target.aspect_ratio} / {simData.target.elongation}
-                  </div>
-                </div>
-                <div className="qg-surface p-2">
-                  <div className="text-2xs text-muted">Edges</div>
-                  <div className="font-data font-semibold text-ink">
-                    {simData.target.edge_sharpness} / {simData.target.directional_anisotropy}
-                  </div>
-                </div>
               </div>
 
               <div className="text-2xs text-muted flex flex-wrap gap-x-4 gap-y-1">
                 <span>
                   <strong className="text-ink">Date:</strong>{" "}
-                  <span className="font-data">{simData.target.inspection_timestamp}</span>
+                  <span className="font-data">{displayDate(simData.target.inspection_timestamp)}</span>
                 </span>
                 <span>
                   <strong className="text-ink">From:</strong> {simData.target.lineage?.batch_code} ·{" "}
@@ -242,7 +219,7 @@ export function DefectDnaTab() {
                 <h2 className="text-sm font-semibold text-ink">Side by side</h2>
                 {compareMatch && (
                   <span className="font-data text-xs font-semibold text-ok">
-                    Visual Similarity: {compareMatch.similarity_pct}%
+                    {compareMatch.similarity_pct}% alike
                   </span>
                 )}
               </div>
@@ -250,7 +227,7 @@ export function DefectDnaTab() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="qg-surface p-2.5 space-y-2">
                   <div className="text-2xs font-data font-semibold text-ink">
-                    TARGET: {simData.target.product_code}
+                    {simData.target.product_code}
                   </div>
                   {(simData.target.overlay_path || simData.target.image_path) && (
                     <img
@@ -274,10 +251,10 @@ export function DefectDnaTab() {
                   <div className="border border-signal-line rounded-lg p-2.5 bg-wash/65 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-2xs font-data font-semibold text-ink">
-                        MATCH: {compareMatch.fingerprint.product_code}
+                        {compareMatch.fingerprint.product_code}
                       </span>
                       <span className="text-2xs font-data px-1.5 py-0.5 bg-white border border-line rounded text-ink">
-                        {compareMatch.same_batch ? "Same Batch" : "Other Batch"}
+                        {compareMatch.same_batch ? "Same batch" : "Other batch"}
                       </span>
                     </div>
                     {(compareMatch.fingerprint.overlay_path || compareMatch.fingerprint.image_path) && (
@@ -295,7 +272,7 @@ export function DefectDnaTab() {
                       <div>
                         Batch: <span className="font-data text-ink font-medium">{compareMatch.fingerprint.lineage?.batch_code}</span>{" "}
                         {compareMatch.same_material_lot && (
-                          <span className="text-link font-semibold">(Shared Lot)</span>
+                          <span className="text-link font-semibold">(same lot)</span>
                         )}
                       </div>
                       <div>Lot: <span className="font-data text-ink">{compareMatch.fingerprint.lineage?.material_lot_code}</span></div>
@@ -307,7 +284,7 @@ export function DefectDnaTab() {
                   </div>
                 ) : (
                   <div className="qg-surface p-4 text-xs text-muted flex items-center justify-center">
-                    No similar captures available for comparison.
+                    No similar defect was found.
                   </div>
                 )}
               </div>
@@ -317,7 +294,7 @@ export function DefectDnaTab() {
           <div className="lg:col-span-5 qg-panel overflow-hidden">
             <div className="px-4 py-3 border-b border-line bg-surface flex items-center justify-between">
               <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-link" /> Visually Similar Inspections
+                <Layers className="w-4 h-4 text-link" /> Looks most alike
               </h2>
               <span className="text-2xs font-data text-muted">Select one to compare</span>
             </div>
@@ -350,17 +327,17 @@ export function DefectDnaTab() {
                       <div className="flex flex-wrap gap-1.5 mt-1">
                         {!m.same_batch && (
                           <span className="text-2xs px-1.5 py-0.5 bg-wash text-link border border-line rounded">
-                            Cross-Batch
+                            Other batch
                           </span>
                         )}
                         {m.same_material_lot && (
                           <span className="text-2xs px-1.5 py-0.5 bg-wash text-link border border-signal rounded">
-                            Shared Lot
+                            Same lot
                           </span>
                         )}
                         {m.same_machine && (
                           <span className="text-2xs px-1.5 py-0.5 bg-ok-wash text-ok border border-ok-line rounded">
-                            Shared Machine
+                            Same machine
                           </span>
                         )}
                       </div>

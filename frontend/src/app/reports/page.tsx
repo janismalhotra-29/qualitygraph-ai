@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Download, FileText, Plus, Printer } from "lucide-react";
+import { CheckCircle2, Download, Plus, Printer } from "lucide-react";
 import { addDays, today } from "@/engine/dates";
 import { rupees } from "@/engine/money";
 import { reportToCsv, type Report } from "@/engine/report";
@@ -9,8 +9,9 @@ import { readable } from "@/features/overview/summary";
 import { apiFetch, mediaUrl } from "@/lib/api";
 import { downloadText } from "@/lib/download";
 import { useFactory } from "@/context/FactoryContext";
+import { ACTION_TYPES, actionTypeLabel } from "@/engine/actionTypes";
+import { displayDate } from "@/engine/dates";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
 
 export default function ReportsAndActionsPage() {
   const { factoryId, refreshTick } = useFactory();
@@ -127,19 +128,10 @@ export default function ReportsAndActionsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="no-print">
-        <FeatureBreadcrumb
-          sectionLabel="Corrective Actions"
-          sectionHref="/actions"
-          currentLabel="Audit Reports & Exports"
-        />
-      </div>
       <div className="no-print qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <FileText className="w-5 h-5 text-link" /> Quality report
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
+          <h1>Quality report</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             The evidence, the batches to check and who does what, ready for a manager, customer or supplier.
           </p>
         </div>
@@ -308,7 +300,7 @@ export default function ReportsAndActionsPage() {
                     </td>
                     <td className="py-2 px-3 font-data text-ink">{b.quantity_produced}</td>
                     <td className="py-2 px-3">
-                      <StatusBadge value={b.investigation_status} label={b.investigation_status_label} />
+                      <StatusBadge value={b.investigation_status} />
                     </td>
                     <td className="py-2 px-3 font-medium text-ink">{b.recommended_priority}</td>
                     <td className="py-2 px-3 text-muted">{b.inclusion_reasons.join("; ")}</td>
@@ -348,7 +340,7 @@ export default function ReportsAndActionsPage() {
                   <div>
                     <div className="font-semibold text-ink">{a.title}</div>
                     <div className="text-2xs text-muted mt-0.5">
-                      {a.action_type}. {a.owner}, due {a.due_date}
+                      {actionTypeLabel(a.action_type)}. {a.owner}, due {displayDate(a.due_date)}
                     </div>
                     <p className="text-muted mt-1">{a.notes}</p>
                   </div>
@@ -403,16 +395,17 @@ export default function ReportsAndActionsPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-2 text-xs">
           <select aria-label="Action type" value={newType} onChange={(e) => setNewType(e.target.value)} className="qg-input px-2.5 py-1.5">
-            <option value="Containment & Inspection">Containment &amp; Inspection</option>
-            <option value="Machine Maintenance">Machine Maintenance</option>
-            <option value="Supplier Corrective Action (SCAR)">Supplier Corrective Action (SCAR)</option>
-            <option value="Process Parameter Update">Process Parameter Update</option>
+            {Object.entries(ACTION_TYPES).map(([type, label]) => (
+              <option key={type} value={type}>
+                {label}
+              </option>
+            ))}
           </select>
           <input
             type="text"
             required
-            aria-label="Action instructions and verification criteria"
-            placeholder="Action instructions / verification criteria..."
+            aria-label="Notes"
+            placeholder="What to do, and how you will know it worked"
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
             className="qg-input flex-1 px-2.5 py-1.5"

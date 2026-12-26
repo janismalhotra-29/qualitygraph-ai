@@ -77,7 +77,7 @@ export function LookCloser({ overview, factors }: LookCloserProps) {
                   label: readable(item.category),
                   value: `${item.count} (${item.pct}%)`,
                   pct: item.pct,
-                  href: `/inspections?view=categories&category=${encodeURIComponent(item.category)}`,
+                  href: `/inspections&category=${encodeURIComponent(item.category)}`,
                 }))}
               />
             </>

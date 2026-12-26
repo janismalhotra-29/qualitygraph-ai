@@ -69,7 +69,6 @@ vi.mock("recharts", () => {
 });
 
 import { RecordDetailDrawer } from "@/components/RecordDetailDrawer";
-import { DataModuleLayout } from "@/components/DataModuleLayout";
 import { FactoryProvider } from "@/context/FactoryContext";
 import { servePublicFiles } from "./publicFiles";
 import { WhatIfSimulatorTab } from "@/components/intelligence/WhatIfSimulatorTab";
@@ -91,8 +90,9 @@ import MachinesPage from "@/app/machines/page";
 import MaterialsPage from "@/app/materials/page";
 import SuppliersPage from "@/app/suppliers/page";
 import ImpactPage from "@/app/impact/page";
-import InvestigationPage from "@/app/investigation/page";
-import IntelligencePage from "@/app/intelligence/page";
+import MaintenancePage from "@/app/maintenance/page";
+import DefectTypesPage from "@/app/defect-types/page";
+import SavingsPage from "@/app/savings/page";
 
 afterEach(() => {
   cleanup();
@@ -131,33 +131,6 @@ describe("WCAG 2.2 AA Automated axe-core Audit", () => {
           { id: "lineage", label: "Lineage", content: <p>Batch BTH-1</p> },
         ]}
       />
-    );
-    expect(await runAxe(container)).toEqual([]);
-  });
-
-  it("DataModuleLayout has 0 axe violations", async () => {
-    const { container } = render(
-      <DataModuleLayout
-        title="Production Batches"
-        description="Track production batches"
-        recordCountLabel="14 Batches"
-        searchValue=""
-        onSearchChange={vi.fn()}
-        searchPlaceholder="Search batches..."
-      >
-        <table aria-label="Batches table">
-          <thead>
-            <tr>
-              <th>Batch</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>BTH-01</td>
-            </tr>
-          </tbody>
-        </table>
-      </DataModuleLayout>
     );
     expect(await runAxe(container)).toEqual([]);
   });
@@ -257,8 +230,8 @@ describe("WCAG 2.2 AA Automated axe-core Audit", () => {
     expect(await runAxe(container)).toEqual([]);
   });
 
-  it("InvestigationPage has 0 axe violations", async () => {
-    const { container } = render(<InvestigationPage />);
+  it("MaintenancePage has 0 axe violations", async () => {
+    const { container } = render(<MaintenancePage />);
     expect(await runAxe(container)).toEqual([]);
   });
 
@@ -267,8 +240,13 @@ describe("WCAG 2.2 AA Automated axe-core Audit", () => {
     expect(await runAxe(container)).toEqual([]);
   });
 
-  it("IntelligencePage has 0 axe violations", async () => {
-    const { container } = render(<IntelligencePage />);
+  it("DefectTypesPage has 0 axe violations", async () => {
+    const { container } = render(<DefectTypesPage />);
+    expect(await runAxe(container)).toEqual([]);
+  });
+
+  it("SavingsPage has 0 axe violations", async () => {
+    const { container } = render(<SavingsPage />);
     expect(await runAxe(container)).toEqual([]);
   });
 

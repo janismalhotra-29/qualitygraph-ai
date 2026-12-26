@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
-  FlaskConical,
   Info,
   Plus,
 } from "lucide-react";
@@ -15,7 +14,6 @@ import type { Plant } from "@/engine/types";
 import { apiFetch } from "@/lib/api";
 import { usePlant } from "@/lib/usePlant";
 import { StatusBadge } from "@/components/StatusBadge";
-import { FeatureBreadcrumb } from "@/components/FeatureHub";
 
 /** Kept as typed, so an empty box stays empty instead of becoming 0. */
 interface OutcomeForm {
@@ -114,17 +112,10 @@ function ExperimentPlanner({ plant }: { plant: Plant }) {
 
   return (
     <div className="space-y-5">
-      <FeatureBreadcrumb
-        sectionLabel="Investigation"
-        sectionHref="/investigation"
-        currentLabel="Test a theory"
-      />
       <div className="qg-page-header flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink flex items-center gap-2 mt-0.5">
-            <FlaskConical className="w-5 h-5 text-link" /> Test a theory
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
+          <h1>Test a theory</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
             Is it the material or the machine? A small swap test tells you, before you return stock or stop a line.
           </p>
         </div>

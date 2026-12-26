@@ -6,6 +6,7 @@ const ALL_ROUTES = [
   "/",
   "/actions",
   "/batches",
+  "/defect-types",
   "/experiments",
   "/factories",
   "/graph",
@@ -14,15 +15,18 @@ const ALL_ROUTES = [
   "/impact",
   "/import",
   "/inspections",
-  "/intelligence",
-  "/investigation",
   "/machines",
+  "/maintenance",
   "/materials",
   "/reports",
   "/root-cause",
+  "/savings",
+  "/similar-defects",
   "/studio",
   "/supplier-letter",
   "/suppliers",
+  "/trace",
+  "/what-if",
 ];
 
 test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
@@ -92,7 +96,7 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     page.on("request", (r) => {
       if (r.url().includes("/api/") || !/^(blob|data):|127\.0\.0\.1|localhost/.test(r.url())) outside.push(r.url());
     });
-    for (const route of ["/", "/graph", "/root-cause", "/impact", "/reports", "/intelligence?tab=blast", "/experiments"]) {
+    for (const route of ["/", "/graph", "/root-cause", "/impact", "/reports", "/trace", "/experiments"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       await expect(page.locator("main [role=alert]"), `error shown on ${route}`).toHaveCount(0);
     }
@@ -185,6 +189,20 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await page.locator('input[type="file"]').setInputFiles("e2e/inspection-log.xlsx");
     await page.getByRole("link", { name: "Import this sheet" }).click();
     await expect(page.getByRole("heading", { name: "Import your records" })).toBeVisible();
+  });
+
+  test("An added action shows up in the list and can be started", async ({ page }) => {
+    await page.goto("/actions", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add an action" }).click();
+    await page.getByLabel("What needs to be done").fill("Check the coolant filter");
+    await page.getByLabel("Who does it").fill("Ravi");
+    await page.getByRole("button", { name: "Add action", exact: true }).click();
+    await page.getByRole("button", { name: "Check the coolant filter" }).click();
+    const drawer = page.getByRole("dialog", { name: "Check the coolant filter" });
+    await drawer.getByRole("button", { name: "In progress" }).click();
+    await expect(drawer.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("row", { name: /Check the coolant filter/ })).toContainText("In progress");
   });
 
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {
@@ -300,23 +318,12 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
 
   test("RecordDetailDrawer opens with role=dialog and closes on Escape", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/batches?view=batches", { waitUntil: "networkidle" });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (await page.locator("table tbody tr.qg-table-row").first().isVisible().catch(() => false)) {
-        break;
-      }
-      await page.reload({ waitUntil: "networkidle" });
-    }
-    await page.waitForSelector("table tbody tr.qg-table-row", { timeout: 15_000 });
-
-    const firstRow = page.locator("table tbody tr.qg-table-row").first();
-    await firstRow.click();
-
+    await page.goto("/batches", { waitUntil: "networkidle" });
+    await page.locator("table tbody tr").first().click();
     const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-
+    await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden({ timeout: 5_000 });
+    await expect(dialog).toBeHidden();
   });
 
   test("Responsive mobile viewport (375px) has no horizontal overflow on key routes", async ({
@@ -347,12 +354,12 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     expect(nodeLabels.every((lbl) => lbl.length > 0)).toBe(true);
   });
 
-  test("/batches?view=batches has no horizontal page overflow at 200% text resize", async ({
+  test("/batches has no horizontal page overflow at 200% text resize", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/batches?view=batches", { waitUntil: "networkidle" });
-    await page.waitForSelector("table tbody tr.qg-table-row", { timeout: 15_000 });
+    await page.goto("/batches", { waitUntil: "networkidle" });
+    await page.waitForSelector("table tbody tr", { timeout: 15_000 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "32px";
     });

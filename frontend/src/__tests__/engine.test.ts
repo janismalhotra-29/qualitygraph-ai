@@ -15,6 +15,7 @@ import { buildOverview } from "@/engine/overview";
 import { materialOtherThanSteel } from "@/engine/detectorFit";
 import { buildReport, reportToCsv } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
+import { estimateSavings, savingsFromRecords } from "@/engine/savings";
 import { runScenario } from "@/engine/scenarios";
 import { fisherDiffers, fisherWorse, round } from "@/engine/stats";
 import { findEarlyWarning, findSuspect, plantOn } from "@/engine/suspect";
@@ -345,6 +346,17 @@ describe("spreadsheets", () => {
 
   it("offers a sample that imports cleanly", () => {
     for (const plant of [demo, empty]) expect(importCsv(plant, "log", sampleLog(plant, "2026-12-05")).issues).toEqual([]);
+  });
+});
+
+describe("cost of bad parts", () => {
+  it("multiplies the owner's numbers, and starts from the records", () => {
+    const result = estimateSavings({ partsPerMonth: 5000, defectPct: 4, costPerPart: 250, avoidablePct: 25 });
+    expect(result).toEqual({ badParts: 200, lostPerMonth: 50_000, lostPerYear: 600_000, savedPerYear: 150_000 });
+    const start = savingsFromRecords(demo);
+    expect(start.defectPct).toBe(13.7);
+    expect(start.partsPerMonth).toBeGreaterThan(0);
+    expect(savingsFromRecords(empty)).toEqual({ partsPerMonth: 0, defectPct: 0, costPerPart: 0 });
   });
 });
 

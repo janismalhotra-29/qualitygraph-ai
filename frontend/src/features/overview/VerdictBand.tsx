@@ -24,7 +24,7 @@ export function VerdictBand({ overview, factors, madeFromSuspect, onHold, asOf }
       label: "Defect rate",
       value: `${kpis.defect_rate_pct}%`,
       note: `${kpis.defective_products} of ${kpis.total_inspected} parts`,
-      href: "/inspections?view=history",
+      href: "/inspections",
     },
     {
       label: "Parts made from it",
@@ -38,13 +38,13 @@ export function VerdictBand({ overview, factors, madeFromSuspect, onHold, asOf }
           label: "Parts inspected",
           value: kpis.total_inspected.toLocaleString("en-IN"),
           note: "Up to this day",
-          href: "/inspections?view=history",
+          href: "/inspections",
         }
       : {
           label: "Batches to check",
           value: String(kpis.batches_under_investigation),
           note: `${onHold} on hold`,
-          href: "/batches?view=batches",
+          href: "/batches",
         },
   ];
 

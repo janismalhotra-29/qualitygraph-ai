@@ -1,3 +1,4 @@
+import { displayDate } from "./dates";
 import { titleCase } from "./graph";
 import { indexPlant, tally, type PlantIndex } from "./plantIndex";
 import { sum } from "./stats";
@@ -49,7 +50,7 @@ export function traceBlastRadius(plant: Plant, type: SourceType, id: string) {
       uninspected_units_total: uninspected,
       batches_with_zero_inspections: withoutInspection,
       missing_links: missingLinks,
-      note: "Parts nobody has inspected are shown as awaiting inspection. They are never counted as defective.",
+      note: "Parts nobody has inspected are counted as not inspected. They are never counted as defective.",
     },
     affected_batches: affected,
     graph: drawTrace(plant, index, `${type}:${id}`, type, affected),
@@ -97,9 +98,9 @@ function describeBatch(index: PlantIndex, source: Source, type: SourceType, batc
   if (type !== "production_batch") path.push(batch.batch_code);
 
   const evidence = [`Production path: ${path.join(" → ")}`];
-  if (lot) evidence.push(`Consumed material lot ${lot.lot_code} (${lot.grade}) from ${supplier?.name ?? "Unknown supplier"}`);
+  if (lot) evidence.push(`Made from lot ${lot.lot_code} (${lot.grade}) from ${supplier?.name ?? "Unknown supplier"}`);
   if (machine) {
-    evidence.push(`Machined on ${machine.machine_code} (${machine.name}) during ${batch.shift} shift on ${batch.production_date}`);
+    evidence.push(`Made on ${machine.machine_code} (${machine.name}) in the ${batch.shift.toLowerCase()} shift on ${displayDate(batch.production_date)}`);
   }
   if (total === 0) evidence.push("Uncertain: nobody has inspected a part from this batch yet.");
 
@@ -147,14 +148,21 @@ function findMissingLinks(plant: Plant, index: PlantIndex): string[] {
   const missing = plant.batches.flatMap((b) => {
     const { lot, machine } = index.originOf(b);
     return [
-      ...(lot ? [] : [`Batch ${b.batch_code} has missing material_lot reference.`]),
-      ...(machine ? [] : [`Batch ${b.batch_code} has missing machine reference.`]),
+      ...(lot ? [] : [`Batch ${b.batch_code} has no material lot.`]),
+      ...(machine ? [] : [`Batch ${b.batch_code} has no machine.`]),
     ];
   });
   if (orphans.length === 0) return missing;
   const examples = orphans.slice(0, 4).map((i) => i.product_code);
-  return [`${orphans.length} inspection record(s) reference missing production batches (${examples.join(", ")}).`, ...missing];
+  return [`${orphans.length} inspections belong to a batch that is not on record (${examples.join(", ")}).`, ...missing];
 }
+
+const STOCK_WORDS: Record<string, string> = {
+  awaiting_dispatch: "Ready to ship",
+  in_qc: "In quality check",
+  quarantined: "On hold",
+  dispatched: "Shipped",
+};
 
 /** Columns from left to right: supplier, lot and machine (and shift), batch, where the stock is now. */
 function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: SourceType, affected: AffectedBatch[]) {
@@ -197,7 +205,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
       subtitle: s.material_specialty,
       status: statusFor(`supplier:${id}`, "Upstream Supplier"),
       record: { supplier_code: s.supplier_code, name: s.name, region: s.region, tier: s.quality_tier, specialty: s.material_specialty },
-      evidence: `Registered raw-material supplier (${s.quality_tier}, ${s.region}).`,
+      evidence: `Supplied material used in these batches.`,
     });
   });
   lotIds.forEach((id, i) => {
@@ -206,7 +214,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
       kind: "material_lot",
       code: l.lot_code,
       title: l.lot_code,
-      subtitle: `${l.grade} • ${l.quantity_kg.toFixed(0)} kg`,
+      subtitle: l.quantity_kg > 0 ? `${l.grade}, ${l.quantity_kg.toFixed(0)} kg` : l.grade,
       status: statusFor(`material_lot:${id}`, "Material Lot"),
       record: {
         lot_code: l.lot_code,
@@ -215,7 +223,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
         received_date: l.received_date,
         certificate_status: l.certificate_status,
       },
-      evidence: `Lot received ${l.received_date}; COA status: ${l.certificate_status}.`,
+      evidence: "At least one of these batches was made from this lot.",
     });
     if (supplierIds.includes(l.supplier_id)) {
       edges.push({
@@ -234,7 +242,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
       kind: "machine",
       code: m.machine_code,
       title: m.name,
-      subtitle: `${m.line_name} • ${m.status}`,
+      subtitle: m.line_name,
       status: statusFor(`machine:${id}`, "Production Machine"),
       record: {
         machine_code: m.machine_code,
@@ -243,7 +251,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
         last_calibrated_at: m.last_calibrated_at,
         maintenance_events: services,
       },
-      evidence: `Last calibrated ${m.last_calibrated_at}; ${services} maintenance log(s) linked.`,
+      evidence: "At least one of these batches ran on this machine.",
     });
   });
   shifts.forEach((shift, i) => {
@@ -251,10 +259,10 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
       kind: "shift",
       code: `SHIFT-${shift.toUpperCase()}`,
       title: `${shift} Shift`,
-      subtitle: "Production Crew Window",
+      subtitle: "Everything made in this shift",
       status: "Suspected Source",
       record: { shift },
-      evidence: `Production runs operated during ${shift} shift.`,
+      evidence: `These batches were made in the ${shift.toLowerCase()} shift.`,
     });
   });
 
@@ -265,7 +273,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
       kind: "production_batch",
       code: row.batch_code,
       title: row.batch_code,
-      subtitle: `${row.linked_products_count} units • ${row.confirmed_defective_product_count} defects`,
+      subtitle: `${row.linked_products_count} parts, ${row.confirmed_defective_product_count} defective`,
       status: row.explicit_status,
       record: row,
       evidence: row.evidence_reasons.join(" | "),
@@ -283,8 +291,8 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
     addNode(stockNode, 950, 20 + i * 120, {
       kind: "inventory",
       code: row.dispatch_status.toUpperCase(),
-      title: `${titleCase(row.dispatch_status)} (${row.linked_products_count} u)`,
-      subtitle: `Cleared: ${row.inspected_and_cleared_quantity} | Uninspected: ${row.uninspected_quantity}`,
+      title: `${STOCK_WORDS[row.dispatch_status] ?? titleCase(row.dispatch_status)}, ${row.linked_products_count} parts`,
+      subtitle: `${row.inspected_and_cleared_quantity} passed, ${row.uninspected_quantity} not inspected`,
       status: row.explicit_status,
       record: {
         batch_code: row.batch_code,
@@ -295,7 +303,7 @@ function drawTrace(plant: Plant, index: PlantIndex, rootId: string, type: Source
         uninspected_quantity: row.uninspected_quantity,
         dispatched_quantity: row.dispatched_quantity,
       },
-      evidence: `Derived from ${row.inspected_count} inspection(s) and batch dispatch status '${row.dispatch_status}'.`,
+      evidence: `Where batch ${row.batch_code} is now. ${row.inspected_count} of its parts were inspected.`,
     });
     edges.push({
       id: `e_inv_${row.batch_id}`,
