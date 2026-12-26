@@ -43,6 +43,7 @@ Decisions worth explaining:
 - **No server.** The first version used FastAPI. It slept on free hosting and slowed small laptops. The calculations moved to a pure TypeScript engine, and tests compare it with the Python answers on both demo plants.
 - **One way to change records.** Every change is a named function that returns a new plant. The store saves it, compares before and after, and lists it, so every feature gets saving, history and undo for free.
 - **Preview equals import.** The import preview runs the real import on a copy, so the two cannot disagree.
+- **Few false alarms.** Compare enough lots and machines, and one looks bad by luck. The app asks for stronger evidence the more it compares (Bonferroni). In 1,000 simulated healthy plants, replayed day by day, wrong accusations fell from 31% to 3%, while a bad lot was still found 97% of the time.
 - **A link is not a cause.** The app says what bad parts share, and offers a test to prove it. It never calls a photo without a marked defect a pass.
 - **Privacy.** Records and photos stay on the device.
 

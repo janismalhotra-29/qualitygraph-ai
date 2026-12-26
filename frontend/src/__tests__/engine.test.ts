@@ -12,6 +12,7 @@ import { chanceOfMissing, checkRelease, partsToCheck } from "@/engine/releaseChe
 import { parseBackup, toBackup } from "@/engine/backup";
 import { roughRupees, rupees } from "@/engine/money";
 import { buildOverview } from "@/engine/overview";
+import { materialOtherThanSteel } from "@/engine/detectorFit";
 import { buildReport, reportToCsv } from "@/engine/report";
 import { analyzeRootCause } from "@/engine/rootCause";
 import { runScenario } from "@/engine/scenarios";
@@ -103,6 +104,41 @@ describe("changes", () => {
   });
 });
 
+describe("false alarms", () => {
+  /** A repeatable stand-in for chance (mulberry32). */
+  function dice(seed: number) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /** Share of simulated plants in which something is accused. */
+  function accused(rateOf: (batchId: string) => number, runs = 400) {
+    const roll = dice(42);
+    let count = 0;
+    for (let i = 0; i < runs; i++) {
+      const inspections = demo.inspections.map((x) => ({ ...x, is_defective: roll() < rateOf(x.batch_id) }));
+      if (findSuspect(analyzeRootCause({ ...demo, inspections }).ranked_factors)) count += 1;
+    }
+    return count / runs;
+  }
+
+  it("rarely accuses anything in a healthy plant, and still finds a bad lot", () => {
+    expect(accused(() => 0.05)).toBeLessThan(0.05);
+    expect(accused(() => 0.1)).toBeLessThan(0.05);
+    const bad = new Set(demo.batches.filter((b) => b.material_lot_id === "lot_al_09b").map((b) => b.id));
+    expect(accused((id) => (bad.has(id) ? 0.3 : 0.045))).toBeGreaterThan(0.9);
+  });
+});
+
+it("knows which batches the steel detector does not fit", () => {
+  const other: Plant = JSON.parse(readFileSync("public/plants/fac_apex_castings.json", "utf8"));
+  expect(demo.batches.map((b) => materialOtherThanSteel(demo, b)).filter(Boolean)).toEqual([]);
+  expect(other.batches.map((b) => materialOtherThanSteel(other, b))).toEqual(["ADC12", "ADC12", "A356", "A356"]);
+});
+
 describe("undo", () => {
   const log = sampleLog(demo, "2026-12-05");
   const imported = () => importCsv(demo, "log", log).plant;
@@ -181,16 +217,17 @@ describe("backup", () => {
 describe("control chart", () => {
   const days = buildOverview(demo).defect_trend;
 
-  it("takes the normal rate from before the warning and flags the days above the limit", () => {
-    const chart = buildControlChart(days, "2026-11-27");
-    // By hand: 2 of 72 parts, then 2/72 + 3 * sqrt(2/72 * 70/72 / 12).
-    expect([chart.normal, chart.baselineDays, chart.isBeforeWarning]).toEqual([2.8, 6, true]);
-    expect(chart.points[6].limit).toBe(17);
+  it("leaves the suspect out of the normal rate and flags the days above the limit", () => {
+    const suspect = findSuspect(analyzeRootCause(demo).ranked_factors);
+    const chart = buildControlChart(days, suspect);
+    // By hand: 5 of 108 parts, then 5/108 + 3 * sqrt(5/108 * 103/108 / 12).
+    expect(chart.normal).toBe(4.6);
+    expect(chart.points[0].limit).toBe(22.8);
     expect(chart.points.filter((p) => p.isAlarm).map((p) => p.date)).toEqual(["2026-11-27", "2026-11-28", "2026-12-01"]);
   });
 
-  it("uses all days without a warning, and copes with no data", () => {
-    expect(buildControlChart(days).baselineDays).toBe(days.length);
+  it("uses all parts without a suspect, and copes with no data", () => {
+    expect(buildControlChart(days).normal).toBe(13.7);
     expect(buildControlChart([]).points).toEqual([]);
     const perfect = days.map((d) => ({ ...d, defective: 0 }));
     expect(buildControlChart(perfect).points.some((p) => p.isAlarm)).toBe(false);
@@ -200,9 +237,9 @@ describe("control chart", () => {
 describe("messages", () => {
   it("writes the supplier letter from the records, without claiming a cause", () => {
     const [worst] = lotsWithDefects(demo);
-    expect(worst).toMatchObject({ lotCode: "LOT-AL7075-09B", standsOut: true });
+    expect(worst).toMatchObject({ lotCode: "LOT-EN8-09B", standsOut: true });
     const { subject, body } = supplierLetter(demo, worst, "Asha Rao", "2026-12-05");
-    expect(subject).toContain("LOT-AL7075-09B");
+    expect(subject).toContain("LOT-EN8-09B");
     expect(body).toContain("18 of 60 inspected parts failed (30%). Parts from our other material fail at 4.6%.");
     expect(body).toContain("In total 765 parts");
     expect(body).toContain("by 12 December 2026");
@@ -302,7 +339,7 @@ describe("spreadsheets", () => {
     const again = importCsv(demo, "log", exportLog(demo));
     expect(again.added).toBe(0);
     expect(again.issues.every((i) => i.isDuplicate)).toBe(true);
-    const { issues } = importCsv(demo, "batches", "batch,lot,machine\nB1,NOPE,MCH-CNC-01\n,LOT-AL7075-09A,MCH-CNC-01");
+    const { issues } = importCsv(demo, "batches", "batch,lot,machine\nB1,NOPE,MCH-CNC-01\n,LOT-EN8-09A,MCH-CNC-01");
     expect(issues.map((i) => i.message)).toEqual(["Material lot NOPE is not on record.", "Batch number is missing."]);
   });
 
@@ -314,7 +351,7 @@ describe("spreadsheets", () => {
 describe("report and money", () => {
   it("lists the suspect and its batches", () => {
     const csv = reportToCsv(buildReport(demo));
-    expect(csv).toContain("LOT-AL7075-09B");
+    expect(csv).toContain("LOT-EN8-09B");
     expect(csv).toContain("BTH-2026-115");
     expect(buildReport(empty).investigation.title).toBe("Plant quality report");
   });

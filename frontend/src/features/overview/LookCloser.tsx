@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { findSuspect } from "@/engine/suspect";
 import { ControlChartView } from "./ControlChartView";
 import { RateBars } from "./RateBars";
 import { SharedFactorsView } from "./SharedFactorsView";
@@ -20,11 +21,10 @@ const VIEWS: ReadonlyArray<{ id: View; label: string }> = [
 interface LookCloserProps {
   overview: Overview;
   factors: RiskFactor[];
-  warningDay: string | undefined;
 }
 
 /** One chart at a time. Each tab answers a single question. */
-export function LookCloser({ overview, factors, warningDay }: LookCloserProps) {
+export function LookCloser({ overview, factors }: LookCloserProps) {
   const [view, setView] = useState<View>("trend");
   const mix = overview.defect_distribution;
 
@@ -62,7 +62,7 @@ export function LookCloser({ overview, factors, warningDay }: LookCloserProps) {
       </div>
       <div id="closer-panel" role="tabpanel" aria-labelledby={`closer-${view}`} className="p-5">
         {view === "trend" && <TrendView trend={overview.defect_trend} />}
-        {view === "control" && <ControlChartView days={overview.defect_trend} warningDay={warningDay} />}
+        {view === "control" && <ControlChartView days={overview.defect_trend} suspect={findSuspect(factors)} />}
         {view === "factors" && <SharedFactorsView factors={factors} />}
         {view === "types" &&
           (mix.length === 0 ? (

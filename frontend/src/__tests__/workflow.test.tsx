@@ -59,7 +59,7 @@ describe("Critical Frontend User Workflows", () => {
   it("DataModuleLayout filters rows on search input and renders error alerts", () => {
     function Harness() {
       const [q, setQ] = useState("");
-      const rows = ["LOT-AL7075-09B", "LOT-SS304-02A"].filter((r) =>
+      const rows = ["LOT-EN8-09B", "LOT-SS304-02A"].filter((r) =>
         r.toLowerCase().includes(q.toLowerCase())
       );
       return (
@@ -83,11 +83,11 @@ describe("Critical Frontend User Workflows", () => {
 
     render(<Harness />);
     expect(screen.getByRole("alert").textContent).toContain("Backend unavailable");
-    expect(screen.getByText("LOT-AL7075-09B")).toBeTruthy();
+    expect(screen.getByText("LOT-EN8-09B")).toBeTruthy();
     expect(screen.getByText("LOT-SS304-02A")).toBeTruthy();
 
-    fireEvent.change(screen.getByPlaceholderText("Search lots..."), { target: { value: "AL7075" } });
-    expect(screen.getByText("LOT-AL7075-09B")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("Search lots..."), { target: { value: "EN8" } });
+    expect(screen.getByText("LOT-EN8-09B")).toBeTruthy();
     expect(screen.queryByText("LOT-SS304-02A")).toBeNull();
   });
 
@@ -127,7 +127,7 @@ describe("Critical Frontend User Workflows", () => {
 
   it("ExperimentsPage plans a test, asks for complete results, then concludes", async () => {
     render(<ExperimentsPage />, { wrapper: FactoryProvider });
-    await screen.findByRole("heading", { name: /Is it LOT-AL7075-09B or MCH-CNC-02/ });
+    await screen.findByRole("heading", { name: /Is it LOT-EN8-09B or MCH-CNC-02/ });
 
     fireEvent.click(screen.getByRole("button", { name: "Save the results" }));
     expect((await screen.findByRole("alert")).textContent).toContain("for both groups");

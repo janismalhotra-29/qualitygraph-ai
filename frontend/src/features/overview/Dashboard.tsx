@@ -93,7 +93,7 @@ export function Dashboard({ plant, onChange }: DashboardProps) {
           onAdvance={(id, status) => void onChange(updateAction(id, { status: NEXT_STATUS[status] ?? "pending" }))}
         />
       </div>
-      {kpis.total_inspected > 0 && <LookCloser overview={shown.overview} factors={shown.factors} warningDay={warning?.day} />}
+      {kpis.total_inspected > 0 && <LookCloser overview={shown.overview} factors={shown.factors} />}
       <WordsExplained />
     </div>
   );

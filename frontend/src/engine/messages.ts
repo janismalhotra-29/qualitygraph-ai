@@ -4,7 +4,7 @@ import { roughRupees, rupees } from "./money";
 import { indexPlant, tally } from "./plantIndex";
 import { analyzeRootCause } from "./rootCause";
 import { percent } from "./stats";
-import { batchesFrom, findSuspect, unitsAndValue } from "./suspect";
+import { batchesFrom, findSuspect, standsOut, unitsAndValue } from "./suspect";
 import type { Batch, Plant } from "./types";
 
 /** Texts that leave the app. They state what was counted and never claim a proven cause. */
@@ -68,7 +68,7 @@ export interface LotEvidence {
 /** Lots with at least one failed part, worst first. */
 export function lotsWithDefects(plant: Plant): LotEvidence[] {
   const index = indexPlant(plant);
-  const factors = analyzeRootCause(plant).ranked_factors.filter((f) => f.dimension === "material_lot");
+  const factors = analyzeRootCause(plant).ranked_factors;
   return plant.lots
     .flatMap((lot) => {
       const { total, defective } = tally(batchesOf(plant, lot.id).flatMap(index.inspectionsOf));
@@ -81,7 +81,7 @@ export function lotsWithDefects(plant: Plant): LotEvidence[] {
           inspected: total,
           defective,
           ratePct: percent(defective, total),
-          standsOut: findSuspect(factors.filter((f) => f.factor_id === lot.id)) !== undefined,
+          standsOut: factors.some((f) => f.dimension === "material_lot" && f.factor_id === lot.id && standsOut(f, factors)),
         },
       ];
     })

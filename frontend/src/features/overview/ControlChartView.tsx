@@ -3,20 +3,20 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { buildControlChart, type ControlChart, type ControlPoint } from "@/engine/controlChart";
 import { shortDate } from "@/engine/dates";
-import type { TrendPoint } from "./types";
+import { shortLabel } from "./summary";
+import type { RiskFactor, TrendPoint } from "./types";
 
 const AXIS_TICK = { fontSize: 12, fill: "var(--color-muted)" };
 
 /** Shows which days were worse than ordinary ups and downs. */
-export function ControlChartView({ days, warningDay }: { days: TrendPoint[]; warningDay: string | undefined }) {
-  const chart = buildControlChart(days, warningDay);
+export function ControlChartView({ days, suspect }: { days: TrendPoint[]; suspect: RiskFactor | undefined }) {
+  const chart = buildControlChart(days, suspect);
   return (
     <div>
       <p className="qg-display text-lg">{headline(chart)}</p>
       <p className="mt-1 max-w-[75ch] text-sm text-muted">
-        The normal defect rate is {chart.normal}%, measured over{" "}
-        {chart.isBeforeWarning ? `the ${chart.baselineDays} days before the first warning` : `all ${chart.baselineDays} days`}. A
-        day above the dashed line is very unlikely to be chance, so look for a reason.
+        The normal defect rate is {chart.normal}%
+        {suspect && `, counted without parts from ${shortLabel(suspect.factor_label)}`}. A day above the dashed line is very unlikely to be chance, so look for a reason.
       </p>
       <div className="mt-4 h-72" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">

@@ -12,12 +12,26 @@ export interface Suspect extends RankedFactor {
 /** Most specific first: a bad lot says more than the supplier it came from. */
 const KINDS: SuspectKind[] = ["material_lot", "machine", "supplier"];
 const MIN_RELATIVE_RISK = 1.5;
-const MAX_P_VALUE = 0.05;
+/** Accepted chance of accusing anything at all when nothing is wrong. */
+const MAX_FALSE_ALARM = 0.05;
+
+const isCandidate = (f: RankedFactor): f is Suspect => (KINDS as string[]).includes(f.dimension);
+
+/**
+ * Compare enough lots, machines and suppliers, and one will look bad by luck.
+ * So the more there are, the stronger the evidence against one has to be
+ * (Bonferroni). `factors` must hold everything that was compared.
+ */
+export function standsOut(factor: RankedFactor, factors: RankedFactor[]): boolean {
+  const compared = factors.filter(isCandidate).length;
+  return factor.relative_risk >= MIN_RELATIVE_RISK && factor.p_value * compared < MAX_FALSE_ALARM;
+}
 
 /** The one source to check first, or nothing when the numbers do not single one out. */
 export function findSuspect(factors: RankedFactor[]): Suspect | undefined {
-  return KINDS.map((kind) => factors.find((f) => f.dimension === kind)).find(
-    (f): f is Suspect => f !== undefined && f.relative_risk >= MIN_RELATIVE_RISK && f.p_value < MAX_P_VALUE
+  const candidates = factors.filter(isCandidate);
+  return KINDS.map((kind) => candidates.find((f) => f.dimension === kind)).find(
+    (f) => f !== undefined && standsOut(f, factors)
   );
 }
 

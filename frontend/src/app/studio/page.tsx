@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Camera, Loader2, Upload } from "lucide-react";
+import { materialOtherThanSteel } from "@/engine/detectorFit";
 import { CheckResult } from "@/features/part-check/CheckResult";
 import { PhotoList } from "@/features/part-check/PhotoList";
 import { SaveResult } from "@/features/part-check/SaveResult";
@@ -9,6 +11,7 @@ import { usePhotoChecks } from "@/features/part-check/usePhotoChecks";
 import { usePlant } from "@/lib/usePlant";
 
 const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/bmp"];
+const SHEET_NAME = /\.(xlsx?|csv)$/i;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 const MAX_PHOTOS = 50;
@@ -25,10 +28,11 @@ export default function CheckPartPage() {
   const { photos, start } = usePhotoChecks();
   const [batchId, setBatchId] = useState("");
   const [selectedId, setSelectedId] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; isSheet?: boolean } | null>(null);
 
   const batches = plant ? [...plant.batches].sort((a, b) => b.production_date.localeCompare(a.production_date)) : [];
   const batch = batches.find((b) => b.id === batchId);
+  const otherMaterial = plant && batch && materialOtherThanSteel(plant, batch);
   const photo = photos.at(selectedId);
   const checking = photos.some((p) => !p.check && !p.error);
 
@@ -40,12 +44,17 @@ export default function CheckPartPage() {
 
   const onFiles = (files: File[]) => {
     if (files.length === 0) return;
-    if (files.length > MAX_PHOTOS) return setError(`Choose up to ${MAX_PHOTOS} photos at a time.`);
+    if (files.length > MAX_PHOTOS) return setError({ text: `Choose up to ${MAX_PHOTOS} photos at a time.` });
+    if (files.some((f) => SHEET_NAME.test(f.name))) {
+      return setError({ text: "This is a spreadsheet, not a photo. It belongs on the import page.", isSheet: true });
+    }
     if (files.some((f) => !PHOTO_TYPES.includes(f.type))) {
-      return setError("Unsupported file type. Use PNG, JPG or WEBP photos.");
+      return setError({
+        text: "Unsupported file type. Use PNG, JPG or WEBP photos. iPhone photos (HEIC) need to be saved as JPG first.",
+      });
     }
     if (files.some((f) => f.size > MAX_PHOTO_BYTES))
-      return setError("A photo is larger than 10 MB. Use a smaller one.");
+      return setError({ text: "A photo is larger than 10 MB. Use a smaller one." });
     check(files.map((source) => ({ name: source.name, source })));
   };
 
@@ -55,7 +64,7 @@ export default function CheckPartPage() {
       if (!res.ok) throw new Error();
       check([{ name: sample.name, source: await res.blob() }]);
     } catch {
-      setError("The sample photo could not be loaded.");
+      setError({ text: "The sample photo could not be loaded." });
     }
   };
 
@@ -71,7 +80,12 @@ export default function CheckPartPage() {
 
       {error && (
         <p role="alert" className="rounded-md border border-fault-line bg-fault-wash p-4 text-sm text-fault">
-          {error}
+          {error.text}
+          {error.isSheet && (
+            <Link href="/import" className="ml-2 font-semibold underline">
+              Import this sheet
+            </Link>
+          )}
         </p>
       )}
 
@@ -134,6 +148,12 @@ export default function CheckPartPage() {
                 </option>
               ))}
             </select>
+            {otherMaterial && (
+              <p role="status" className="mt-2 rounded border border-warn-line bg-warn-wash p-3 text-sm">
+                This batch is {otherMaterial}, and the detector learned on steel only. Its marks may be wrong here, so
+                decide by eye.
+              </p>
+            )}
           </div>
         </div>
 

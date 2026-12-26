@@ -180,6 +180,13 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByRole("heading", { name: "There is no page here" })).toBeVisible();
   });
 
+  test("A spreadsheet on the photo page leads to the import page", async ({ page }) => {
+    await page.goto("/studio", { waitUntil: "networkidle" });
+    await page.locator('input[type="file"]').setInputFiles("e2e/inspection-log.xlsx");
+    await page.getByRole("link", { name: "Import this sheet" }).click();
+    await expect(page.getByRole("heading", { name: "Import your records" })).toBeVisible();
+  });
+
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /first warning/ }).click();
