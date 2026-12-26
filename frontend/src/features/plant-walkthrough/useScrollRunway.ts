@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tourAt } from "./timeline";
+import { scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tourAt, tourVeilAt } from "./timeline";
 
 const TAKES_OVER = ["wheel", "touchstart", "keydown"] as const;
 /** Long enough to read the caption of a still. */
-const STILL_MS = 4000;
-const JUMP_SECONDS = { min: 1, max: 3, wholeWay: 6 } as const;
+const STILL_MS = 2200;
+const JUMP_SECONDS = { min: 0.6, max: 1.6, wholeWay: 3 } as const;
 /** The headline leaves once the engineer has set off. */
 const SETS_OFF_AT = 0.045;
 
@@ -13,7 +13,7 @@ const SETS_OFF_AT = 0.045;
  * Progress lives in a ref because it changes every frame; React only re-renders
  * when the visitor reaches a new stage.
  */
-export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useScrollRunway(runway: RefObject<HTMLElement | null>, veil: RefObject<HTMLElement | null>, enabled: boolean) {
   const progress = useRef(0);
   const [stageIndex, setStageIndex] = useState(0);
   const [underway, setUnderway] = useState(false);
@@ -56,7 +56,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
 
   /** Drives the scroll position over time. Any input from the visitor takes over again. */
   const play = useCallback(
-    (seconds: number, storyAtTime: (elapsed: number) => number) => {
+    (seconds: number, storyAtTime: (elapsed: number) => number, veilAtTime: (elapsed: number) => number = () => 0) => {
       const el = runway.current;
       if (!el) return;
       cancelTravel.current?.();
@@ -64,16 +64,21 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       const distance = el.offsetHeight - window.innerHeight;
       const started = performance.now();
       let frame = 0;
+      const darken = (opacity: number) => {
+        if (veil.current) veil.current.style.opacity = String(opacity);
+      };
 
       const stop = () => {
         cancelAnimationFrame(frame);
         for (const type of TAKES_OVER) window.removeEventListener(type, stop);
         cancelTravel.current = null;
         isTouring.current = false;
+        darken(0);
       };
       const step = (now: number) => {
         const elapsed = Math.min(seconds, Math.max(0, now - started) / 1000);
         window.scrollTo({ top: top + distance * scrollFor(storyAtTime(elapsed)), behavior: "instant" });
+        darken(veilAtTime(elapsed));
         if (elapsed < seconds) frame = requestAnimationFrame(step);
         else stop();
       };
@@ -81,7 +86,7 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
       cancelTravel.current = stop;
       frame = requestAnimationFrame(step);
     },
-    [runway]
+    [runway, veil]
   );
 
   const showStill = useCallback((index: number) => {
@@ -137,9 +142,12 @@ export function useScrollRunway(runway: RefObject<HTMLElement | null>, enabled: 
   /** Plays the whole story from the yard to the trace. */
   const startTour = useCallback(() => {
     if (!enabled) return playStills();
-    play(TOUR_SECONDS, tourAt);
+    play(TOUR_SECONDS, tourAt, tourVeilAt);
     isTouring.current = true;
   }, [enabled, play, playStills]);
 
-  return { progress, stageIndex, underway, travelTo, startTour };
+  /** True while a tour or jump moves the scene. It is smooth already, so the scene follows it exactly. */
+  const isTravelling = useCallback(() => cancelTravel.current !== null, []);
+
+  return { progress, isTravelling, stageIndex, underway, travelTo, startTour };
 }

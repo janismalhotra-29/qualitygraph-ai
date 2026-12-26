@@ -26,6 +26,7 @@ interface PlantWalkthroughProps {
  */
 export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthroughProps) {
   const runwayRef = useRef<HTMLElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<PlantLabelsHandle>(null);
   const headlineRef = useRef<HTMLDivElement>(null);
   const canRender3d = useCanRender3d();
@@ -33,7 +34,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
   const [ready, setReady] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const live = canRender3d && !failed;
-  const { progress, stageIndex, underway, travelTo, startTour } = useScrollRunway(runwayRef, live);
+  const { progress, isTravelling, stageIndex, underway, travelTo, startTour } = useScrollRunway(runwayRef, veilRef, live);
 
   useEffect(() => {
     const runway = runwayRef.current;
@@ -79,6 +80,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
             <PlantCanvas
               progress={progress}
+              isTravelling={isTravelling}
               sign={plantName}
               defectRatePct={facts.defectRatePct}
               visible={onScreen}
@@ -90,6 +92,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
           </div>
         )}
 
+        <div ref={veilRef} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-steel-950 opacity-0" />
         <div aria-hidden="true" className="qg-walk-scrim pointer-events-none absolute inset-0" />
 
         {live && <PlantLabels ref={labelsRef} labels={labels} />}
@@ -113,7 +116,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
           <div
             ref={headlineRef}
             inert={underway}
-            className={`max-w-sm text-white xl:max-w-md 2xl:max-w-[31rem] transition-opacity duration-300 ${
+            className={`max-w-sm text-white xl:max-w-md 2xl:max-w-[31rem] transition-opacity duration-150 ${
               underway ? "opacity-0" : "opacity-100"
             }`}
           >
@@ -135,7 +138,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
                 Open the dashboard <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            {live && <p className="mt-3 text-sm text-steel-100">18 seconds, no scrolling needed.</p>}
+            {live && <p className="mt-3 text-sm text-steel-100">8 seconds, no scrolling needed.</p>}
           </div>
 
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

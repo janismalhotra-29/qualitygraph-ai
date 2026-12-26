@@ -54,23 +54,41 @@ function interpolate(points: ReadonlyArray<readonly [number, number]>, at: numbe
   return y0 + ((clamp01(at) - x0) / (x1 - x0)) * (y1 - y0);
 }
 
-/** The hands-free tour, as [seconds, story progress]. One click plays the whole story. */
-const TOUR: ReadonlyArray<readonly [seconds: number, story: number]> = [
-  [0, 0],
-  // Sets off at once: the first metres are slow in the story itself.
-  [0.5, 0.05],
-  [3.4, 0.24],
-  [11.6, 0.6],
-  [12.6, 0.68],
-  [15, 0.8],
-  [18, 0.97],
+interface Shot {
+  seconds: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * The hands-free tour is cut like a trailer: through the open doors and down the line, the crack,
+ * the answer. Walking the whole way took too long.
+ */
+const SHOTS: readonly Shot[] = [
+  { seconds: 3.4, from: 0.17, to: 0.34 },
+  { seconds: 2, from: 0.69, to: 0.79 },
+  { seconds: 2.6, from: 0.84, to: 0.97 },
 ];
-export const TOUR_SECONDS = TOUR[TOUR.length - 1][0];
-export const tourAt = (seconds: number) =>
-  interpolate(
-    TOUR.map(([at, story]) => [at / TOUR_SECONDS, story] as const),
-    clamp01(seconds / TOUR_SECONDS)
-  );
+export const TOUR_SECONDS = SHOTS.reduce((total, shot) => total + shot.seconds, 0);
+
+function shotAt(seconds: number): { shot: Shot; elapsed: number } {
+  let elapsed = Math.min(TOUR_SECONDS, Math.max(0, seconds));
+  for (const shot of SHOTS) {
+    if (elapsed < shot.seconds) return { shot, elapsed };
+    elapsed -= shot.seconds;
+  }
+  const last = SHOTS[SHOTS.length - 1];
+  return { shot: last, elapsed: last.seconds };
+}
+
+export function tourAt(seconds: number): number {
+  const { shot, elapsed } = shotAt(seconds);
+  return shot.from + (shot.to - shot.from) * (elapsed / shot.seconds);
+}
+
+const FADE_SECONDS = 0.22;
+/** Darkness over the picture: each shot fades in, so a cut does not flash. */
+export const tourVeilAt = (seconds: number) => 1 - clamp01(shotAt(seconds).elapsed / FADE_SECONDS);
 
 export const storyAt = (scroll: number) => interpolate(PACE, clamp01(scroll));
 export const scrollFor = (story: number) =>

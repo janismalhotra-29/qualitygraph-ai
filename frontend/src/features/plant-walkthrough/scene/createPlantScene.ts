@@ -42,6 +42,8 @@ export interface PlantSceneOptions {
   canvas: HTMLCanvasElement;
   /** Scroll progress the scene should ease towards. */
   getProgress: () => number;
+  /** While true, the scene follows exactly instead of easing. */
+  isTravelling: () => boolean;
   /** Right end of the headline in CSS pixels. The opening shot keeps the building clear of it. */
   getHeadlineRight: () => number;
   /** Called every frame with label positions in CSS pixels. */
@@ -84,7 +86,7 @@ const MIN_TAN_HALF_WIDTH = 0.675;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
-const MAX_PROGRESS_PER_SECOND = 0.09;
+const MAX_PROGRESS_PER_SECOND = 0.16;
 const JUMP_DISTANCE = 0.45;
 /** Seconds one slow frame may make up for, so the walk takes as long on a slow laptop as on a fast one. */
 const MAX_CATCH_UP = 0.5;
@@ -92,7 +94,7 @@ const MAX_CATCH_UP = 0.5;
 const PREPARE_AT = [0.12, 0.3, 0.36, 0.42, 0.46, 0.5, 0.58, 0.74, 0.97];
 
 export function createPlantScene(options: PlantSceneOptions): PlantScene {
-  const { canvas, getProgress, getHeadlineRight, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
+  const { canvas, getProgress, isTravelling, getHeadlineRight, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -170,7 +172,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   let progress = getProgress();
   const follow = (delta: number) => {
     const gap = getProgress() - progress;
-    if (Math.abs(gap) > JUMP_DISTANCE) {
+    if (isTravelling() || Math.abs(gap) > JUMP_DISTANCE) {
       progress += gap;
       return;
     }

@@ -5,6 +5,7 @@ import type { PlantScene, ScreenAnchors } from "./scene/createPlantScene";
 
 interface PlantCanvasProps {
   progress: RefObject<number>;
+  isTravelling: () => boolean;
   sign: string;
   defectRatePct: number | undefined;
   visible: boolean;
@@ -15,7 +16,7 @@ interface PlantCanvasProps {
 }
 
 /** Owns the WebGL scene. Three.js is only downloaded when this mounts. */
-export function PlantCanvas({ progress, sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable }: PlantCanvasProps) {
+export function PlantCanvas({ progress, isTravelling, sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable }: PlantCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PlantScene | null>(null);
   const latest = useRef({ sign, defectRatePct, visible, getHeadlineRight, onAnchors, onReady, onUnavailable });
@@ -29,6 +30,7 @@ export function PlantCanvas({ progress, sign, defectRatePct, visible, getHeadlin
         const scene = createPlantScene({
           canvas: canvasRef.current,
           getProgress: () => progress.current,
+          isTravelling,
           getHeadlineRight: () => latest.current.getHeadlineRight(),
           onAnchors: (anchors, at) => latest.current.onAnchors(anchors, at),
           onReady: () => latest.current.onReady(),
@@ -48,7 +50,7 @@ export function PlantCanvas({ progress, sign, defectRatePct, visible, getHeadlin
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [progress]);
+  }, [progress, isTravelling]);
 
   useEffect(() => sceneRef.current?.setSign(sign), [sign]);
   useEffect(() => {
