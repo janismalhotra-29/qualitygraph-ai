@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Fingerprint, Info, Layers } from "lucide-react";
 import { apiFetch, mediaUrl } from "@/lib/api";
 import { useFactory } from "@/context/FactoryContext";
@@ -60,8 +60,12 @@ interface SimilarResponse {
 
 export function DefectDnaTab() {
   const { factoryId, refreshTick } = useFactory();
-  const [items, setItems] = useState<FingerprintItem[]>([]);
-  const [selectedInspId, setSelectedInspId] = useState<string>("");
+  const [list, setList] = useState<{ plantId: string; items: FingerprintItem[] } | null>(null);
+  const [pickedId, setPickedId] = useState("");
+  const request = useRef(0);
+  // Never a defect of the plant that was selected before.
+  const items = list?.plantId === factoryId ? list.items : [];
+  const selectedInspId = items.find((i) => i.inspection_id === pickedId)?.inspection_id ?? items[0]?.inspection_id ?? "";
   const [simData, setSimData] = useState<SimilarResponse | null>(null);
   const [compareMatch, setCompareMatch] = useState<SimilarMatch | null>(null);
   const [showOverlay, setShowOverlay] = useState(true);
@@ -69,32 +73,23 @@ export function DefectDnaTab() {
   const [error, setError] = useState<string | null>(null);
 
   const loadList = useCallback(async () => {
+    const mine = ++request.current;
     setLoading(true);
     setError(null);
     try {
-      const list = await apiFetch<FingerprintItem[]>(
+      const items = await apiFetch<FingerprintItem[]>(
         `/api/defect-dna?factory_id=${encodeURIComponent(factoryId)}`
       );
-      setItems(list);
-      if (list.length > 0) {
-        const nextId =
-          selectedInspId && list.some((i) => i.inspection_id === selectedInspId)
-            ? selectedInspId
-            : list[0].inspection_id;
-        setSelectedInspId(nextId);
-      } else {
-        setSelectedInspId("");
-        setSimData(null);
-      }
+      setList((current) => (mine === request.current ? { plantId: factoryId, items } : current));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Defect DNA records.");
+      setError(err instanceof Error ? err.message : "The defects could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }, [factoryId, selectedInspId]);
+  }, [factoryId]);
 
   useEffect(() => {
-    setSelectedInspId("");
+    setPickedId("");
     setCompareMatch(null);
     setSimData(null);
   }, [factoryId]);
@@ -164,7 +159,7 @@ export function DefectDnaTab() {
           <select
             id="dna-select"
             value={selectedInspId}
-            onChange={(e) => setSelectedInspId(e.target.value)}
+            onChange={(e) => setPickedId(e.target.value)}
             className="qg-input text-xs font-data px-2.5 py-1.5 flex-1 max-w-xl"
           >
             {items.map((item) => (

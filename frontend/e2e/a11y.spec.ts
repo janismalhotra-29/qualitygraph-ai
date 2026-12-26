@@ -224,6 +224,22 @@ test.describe("Real Browser WCAG 2.2 AA Accessibility Audit", () => {
     await expect(page.getByRole("heading", { name: "Everything that was compared" })).toBeVisible();
   });
 
+  test("Every page survives a switch to a plant with other records", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && errors.push(`${page.url()}: ${m.text()}`));
+    for (const route of ALL_ROUTES.filter((r) => r !== "/studio")) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      const plants = page.getByLabel("Select plant");
+      for (const id of ["real_printing_plant", "fac_apex_castings", "fac_precision_forge"]) {
+        await plants.selectOption(id);
+        await page.waitForTimeout(150);
+      }
+      await expect(page.locator("main h1").first()).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("Replay shows the dashboard as of the first warning, then returns to today", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /first warning/ }).click();
