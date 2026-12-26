@@ -86,7 +86,7 @@ const MIN_TAN_HALF_WIDTH = 0.675;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
-const MAX_PROGRESS_PER_SECOND = 0.16;
+const MAX_PROGRESS_PER_SECOND = 0.35;
 const JUMP_DISTANCE = 0.45;
 /** Seconds one slow frame may make up for, so the walk takes as long on a slow laptop as on a fast one. */
 const MAX_CATCH_UP = 0.5;

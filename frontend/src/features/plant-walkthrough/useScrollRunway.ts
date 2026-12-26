@@ -3,7 +3,7 @@ import { scrollFor, smoothstep, STAGES, stageIndexAt, storyAt, TOUR_SECONDS, tou
 
 const TAKES_OVER = ["wheel", "touchstart", "keydown"] as const;
 /** Long enough to read the caption of a still. */
-const STILL_MS = 2200;
+const STILL_MS = 1500;
 const JUMP_SECONDS = { min: 0.6, max: 1.6, wholeWay: 3 } as const;
 /** The headline leaves once the engineer has set off. */
 const SETS_OFF_AT = 0.045;

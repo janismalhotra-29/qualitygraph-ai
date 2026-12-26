@@ -61,7 +61,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
     <section
       ref={runwayRef}
       aria-label="Plant walkthrough"
-      className={`relative scroll-mt-(--header-height) bg-steel-950 ${live ? "h-[500vh]" : ""}`}
+      className={`relative scroll-mt-(--header-height) bg-steel-950 ${live ? "h-[300vh]" : ""}`}
     >
       <div className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))] min-h-[30rem] overflow-hidden">
         {STAGES.map((stage, i) => (
@@ -138,7 +138,6 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
                 Open the dashboard <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            {live && <p className="mt-3 text-sm text-steel-100">8 seconds, no scrolling needed.</p>}
           </div>
 
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

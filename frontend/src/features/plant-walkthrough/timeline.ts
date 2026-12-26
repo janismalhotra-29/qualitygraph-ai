@@ -65,9 +65,9 @@ interface Shot {
  * the answer. Walking the whole way took too long.
  */
 const SHOTS: readonly Shot[] = [
-  { seconds: 3.4, from: 0.17, to: 0.34 },
-  { seconds: 2, from: 0.69, to: 0.79 },
-  { seconds: 2.6, from: 0.84, to: 0.97 },
+  { seconds: 1.8, from: 0.2, to: 0.3 },
+  { seconds: 1.5, from: 0.7, to: 0.79 },
+  { seconds: 1.7, from: 0.86, to: 0.97 },
 ];
 export const TOUR_SECONDS = SHOTS.reduce((total, shot) => total + shot.seconds, 0);
 

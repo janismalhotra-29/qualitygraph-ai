@@ -43,10 +43,10 @@ describe("plant walkthrough timeline", () => {
     }
   });
 
-  it("is through the doors two seconds after the click", () => {
+  it("is through the doors one second after the click", () => {
     const zAt = (seconds: number) => engineerPoseAt(tourAt(seconds)).z;
     expect(doorOpeningAt(tourAt(0))).toBe(1);
-    expect(zAt(1.6)).toBeLessThan(0);
+    expect(zAt(0.8)).toBeLessThan(0);
   });
 
   it("converts between scroll and story both ways", () => {
@@ -55,13 +55,13 @@ describe("plant walkthrough timeline", () => {
     expect(storyAt(1.4)).toBe(1);
   });
 
-  it("shows every indoor stage in about eight seconds, without making the engineer run", () => {
-    expect(TOUR_SECONDS).toBeLessThanOrEqual(8);
+  it("shows every indoor stage in five seconds, without making the engineer run", () => {
+    expect(TOUR_SECONDS).toBeCloseTo(5);
     expect(tourAt(TOUR_SECONDS)).toBeCloseTo(STAGES[3].focus);
     const times = Array.from({ length: 81 }, (_, i) => (i / 80) * TOUR_SECONDS);
     expect(new Set(times.map((t) => stageIndexAt(tourAt(t))))).toEqual(new Set([0, 1, 2, 3]));
     const zAt = (seconds: number) => engineerPoseAt(tourAt(seconds)).z;
-    for (let s = 0; s < 2.3; s += 0.25) expect(zAt(s) - zAt(s + 1)).toBeLessThan(4.6);
+    for (let s = 0; s < 0.8; s += 0.25) expect(zAt(s) - zAt(s + 1)).toBeLessThan(4.6);
   });
 
   it("keeps the camera clear of the engineer while following", () => {
