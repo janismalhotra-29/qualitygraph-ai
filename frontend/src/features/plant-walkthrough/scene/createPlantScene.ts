@@ -78,18 +78,25 @@ const THROTTLED_GAP_MS = 100;
 const RESTING_FRAME_MS = 30;
 const RESTING_GAP = 0.0005;
 
+const SHADOW_REACH = 30;
+
 const MIN_TAN_HALF_WIDTH = 0.675;
 
 /** Ease rate towards the scroll position, and the speed limit that keeps the walk believable. */
 const FOLLOW_RATE = 5;
 const MAX_PROGRESS_PER_SECOND = 0.09;
 const JUMP_DISTANCE = 0.45;
+/** Seconds one slow frame may make up for, so the walk takes as long on a slow laptop as on a fast one. */
+const MAX_CATCH_UP = 0.5;
+/** Moments of the walk that show something new: the open doors, the hall, the inspection cell, the trace. */
+const PREPARE_AT = [0.12, 0.3, 0.36, 0.42, 0.46, 0.5, 0.58, 0.74, 0.97];
 
 export function createPlantScene(options: PlantSceneOptions): PlantScene {
   const { canvas, getProgress, getHeadlineRight, onAnchors, onReady, onTooSlow, lockQuality = false } = options;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
@@ -115,7 +122,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   key.shadow.radius = 5;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
+  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: SHADOW_REACH });
   scene.add(key, key.target);
 
   const quality = new QualityController(QUALITY.length);
@@ -124,8 +131,10 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
   let aimX = 0;
   const applyQuality = () => {
     const { scale, shadows } = QUALITY[quality.level];
-    renderer.shadowMap.enabled = shadows;
-    key.castShadow = shadows;
+    // Switching shadows off properly would rebuild every shader and freeze the walk. A shadow camera
+    // that sees nothing costs almost nothing and rebuilds nothing.
+    key.shadow.camera.far = shadows ? SHADOW_REACH : key.shadow.camera.near + 0.01;
+    key.shadow.camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO) * scale);
     renderer.setSize(width, height, false);
   };
@@ -230,6 +239,40 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     return performance.now() - started;
   };
 
+  /**
+   * Everything indoors is hidden at first, and a graphics chip prepares things only when it first
+   * draws them. That would freeze the picture just as the doors open. So each part of the walk is
+   * prepared while the visitor still reads the headline: first the shaders, in the background, then
+   * one tiny drawing per frame to load the shapes.
+   */
+  const unprepared = [...PREPARE_AT];
+  let shadersReady = false;
+  let disposed = false;
+  const at = (moment: number, action: () => void) => {
+    const current = progress;
+    progress = moment;
+    pose(elapsed, 0);
+    action();
+    progress = current;
+    pose(elapsed, 0);
+  };
+  const prepareShaders = () => {
+    const compiling: Promise<unknown>[] = [];
+    for (const moment of PREPARE_AT) at(moment, () => compiling.push(renderer.compileAsync(scene, camera)));
+    void Promise.all(compiling).then(() => {
+      shadersReady = !disposed;
+    });
+  };
+  const prepareNext = () => {
+    const moment = unprepared.shift();
+    if (moment === undefined) return;
+    at(moment, () => {
+      renderer.setViewport(0, 0, 1, 1);
+      renderer.render(scene, camera);
+      renderer.setViewport(0, 0, width, height);
+    });
+  };
+
   let frames = 0;
   let nextSample = 0;
   const draw = (now: number, sinceLastFrame: number) => {
@@ -257,13 +300,16 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     last = now;
     const delta = Math.min(frameMs / 1000, 0.1);
     elapsed += delta;
-    follow(delta);
+    follow(Math.min(frameMs / 1000, MAX_CATCH_UP));
+    // Drawn over below, in the same frame, so nobody sees it.
+    if (resting && shadersReady) prepareNext();
     pose(elapsed, delta);
     draw(now, frameMs);
     reportAnchors();
     if (!ready) {
       ready = true;
       onReady();
+      prepareShaders();
     }
   };
 
@@ -279,6 +325,7 @@ export function createPlantScene(options: PlantSceneOptions): PlantScene {
     },
     dispose() {
       running = false;
+      disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       scene.traverse((object) => {

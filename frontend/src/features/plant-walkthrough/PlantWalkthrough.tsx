@@ -135,7 +135,7 @@ export function PlantWalkthrough({ plantName, facts, dashboardId }: PlantWalkthr
                 Open the dashboard <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            {live && <p className="mt-3 text-sm text-steel-100">20 seconds, no scrolling needed.</p>}
+            {live && <p className="mt-3 text-sm text-steel-100">18 seconds, no scrolling needed.</p>}
           </div>
 
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

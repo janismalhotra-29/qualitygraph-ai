@@ -58,12 +58,12 @@ function interpolate(points: ReadonlyArray<readonly [number, number]>, at: numbe
 const TOUR: ReadonlyArray<readonly [seconds: number, story: number]> = [
   [0, 0],
   // Sets off at once: the first metres are slow in the story itself.
-  [0.6, 0.05],
-  [4.5, 0.24],
-  [13, 0.6],
-  [14.5, 0.68],
-  [17.5, 0.8],
-  [21, 0.97],
+  [0.5, 0.05],
+  [3.4, 0.24],
+  [11.6, 0.6],
+  [12.6, 0.68],
+  [15, 0.8],
+  [18, 0.97],
 ];
 export const TOUR_SECONDS = TOUR[TOUR.length - 1][0];
 export const tourAt = (seconds: number) =>
@@ -128,8 +128,8 @@ const sampleVec = (track: VecTrack, at: number): Vec3 => [
 ];
 
 const ENGINEER_Z: Track = [
-  [0, 13],
-  [0.004, 13],
+  [0, 9.5],
+  [0.004, 9.5],
   // Walks straight in: the doors open on the way.
   [0.24, -1],
   [0.6, -30],
@@ -213,7 +213,7 @@ export function headlineAimX(clearTo: number, tanHalfWidth: number): number {
 }
 
 /** 0 = closed, 1 = fully open. */
-export const doorOpeningAt = (p: number) => smoothstep(0.03, 0.13, p);
+export const doorOpeningAt = (p: number) => smoothstep(0.02, 0.12, p);
 /** 0 = blue hour outside, 1 = under the hall lights. */
 export const indoorsAt = (p: number) => smoothstep(0.17, 0.3, p);
 /** Position of the scanning light across the part. */
